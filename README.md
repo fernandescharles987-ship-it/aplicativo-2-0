@@ -2,8 +2,8 @@
 
 Projeto novo, construído do zero e à parte do site publicado
 (charlesfernandes.online). Corre **localmente (localhost)** e tem uma
-**morada de teste** (teste.charlesfernandes.online, via GitHub
-`aplicativo-2-0`, branch `deploy`) para veres no iPhone como está a
+**morada de teste** (https://fernandescharles987-ship-it.github.io/aplicativo-2-0/,
+GitHub Pages, branch `gh-pages`) para veres no iPhone como está a
 ficar. A morada de teste não é indexada (robots/noindex) e não
 substitui o site principal.
 
@@ -35,12 +35,21 @@ npm run preview   # http://localhost:4174
   e Esqueci-me da palavra-passe, com validação básica.
 - Splash de carregamento (logótipo a pulsar) e spinner
   «A entrar…» nos botões — nunca tela branca.
-- Login real preparado via Supabase, sem segredos no código:
-  copia `.env.example` para `.env` e preenche a URL e a chave
-  **publicável**. Sem isso, os botões mostram aviso honesto.
+- **Início de sessão real ligado** ao Supabase novo do 2.0
+  (projeto `financas-2-0`, chave publishable pública no código,
+  variáveis `VITE_` opcionais para trocar): criar conta (nome,
+  email, palavra-passe, Termos), entrar, recuperar palavra-passe,
+  sessão persistente e sair. Erros em pt-PT.
+- Área autenticada (esqueleto): Resumo com nome/email e
+  «Sessão iniciada», tab bar Resumo/Contas/Transações/Cartões/Mais
+  com secções vazias honestas; sem sessão volta ao login.
+- Google: botão ligado via Supabase OAuth, mas o fornecedor
+  ainda não está configurado no painel do projeto novo.
 
 ## Próximos passos
 
-1. Ligar o `.env` ao Supabase (mesmo projeto ou novo, a decidir).
-2. Área autenticada: Resumo, Contas, Transações, Cartões, Mais.
+1. Configurar no painel Supabase: Google OAuth, Site URL e
+   Redirect URLs (morada de teste + localhost:5174); decidir
+   confirmação de email (ativa de momento).
+2. Construir as secções: Contas, Transações, Cartões, Mais.
 3. Quando estiver pronto, decidir se substitui o site principal.

@@ -83,13 +83,19 @@ export default function LoginPage() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     setError(''); setInfo('')
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError('Email inválido.'); return }
+    if (mode === 'up' && !name.trim()) { setError('Escreve o teu nome.'); return }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Email inválido.'); return }
     if (mode !== 'reset' && password.length < 8) { setError('A palavra-passe precisa de pelo menos 8 caracteres.'); return }
     if (mode === 'up' && !acceptTerms) { setError('Aceita os Termos de Utilização e a Privacidade para criar a conta.'); return }
     setBusy(true)
     try {
-      if (mode === 'in') { await signIn(email, password); setInfo('Sessão iniciada. (A área da app 2.0 vem a seguir.)') }
-      else if (mode === 'up') { await signUp(email, password, name); setInfo('Conta criada. Se pedirmos confirmação, verifica o teu email e depois entra.') }
+      if (mode === 'in') { await signIn(email, password); setInfo('Sessão iniciada.') }
+      else if (mode === 'up') {
+        const needsConfirmation = await signUp(email, password, name)
+        setInfo(needsConfirmation
+          ? 'Conta criada. Enviámos um email de confirmação — abre-o, toca no link e depois entra aqui.'
+          : 'Conta criada. Sessão iniciada.')
+      }
       else { await resetPassword(email); setInfo('Se o email existir, enviámos instruções para repor a palavra-passe.') }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Algo correu mal. Tenta outra vez.')
