@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import LoginPage from './pages/Login'
-import Shell from './pages/Shell'
+import BlankPage from './pages/Blank'
 import ResetPasswordPage from './pages/ResetPassword'
 import { SplashScreen } from './components/Loading'
 
@@ -44,5 +44,5 @@ export default function App() {
   if (loading) return <SplashScreen />
   if (!session?.user) return <LoginPage />
   if (recovery) return <ResetPasswordPage onDone={() => setRecovery(false)} />
-  return <Shell user={session.user} />
+  return <BlankPage />
 }

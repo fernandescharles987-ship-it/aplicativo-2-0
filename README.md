@@ -40,9 +40,9 @@ npm run preview   # http://localhost:4174
   variáveis `VITE_` opcionais para trocar): criar conta (nome,
   email, palavra-passe, Termos), entrar, recuperar palavra-passe,
   sessão persistente e sair. Erros em pt-PT.
-- Área autenticada (esqueleto): Resumo com nome/email e
-  «Sessão iniciada», tab bar Resumo/Contas/Transações/Cartões/Mais
-  com secções vazias honestas; sem sessão volta ao login.
+- Depois do login: **só uma página em branco**, com um botão
+  discreto «Sair» num canto. Estamos a criar do zero — ainda não
+  há programa nem secções; sem sessão volta ao login.
 - Google: botão ligado via Supabase OAuth, mas o fornecedor
   ainda não está configurado no painel do projeto novo.
 
@@ -51,5 +51,5 @@ npm run preview   # http://localhost:4174
 1. Configurar no painel Supabase: Google OAuth, Site URL e
    Redirect URLs (morada de teste + localhost:5174); decidir
    confirmação de email (ativa de momento).
-2. Construir as secções: Contas, Transações, Cartões, Mais.
+2. Construir o programa a partir da página em branco, passo a passo.
 3. Quando estiver pronto, decidir se substitui o site principal.
