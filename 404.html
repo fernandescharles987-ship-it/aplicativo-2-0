@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b2f3a" />
+    <meta name="description" content="Finanças Pessoais 2.0 (teste) — organiza o teu dinheiro." />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Finanças Pessoais 2.0 (teste)</title>
+    <style>
+      /* Splash imediato: nunca tela branca enquanto o JavaScript carrega */
+      html,body{margin:0;background:#0b2f3a}
+      #splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;font-family:system-ui,-apple-system,sans-serif;background:linear-gradient(180deg,#123f4c,#0b2f3a 55%,#07222b)}
+      #splash .mark{width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#2b63e7,#1743b8);animation:pulse 1.4s ease-in-out infinite}
+      #splash .name{font-size:1.15rem;font-weight:700}
+      #splash .bar{width:132px;height:5px;border-radius:999px;background:rgba(255,255,255,.18);overflow:hidden}
+      #splash .bar span{display:block;height:100%;width:40%;border-radius:999px;background:#22c79a;animation:slide 1.1s ease-in-out infinite}
+      #splash .text{font-size:.9rem;color:rgba(255,255,255,.75)}
+      @keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.07);opacity:.85}}
+      @keyframes slide{0%{transform:translateX(-110%)}100%{transform:translateX(340%)}}
+      @media (prefers-reduced-motion:reduce){#splash .mark,#splash .bar span{animation:none}}
+    </style>
+    <script type="module" crossorigin src="/aplicativo-2-0/assets/index-DN50nfg3.js"></script>
+    <link rel="stylesheet" crossorigin href="/aplicativo-2-0/assets/index-ynoKSjuX.css">
+  </head>
+  <body>
+    <div id="root">
+      <div id="splash" role="status" aria-label="A carregar">
+        <div class="mark">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
+        </div>
+        <div class="name">Finanças Pessoais</div>
+        <div class="bar"><span></span></div>
+        <div class="text">A carregar…</div>
+      </div>
+    </div>
+  </body>
+</html>
