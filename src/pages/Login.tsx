@@ -3,52 +3,61 @@ import { resetPassword, signIn, signInWithGoogle, signUp } from '../lib/supabase
 import { BrandMark, Spinner, Wordmark } from '../components/Loading'
 
 /**
- * Ilustração própria da marca: terraços em contorno e a escadaria dos
- * degraus a subir até à moeda dourada — a mesma assinatura do logótipo.
+ * Ilustração própria da marca «órbita»: núcleo luminoso, anéis
+ * concêntricos e órbitas inclinadas com satélites sobre o roxo
+ * profundo — a mesma assinatura do logótipo.
  */
 function AuthIllustration() {
   return (
     <svg className="auth-art" viewBox="0 0 390 240" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id="authSky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#3b1a7d" />
-          <stop offset="55%" stopColor="#1e1745" />
-          <stop offset="100%" stopColor="#120e24" />
+          <stop offset="0%" stopColor="#2a1460" />
+          <stop offset="55%" stopColor="#170f38" />
+          <stop offset="100%" stopColor="#0d0a1a" />
         </linearGradient>
-        <radialGradient id="authGlow" cx="78%" cy="16%" r="55%">
-          <stop offset="0%" stopColor="#a855f7" stopOpacity=".55" />
+        <radialGradient id="authCore" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="35%" stopColor="#c4b5fd" />
+          <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="authHalo" cx="50%" cy="42%" r="55%">
+          <stop offset="0%" stopColor="#a855f7" stopOpacity=".5" />
           <stop offset="100%" stopColor="#a855f7" stopOpacity="0" />
         </radialGradient>
       </defs>
       <rect width="390" height="240" fill="url(#authSky)" />
-      <rect width="390" height="240" fill="url(#authGlow)" />
-      {/* Contornos de terraço */}
-      <g fill="none" stroke="#a78bfa" strokeWidth="1.4">
-        <path d="M-30 196 Q110 128 250 158 T430 138" opacity=".5" />
-        <path d="M-30 172 Q110 104 250 134 T430 114" opacity=".38" />
-        <path d="M-30 148 Q110 82 250 110 T430 92" opacity=".28" />
-        <path d="M-30 124 Q110 60 250 88 T430 70" opacity=".2" />
-        <path d="M-30 100 Q110 40 250 66 T430 50" opacity=".13" />
+      <rect width="390" height="240" fill="url(#authHalo)" />
+      {/* Anéis concêntricos à volta do núcleo */}
+      <g fill="none" stroke="#a78bfa">
+        <circle cx="195" cy="104" r="34" strokeOpacity=".5" strokeWidth="1.2" />
+        <circle cx="195" cy="104" r="58" strokeOpacity=".34" strokeWidth="1.1" strokeDasharray="2 5" strokeLinecap="round" />
+        <circle cx="195" cy="104" r="86" strokeOpacity=".22" strokeWidth="1" />
+        <circle cx="195" cy="104" r="118" strokeOpacity=".13" strokeWidth="1" strokeDasharray="2 6" strokeLinecap="round" />
+        <circle cx="195" cy="104" r="152" strokeOpacity=".07" strokeWidth="1" />
       </g>
+      {/* Órbitas inclinadas */}
+      <g fill="none" stroke="#e9d5ff">
+        <ellipse cx="195" cy="104" rx="128" ry="44" transform="rotate(-18 195 104)" strokeOpacity=".55" strokeWidth="1.4" />
+        <ellipse cx="195" cy="104" rx="96" ry="30" transform="rotate(14 195 104)" strokeOpacity=".3" strokeWidth="1.1" />
+      </g>
+      {/* Núcleo */}
+      <circle cx="195" cy="104" r="30" fill="url(#authCore)" opacity=".85" />
+      <circle cx="195" cy="104" r="9" fill="#fff" />
+      {/* Satélites */}
+      <circle cx="312" cy="66" r="5" fill="#c4b5fd" />
+      <circle cx="312" cy="66" r="11" fill="none" stroke="#c4b5fd" strokeOpacity=".45" />
+      <circle cx="104" cy="128" r="3.6" fill="#a5b4fc" />
+      <circle cx="252" cy="38" r="2.6" fill="#e9d5ff" opacity=".9" />
       {/* Pontos-estrela discretos */}
       <g fill="#e9d5ff">
-        <circle cx="52" cy="44" r="1.8" opacity=".8" />
-        <circle cx="128" cy="28" r="1.3" opacity=".55" />
-        <circle cx="206" cy="52" r="1.6" opacity=".7" />
-        <circle cx="330" cy="96" r="1.3" opacity=".5" />
-        <circle cx="92" cy="78" r="1.2" opacity=".45" />
+        <circle cx="42" cy="40" r="1.7" opacity=".75" />
+        <circle cx="96" cy="24" r="1.2" opacity=".5" />
+        <circle cx="338" cy="118" r="1.4" opacity=".55" />
+        <circle cx="58" cy="150" r="1.2" opacity=".4" />
+        <circle cx="356" cy="34" r="1.5" opacity=".65" />
       </g>
-      {/* A escadaria da marca */}
-      <path d="M58 208h62v-34h62v-34h62v-34h62" fill="none" stroke="#f5f3ff"
-        strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M58 208h62v-34h62v-34h62v-34h62" fill="none" stroke="#8b5cf6"
-        strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" opacity=".35"
-        transform="translate(0 7)" />
-      {/* Moeda dourada no topo */}
-      <circle cx="306" cy="72" r="21" fill="#f2c14e" />
-      <circle cx="306" cy="72" r="21" fill="none" stroke="#ffd97a" strokeWidth="2" opacity=".7" />
-      <text x="306" y="80" textAnchor="middle" fontSize="22" fontWeight="700" fill="#6b4400">€</text>
-      <rect y="216" width="390" height="24" fill="#120e24" opacity=".6" />
+      <rect y="214" width="390" height="26" fill="#0d0a1a" opacity=".65" />
     </svg>
   )
 }
@@ -127,7 +136,7 @@ export default function LoginPage() {
           <span className="auth-brand-mark"><BrandMark size={24} /></span>
           <Wordmark />
         </div>
-        <p className="auth-tagline">Degrau a degrau</p>
+        <p className="auth-tagline">O teu dinheiro, em órbita</p>
 
         {view === 'choices' ? (
           <div className="auth-choices">

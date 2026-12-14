@@ -26,7 +26,7 @@ export function SplashScreen({ text = 'A carregar…' }: { text?: string }) {
   return (
     <div className="splash-screen" role="status" aria-label={text}>
       <span className="splash-mark"><BrandMark size={36} /></span>
-      <strong className="splash-name">Finanças Pessoais<span className="brand-dot">.</span></strong>
+      <Wordmark className="splash-name" />
       <span className="splash-bar"><span /></span>
       <span className="splash-text">{text}</span>
     </div>
@@ -46,30 +46,30 @@ export function WaitingOverlay({ text }: { text: string }) {
 }
 
 /**
- * Marca própria: três degraus a subir e uma moeda dourada no topo —
- * poupar e avançar degrau a degrau. Desenhada por nós, usada no
+ * Marca própria «órbita»: um núcleo luminoso com um anel orbital
+ * inclinado e um satélite — o dinheiro do utilizador no centro,
+ * os objetivos a girar à volta dele. Desenhada por nós, usada no
  * login, splash, menu e favicon.
  */
 export function BrandMark({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-      <path d="M3.5 20.5h5v-5h5v-5h5V5.5" stroke="#fff" strokeWidth="2.6"
-        strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="18.5" cy="3.4" r="1.9" fill="#f2c14e" />
+      <circle cx="12" cy="12" r="7.6" stroke="#fff" strokeOpacity=".32" strokeWidth="1.1"
+        strokeDasharray="1.6 2.6" strokeLinecap="round" />
+      <ellipse cx="12" cy="12" rx="10.4" ry="4.1" transform="rotate(-24 12 12)"
+        stroke="#fff" strokeWidth="1.7" />
+      <circle cx="12" cy="12" r="3.1" fill="#fff" />
+      <circle cx="20.6" cy="7.4" r="1.8" fill="#c4b5fd" />
     </svg>
   )
 }
 
-/** Nome do produto com o ponto dourado da marca. */
-export function Wordmark() {
-  return (
-    <strong className="wordmark">
-      Finanças Pessoais<span className="brand-dot">.</span>
-    </strong>
-  )
+/** Nome do produto na tipografia da marca. */
+export function Wordmark({ className = 'wordmark' }: { className?: string }) {
+  return <strong className={className}>Finanças Pessoais</strong>
 }
 
-/** Compatibilidade: a marca antiga (carteira) foi substituída pelos degraus. */
+/** Compatibilidade: a marca antiga (carteira) foi substituída pela órbita. */
 export function WalletIcon({ size = 22 }: { size?: number }) {
   return <BrandMark size={size} />
 }
