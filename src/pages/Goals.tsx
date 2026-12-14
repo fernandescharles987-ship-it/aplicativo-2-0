@@ -510,7 +510,16 @@ export default function GoalsPage({ user, onOpenMenu }: Props) {
 
           {state.goals.length === 0 ? (
             <section className="goals-empty">
-              <span className="goals-empty-icon"><GoalIcon chave="alvo" size={34} /></span>
+              <svg className="goals-empty-art" viewBox="0 0 180 96" aria-hidden="true" focusable="false">
+                <g fill="none" stroke="#a78bfa" strokeWidth="1.3">
+                  <path d="M-6 78 Q60 46 120 60 T190 52" opacity=".45" />
+                  <path d="M-6 62 Q60 32 120 44 T190 38" opacity=".28" />
+                </g>
+                <path d="M28 84h34V64h34V44h34V24h22" fill="none" stroke="#f5f3ff"
+                  strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx="152" cy="15" r="10" fill="#f2c14e" />
+                <text x="152" y="20" textAnchor="middle" fontSize="11" fontWeight="700" fill="#6b4400">€</text>
+              </svg>
               <h2>Ainda não tens objetivos</h2>
               <p>Cria o primeiro — juntar dinheiro, tirar a carta, fazer um curso — e planeia as etapas até lá.</p>
               <button type="button" className="goals-primary-btn" onClick={() => setEditor({ goal: null })}>

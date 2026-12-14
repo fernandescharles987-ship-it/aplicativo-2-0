@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react'
 import { authErrorMessage, signOut, supabase } from '../lib/supabase'
-import { Spinner, WalletIcon } from '../components/Loading'
+import { BrandMark, Spinner, Wordmark } from '../components/Loading'
 
 /** Ecrã após tocar no link «repor palavra-passe» do email. */
 export default function ResetPasswordPage({ onDone }: { onDone: () => void }) {
@@ -26,8 +26,8 @@ export default function ResetPasswordPage({ onDone }: { onDone: () => void }) {
     <section className="auth-screen" aria-label="Definir nova palavra-passe">
       <div className="auth-body">
         <div className="auth-brand">
-          <span className="auth-brand-mark"><WalletIcon size={22} /></span>
-          <strong>Finanças Pessoais</strong>
+          <span className="auth-brand-mark"><BrandMark size={24} /></span>
+          <Wordmark />
         </div>
         <form className="auth-form" onSubmit={submit}>
           <h2>Nova palavra-passe</h2>

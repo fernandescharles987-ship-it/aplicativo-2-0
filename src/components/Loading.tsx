@@ -25,8 +25,8 @@ export function waitMinimum(startedAt: number, minimumMs: number = MIN_WAIT_MS):
 export function SplashScreen({ text = 'A carregar…' }: { text?: string }) {
   return (
     <div className="splash-screen" role="status" aria-label={text}>
-      <span className="splash-mark"><WalletIcon size={34} /></span>
-      <strong className="splash-name">Finanças Pessoais</strong>
+      <span className="splash-mark"><BrandMark size={36} /></span>
+      <strong className="splash-name">Finanças Pessoais<span className="brand-dot">.</span></strong>
       <span className="splash-bar"><span /></span>
       <span className="splash-text">{text}</span>
     </div>
@@ -45,13 +45,31 @@ export function WaitingOverlay({ text }: { text: string }) {
   )
 }
 
-export function WalletIcon({ size = 22 }: { size?: number }) {
+/**
+ * Marca própria: três degraus a subir e uma moeda dourada no topo —
+ * poupar e avançar degrau a degrau. Desenhada por nós, usada no
+ * login, splash, menu e favicon.
+ */
+export function BrandMark({ size = 22 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
-      <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
-      <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+      <path d="M3.5 20.5h5v-5h5v-5h5V5.5" stroke="#fff" strokeWidth="2.6"
+        strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="18.5" cy="3.4" r="1.9" fill="#f2c14e" />
     </svg>
   )
+}
+
+/** Nome do produto com o ponto dourado da marca. */
+export function Wordmark() {
+  return (
+    <strong className="wordmark">
+      Finanças Pessoais<span className="brand-dot">.</span>
+    </strong>
+  )
+}
+
+/** Compatibilidade: a marca antiga (carteira) foi substituída pelos degraus. */
+export function WalletIcon({ size = 22 }: { size?: number }) {
+  return <BrandMark size={size} />
 }

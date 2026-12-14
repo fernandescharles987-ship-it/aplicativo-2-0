@@ -1,54 +1,54 @@
 import { FormEvent, useState } from 'react'
 import { resetPassword, signIn, signInWithGoogle, signUp } from '../lib/supabase'
-import { Spinner, WalletIcon } from '../components/Loading'
+import { BrandMark, Spinner, Wordmark } from '../components/Loading'
 
-/** Ilustração própria em SVG: colinas, sol, pinheiros, moedas € e gráfico a subir. */
+/**
+ * Ilustração própria da marca: terraços em contorno e a escadaria dos
+ * degraus a subir até à moeda dourada — a mesma assinatura do logótipo.
+ */
 function AuthIllustration() {
   return (
     <svg className="auth-art" viewBox="0 0 390 240" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id="authSky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#e9d5ff" />
-          <stop offset="55%" stopColor="#a78bfa" />
-          <stop offset="100%" stopColor="#4c1d95" />
+          <stop offset="0%" stopColor="#3b1a7d" />
+          <stop offset="55%" stopColor="#1e1745" />
+          <stop offset="100%" stopColor="#120e24" />
         </linearGradient>
-        <linearGradient id="authHillA" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#7c3aed" />
-          <stop offset="100%" stopColor="#4c1d95" />
-        </linearGradient>
-        <linearGradient id="authHillB" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#5b21b6" />
-          <stop offset="100%" stopColor="#1e1745" />
-        </linearGradient>
+        <radialGradient id="authGlow" cx="78%" cy="16%" r="55%">
+          <stop offset="0%" stopColor="#a855f7" stopOpacity=".55" />
+          <stop offset="100%" stopColor="#a855f7" stopOpacity="0" />
+        </radialGradient>
       </defs>
       <rect width="390" height="240" fill="url(#authSky)" />
-      <circle cx="312" cy="52" r="26" fill="#f6c453" opacity=".9" />
-      <circle cx="312" cy="52" r="38" fill="#f6c453" opacity=".18" />
-      <path d="M0 118 Q90 58 185 104 T390 92 V240 H0 Z" fill="url(#authHillA)" opacity=".85" />
-      <path d="M0 156 Q110 104 220 140 T390 132 V240 H0 Z" fill="url(#authHillB)" />
-      <polyline points="52,196 118,168 168,182 232,132 292,104 342,72" fill="none"
-        stroke="#c4b5fd" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-      <polyline points="342,72 318,74 340,94" fill="none"
-        stroke="#c4b5fd" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-      {[[52, 196], [118, 168], [168, 182], [232, 132], [292, 104]].map(([x, y]) => (
-        <circle key={`${x}-${y}`} cx={x} cy={y} r="6" fill="#f5f3ff" stroke="#8b5cf6" strokeWidth="3" />
-      ))}
-      <g fontWeight="700">
-        <circle cx="76" cy="84" r="17" fill="#f6c453" stroke="#dd9a26" strokeWidth="3" />
-        <text x="76" y="90" textAnchor="middle" fontSize="16" fill="#8a5a00">€</text>
-        <circle cx="116" cy="58" r="12" fill="#ffd97a" stroke="#dd9a26" strokeWidth="2.5" />
-        <text x="116" y="63" textAnchor="middle" fontSize="12" fill="#8a5a00">€</text>
-        <circle cx="44" cy="126" r="11" fill="#ffd97a" stroke="#dd9a26" strokeWidth="2.5" />
-        <text x="44" y="131" textAnchor="middle" fontSize="11" fill="#8a5a00">€</text>
+      <rect width="390" height="240" fill="url(#authGlow)" />
+      {/* Contornos de terraço */}
+      <g fill="none" stroke="#a78bfa" strokeWidth="1.4">
+        <path d="M-30 196 Q110 128 250 158 T430 138" opacity=".5" />
+        <path d="M-30 172 Q110 104 250 134 T430 114" opacity=".38" />
+        <path d="M-30 148 Q110 82 250 110 T430 92" opacity=".28" />
+        <path d="M-30 124 Q110 60 250 88 T430 70" opacity=".2" />
+        <path d="M-30 100 Q110 40 250 66 T430 50" opacity=".13" />
       </g>
-      {[[196, 128], [224, 140], [160, 140]].map(([x, y]) => (
-        <g key={`${x}-${y}`} fill="#2e1065">
-          <path d={`M${x} ${y - 34} L${x + 13} ${y} H${x - 13} Z`} />
-          <path d={`M${x} ${y - 22} L${x + 16} ${y + 12} H${x - 16} Z`} opacity=".85" />
-          <rect x={x - 2.5} y={y + 10} width="5" height="10" fill="#5b3a24" />
-        </g>
-      ))}
-      <rect y="206" width="390" height="34" fill="#120e24" opacity=".55" />
+      {/* Pontos-estrela discretos */}
+      <g fill="#e9d5ff">
+        <circle cx="52" cy="44" r="1.8" opacity=".8" />
+        <circle cx="128" cy="28" r="1.3" opacity=".55" />
+        <circle cx="206" cy="52" r="1.6" opacity=".7" />
+        <circle cx="330" cy="96" r="1.3" opacity=".5" />
+        <circle cx="92" cy="78" r="1.2" opacity=".45" />
+      </g>
+      {/* A escadaria da marca */}
+      <path d="M58 208h62v-34h62v-34h62v-34h62" fill="none" stroke="#f5f3ff"
+        strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M58 208h62v-34h62v-34h62v-34h62" fill="none" stroke="#8b5cf6"
+        strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" opacity=".35"
+        transform="translate(0 7)" />
+      {/* Moeda dourada no topo */}
+      <circle cx="306" cy="72" r="21" fill="#f2c14e" />
+      <circle cx="306" cy="72" r="21" fill="none" stroke="#ffd97a" strokeWidth="2" opacity=".7" />
+      <text x="306" y="80" textAnchor="middle" fontSize="22" fontWeight="700" fill="#6b4400">€</text>
+      <rect y="216" width="390" height="24" fill="#120e24" opacity=".6" />
     </svg>
   )
 }
@@ -124,9 +124,10 @@ export default function LoginPage() {
           </button>
         )}
         <div className="auth-brand">
-          <span className="auth-brand-mark"><WalletIcon size={22} /></span>
-          <strong>Finanças Pessoais</strong>
+          <span className="auth-brand-mark"><BrandMark size={24} /></span>
+          <Wordmark />
         </div>
+        <p className="auth-tagline">Degrau a degrau</p>
 
         {view === 'choices' ? (
           <div className="auth-choices">

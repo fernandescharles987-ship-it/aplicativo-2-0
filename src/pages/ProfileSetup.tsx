@@ -2,7 +2,7 @@ import { ChangeEvent, FormEvent, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { saveProfile, type Genero, type ProfileData } from '../lib/profile'
 import { signOut } from '../lib/supabase'
-import { Spinner, WaitingOverlay, waitMinimum, WalletIcon } from '../components/Loading'
+import { BrandMark, Spinner, WaitingOverlay, waitMinimum, Wordmark } from '../components/Loading'
 
 const MAX_FOTO_BYTES = 200 * 1024
 
@@ -168,8 +168,8 @@ export default function ProfileSetupPage({ user, initial, onDone, variant = 'set
           </button>
         )}
         <div className="auth-brand">
-          <span className="auth-brand-mark"><WalletIcon size={22} /></span>
-          <strong>Finanças Pessoais</strong>
+          <span className="auth-brand-mark"><BrandMark size={24} /></span>
+          <Wordmark />
         </div>
         <form className="auth-form" onSubmit={submit} aria-busy={busy || signingOut}>
           <h2>{editing ? 'O teu perfil' : 'Cria o teu perfil'}</h2>
