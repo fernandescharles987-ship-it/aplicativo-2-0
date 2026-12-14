@@ -154,7 +154,7 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
         onClick={openMenu}
       >
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
+          strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false">
           <path d="M4 7h16M4 12h16M4 17h16" />
         </svg>
       </button>

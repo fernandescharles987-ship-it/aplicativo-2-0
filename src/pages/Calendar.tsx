@@ -866,7 +866,7 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
     <main className="gcal">
       <header className="gcal-header">
         <button type="button" className="gcal-icon-btn" aria-label="Abrir o menu" onClick={onOpenMenu}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
         <button
           type="button"
@@ -875,7 +875,7 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
           onClick={() => setCalMenuOpen(true)}
         >
           <span>{tituloCabecalho}</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
         </button>
         <span className="gcal-header-spacer" />
         <button
@@ -888,7 +888,7 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
             setQuery('')
           }}
         >
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></svg>
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></svg>
         </button>
         <button type="button" className="gcal-today-btn" aria-label="Ir para hoje" onClick={irParaHoje}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
@@ -1496,9 +1496,9 @@ function CalendarMenu({
     { id: 'mes', label: 'Mês', icon: '▩' },
   ]
   const calendarios: { key: keyof Filtros; label: string; cor: string }[] = [
-    { key: 'meu', label: 'O meu calendário', cor: '#1c4fb4' },
-    { key: 'tarefas', label: 'Tarefas', cor: '#0d7a68' },
-    { key: 'aniversarios', label: 'Aniversários', cor: '#7fc97f' },
+    { key: 'meu', label: 'O meu calendário', cor: '#0f4c9c' },
+    { key: 'tarefas', label: 'Tarefas', cor: '#067647' },
+    { key: 'aniversarios', label: 'Aniversários', cor: '#b54708' },
     { key: 'feriados', label: 'Feriados', cor: COR_FERIADO },
     { key: 'google', label: 'Google Calendar', cor: COR_GOOGLE },
   ]

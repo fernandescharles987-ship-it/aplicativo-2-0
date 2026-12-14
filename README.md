@@ -274,8 +274,19 @@ Calendar, sessão) não são dados da conta e ficam locais.
   tinta azul profunda, mostarda nos destaques e verde-azulado
   no progresso; Bricolage Grotesque nos títulos e números;
   losango de mosaico como marca; cartões brancos com sombra
-  suave azul e filete de mosaico. É a identidade atual na
-  `main`.
+  suave azul e filete de mosaico. Substituída pela identidade
+  profissional; continua recuperável no histórico da `main`
+  (commit `d3c234b`).
+- **Profissional** (5.ª direção, 2026-12-14, pedido de
+  Fernandes: «um profissional, como se fosse um site de
+  grandes empresas»): design system sóbrio e rigoroso —
+  neutros frios calibrados, azul-marinho de marca e verde
+  apenas funcional; tipografia do sistema com hierarquia
+  clara e números tabulares; grelha de 4pt, bordas finas,
+  sombras suaves, estados hover/focus/press/disabled e
+  contraste AA; marca própria de três colunas ascendentes.
+  É a identidade atual na `main`. Versão própria, sem copiar
+  marca nem layout de terceiros.
 
 ## Próximos passos
 

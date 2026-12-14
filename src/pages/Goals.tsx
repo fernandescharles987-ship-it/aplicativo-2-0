@@ -294,14 +294,14 @@ export default function GoalsPage({ user, onOpenMenu }: Props) {
           <button type="button" className="gcal-icon-btn" aria-label="Voltar aos objetivos"
             onClick={() => setSelectedId(null)}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m14.5 5.5-6.5 6.5 6.5 6.5" />
             </svg>
           </button>
         ) : (
           <button type="button" className="gcal-icon-btn" aria-label="Abrir o menu" onClick={onOpenMenu}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
               <path d="M4 7h16M4 12h16M4 17h16" />
             </svg>
           </button>
@@ -511,22 +511,14 @@ export default function GoalsPage({ user, onOpenMenu }: Props) {
           {state.goals.length === 0 ? (
             <section className="goals-empty">
               <svg className="goals-empty-art" viewBox="0 0 180 110" aria-hidden="true" focusable="false">
-                {[0, 1].map((r) => [0, 1, 2, 3].map((c) => {
-                  const x = 22 + c * 36
-                  const y = 14 + r * 36
-                  const alt = (r + c) % 2 === 0
-                  return (
-                    <g key={`${r}-${c}`}>
-                      <rect x={x} y={y} width="31" height="31" rx="6"
-                        fill={alt ? '#ffffff' : '#dbe7f5'} stroke="#1c4fb4" strokeOpacity=".4" />
-                      <path d={`M${x + 15.5} ${y + 7} L${x + 24} ${y + 15.5} L${x + 15.5} ${y + 24} L${x + 7} ${y + 15.5} Z`}
-                        fill="none" stroke="#1c4fb4" strokeOpacity=".55" strokeWidth="1.6" strokeLinejoin="round" />
-                      <circle cx={x + 15.5} cy={y + 15.5} r="2.2" fill={alt ? '#f2b33d' : '#1c4fb4'} />
-                    </g>
-                  )
-                }))}
-                <circle cx="146" cy="88" r="13" fill="#f2b33d" stroke="#10275e" strokeWidth="1.8" />
-                <text x="146" y="93.5" textAnchor="middle" fontSize="14" fontWeight="800" fill="#10275e">€</text>
+                <rect x="18" y="14" width="144" height="82" rx="14" fill="#ffffff" stroke="#d9e1ec" />
+                <circle cx="58" cy="55" r="25" fill="none" stroke="#d9e1ec" strokeWidth="9" />
+                <path d="M58 30a25 25 0 0 1 22 14" fill="none" stroke="#067647" strokeWidth="9" strokeLinecap="round" />
+                <circle cx="58" cy="55" r="5" fill="#0f4c9c" />
+                <rect x="98" y="34" width="42" height="8" rx="4" fill="#17233b" />
+                <rect x="98" y="50" width="30" height="6" rx="3" fill="#cbd5e1" />
+                <rect x="98" y="68" width="46" height="7" rx="3.5" fill="#e4eaf2" />
+                <rect x="98" y="68" width="31" height="7" rx="3.5" fill="#0f4c9c" />
               </svg>
               <h2>Ainda não tens objetivos</h2>
               <p>Cria o primeiro — juntar dinheiro, tirar a carta, fazer um curso — e planeia as etapas até lá.</p>
@@ -1964,7 +1956,7 @@ function NotesTab({
 function IconWrap({ size, children }: { size: number; children: ReactNode }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       {children}
     </svg>
   )

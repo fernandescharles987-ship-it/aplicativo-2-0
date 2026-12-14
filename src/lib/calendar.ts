@@ -37,23 +37,23 @@ export interface Feriado {
 }
 
 export const CORES: { nome: string; valor: string }[] = [
-  { nome: 'Azul', valor: '#7aa5f8' },
-  { nome: 'Verde-água', valor: '#5fb8a6' },
-  { nome: 'Verde', valor: '#7fc97f' },
-  { nome: 'Amarelo', valor: '#f2c94c' },
-  { nome: 'Laranja', valor: '#f2994a' },
-  { nome: 'Vermelho', valor: '#eb5757' },
-  { nome: 'Rosa', valor: '#f2a7c3' },
-  { nome: 'Roxo', valor: '#bb8ff2' },
+  { nome: 'Azul', valor: '#b2ccff' },
+  { nome: 'Verde-água', valor: '#a6f4c5' },
+  { nome: 'Verde', valor: '#abe6b8' },
+  { nome: 'Âmbar', valor: '#fedf89' },
+  { nome: 'Laranja', valor: '#fec84b' },
+  { nome: 'Vermelho', valor: '#fecdca' },
+  { nome: 'Rosa', valor: '#fbcfe8' },
+  { nome: 'Violeta', valor: '#d9d6fe' },
 ]
 
 export const COR_PADRAO: Record<CalTipo, string> = {
-  evento: '#b9d2f7',
-  tarefa: '#a8e0d2',
-  aniversario: '#f6d492',
+  evento: '#d1e0ff',
+  tarefa: '#c7e8d9',
+  aniversario: '#fde6c8',
 }
 
-export const COR_FERIADO = '#5fb8a6'
+export const COR_FERIADO = '#99e5d6'
 
 /* ================= Feriados de Portugal ================= */
 

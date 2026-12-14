@@ -3,47 +3,42 @@ import { resetPassword, signIn, signInWithGoogle, signUp } from '../lib/supabase
 import { BrandMark, Spinner, Wordmark } from '../components/Loading'
 
 /**
- * Ilustração própria da marca «azulejo»: painel de mosaico em azul
- * cobalto e branco, losangos, onda e moeda mostarda — o dinheiro
- * montado peça a peça. A mesma assinatura do logótipo.
+ * Ilustração própria profissional: painel financeiro abstrato, sem
+ * valores inventados — gráfico, progresso e linhas de interface na
+ * mesma grelha sóbria do produto.
  */
 function AuthIllustration() {
-  const tiles = []
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 7; c++) {
-      const x = 28 + c * 48
-      const y = 18 + r * 48
-      const alt = (r + c) % 2 === 0
-      tiles.push(
-        <g key={`${r}-${c}`}>
-          <rect x={x} y={y} width="42" height="42" rx="7"
-            fill={alt ? '#ffffff' : '#dbe7f5'} stroke="#1c4fb4" strokeOpacity=".35" />
-          <path d={`M${x + 21} ${y + 9} L${x + 33} ${y + 21} L${x + 21} ${y + 33} L${x + 9} ${y + 21} Z`}
-            fill="none" stroke="#1c4fb4" strokeOpacity={alt ? '.55' : '.3'} strokeWidth="1.8" strokeLinejoin="round" />
-          <circle cx={x + 21} cy={y + 21} r="2.6" fill={alt ? '#f2b33d' : '#1c4fb4'} fillOpacity={alt ? '1' : '.45'} />
-        </g>,
-      )
-    }
-  }
   return (
     <svg className="auth-art" viewBox="0 0 390 240" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">
-      <rect width="390" height="240" fill="#e9f0f8" />
-      {tiles}
-      {/* Painel central com onda a subir e moeda */}
-      <g>
-        <rect x="118" y="52" width="154" height="128" rx="16" fill="#10275e" opacity=".16" transform="translate(0 7)" />
-        <rect x="118" y="52" width="154" height="128" rx="16" fill="#ffffff" stroke="#1c4fb4" strokeWidth="2.2" />
-        <path d="M118 68a16 16 0 0 1 16-16h122a16 16 0 0 1 16 16v10H118Z" fill="#1c4fb4" />
-        <circle cx="136" cy="65" r="3.4" fill="#f2b33d" />
-        <circle cx="150" cy="65" r="3.4" fill="#ffffff" fillOpacity=".75" />
-        <circle cx="164" cy="65" r="3.4" fill="#ffffff" fillOpacity=".45" />
-        <path d="M134 158 C158 132, 172 148, 192 124 C208 105, 222 112, 240 96" fill="none"
-          stroke="#0d7a68" strokeWidth="5" strokeLinecap="round" />
-        <path d="M134 168 C160 150, 178 160, 198 140 C216 122, 230 128, 248 114" fill="none"
-          stroke="#1c4fb4" strokeOpacity=".35" strokeWidth="4" strokeLinecap="round" />
-        <circle cx="244" cy="94" r="17" fill="#f2b33d" stroke="#10275e" strokeWidth="2" />
-        <text x="244" y="101" textAnchor="middle" fontSize="19" fontWeight="800" fill="#10275e">€</text>
-      </g>
+      <rect width="390" height="240" fill="#f5f7fa" />
+      {[48, 96, 144, 192].map((y) => (
+        <path key={y} d={`M0 ${y}H390`} stroke="#d9e1ec" strokeOpacity=".55" />
+      ))}
+      {[65, 130, 195, 260, 325].map((x) => (
+        <path key={x} d={`M${x} 0V240`} stroke="#d9e1ec" strokeOpacity=".38" />
+      ))}
+      <rect x="58" y="38" width="274" height="172" rx="18" fill="#101828" opacity=".08" transform="translate(0 8)" />
+      <rect x="58" y="34" width="274" height="172" rx="18" fill="#ffffff" stroke="#d9e1ec" />
+      <rect x="78" y="54" width="30" height="30" rx="8" fill="#0a2e5c" />
+      <rect x="84" y="70" width="4" height="8" rx="1" fill="#ffffff" fillOpacity=".7" />
+      <rect x="90" y="66" width="4" height="12" rx="1" fill="#ffffff" fillOpacity=".9" />
+      <rect x="96" y="61" width="4" height="17" rx="1" fill="#32d583" />
+      <rect x="120" y="58" width="82" height="9" rx="4.5" fill="#17233b" />
+      <rect x="120" y="73" width="56" height="7" rx="3.5" fill="#cbd5e1" />
+      <rect x="282" y="58" width="30" height="18" rx="9" fill="#e6f4ea" />
+      <circle cx="291" cy="67" r="3" fill="#067647" />
+      <rect x="297" y="64.5" width="9" height="5" rx="2.5" fill="#067647" />
+      <path d="M82 174H228" stroke="#e4eaf2" />
+      <path d="M82 148H228M82 122H228" stroke="#eef2f6" />
+      <path d="M84 166 C112 148 126 156 148 136 C168 118 184 128 206 104 L224 88 L224 174 L84 174 Z" fill="#0f4c9c" fillOpacity=".08" />
+      <path d="M84 166 C112 148 126 156 148 136 C168 118 184 128 206 104 L224 88" fill="none" stroke="#0f4c9c" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="224" cy="88" r="5" fill="#ffffff" stroke="#067647" strokeWidth="3" />
+      <rect x="246" y="104" width="66" height="7" rx="3.5" fill="#cbd5e1" />
+      <rect x="246" y="119" width="44" height="10" rx="5" fill="#17233b" />
+      <rect x="246" y="144" width="66" height="8" rx="4" fill="#e4eaf2" />
+      <rect x="246" y="144" width="46" height="8" rx="4" fill="#067647" />
+      <rect x="246" y="164" width="52" height="7" rx="3.5" fill="#cbd5e1" />
+      <rect x="82" y="188" width="230" height="1" fill="#e4eaf2" />
     </svg>
   )
 }
@@ -122,7 +117,7 @@ export default function LoginPage() {
           <span className="auth-brand-mark"><BrandMark size={24} /></span>
           <Wordmark />
         </div>
-        <p className="auth-tagline">O teu dinheiro, peça a peça</p>
+        <p className="auth-tagline">Clareza para o teu dinheiro</p>
 
         {view === 'choices' ? (
           <div className="auth-choices">
@@ -134,7 +129,7 @@ export default function LoginPage() {
             </button>
             <button type="button" className="auth-btn auth-btn-ghost" disabled={googleBusy}
               onClick={() => { setMode('in'); setView('form') }}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
                 strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-10 6L2 7" />
               </svg>

@@ -46,30 +46,26 @@ export function WaitingOverlay({ text }: { text: string }) {
 }
 
 /**
- * Marca própria «azulejo»: um losango de mosaico com o centro em
- * mostarda — o dinheiro montado peça a peça, como um painel de
- * azulejos. Desenhada por nós, usada no login, splash, menu e favicon.
+ * Marca própria profissional: três colunas ascendentes — progresso
+ * financeiro medido com clareza. Desenhada por nós, usada no login,
+ * splash, menu e favicon.
  */
 export function BrandMark({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-      <path d="M12 2.6 21.4 12 12 21.4 2.6 12Z" stroke="#ffffff" strokeWidth="1.8" strokeLinejoin="round" />
-      <path d="M12 7.4 16.6 12 12 16.6 7.4 12Z" fill="#f2b33d" />
-      <circle cx="12" cy="12" r="1.5" fill="#10275e" />
-      <circle cx="12" cy="5.2" r="1" fill="#ffffff" />
-      <circle cx="12" cy="18.8" r="1" fill="#ffffff" />
-      <circle cx="5.2" cy="12" r="1" fill="#ffffff" />
-      <circle cx="18.8" cy="12" r="1" fill="#ffffff" />
+      <rect x="3.6" y="13.2" width="3.8" height="7" rx="1.1" fill="#ffffff" fillOpacity=".68" />
+      <rect x="10.1" y="9.4" width="3.8" height="10.8" rx="1.1" fill="#ffffff" fillOpacity=".88" />
+      <rect x="16.6" y="5.2" width="3.8" height="15" rx="1.1" fill="#32d583" />
     </svg>
   )
 }
 
 /** Nome do produto na tipografia da marca. */
 export function Wordmark({ className = 'wordmark' }: { className?: string }) {
-  return <strong className={className}>Finanças Pessoais<span className="wordmark-dot">.</span></strong>
+  return <strong className={className}>Finanças Pessoais</strong>
 }
 
-/** Compatibilidade: a marca antiga foi substituída pelo losango do azulejo. */
+/** Compatibilidade com chamadas antigas; usa a marca atual. */
 export function WalletIcon({ size = 22 }: { size?: number }) {
   return <BrandMark size={size} />
 }

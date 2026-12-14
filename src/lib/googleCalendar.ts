@@ -38,7 +38,7 @@ export const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/calendar.events'
 const GOOGLE_SCOPE_COMPLETO = `${GOOGLE_SCOPE} openid email`
 
 /** Cor própria dos eventos vindos do Google (marca «Google» na UI). */
-export const COR_GOOGLE = '#f9ab00'
+export const COR_GOOGLE = '#f79009'
 
 const API_BASE = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
 
