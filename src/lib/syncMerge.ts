@@ -27,6 +27,12 @@ export interface ReconcileResult<T> {
   toPush: T[]
   /** Ids locais descartados por já não existirem no servidor (apagados). */
   droppedLocal: string[]
+  /**
+   * Ids de edições locais pendentes que perderam para uma versão mais
+   * recente do servidor (outro dispositivo editou entretanto). Quem
+   * chama avisa o utilizador; a versão do servidor é a que fica.
+   */
+  conflicts: string[]
 }
 
 function stamp(item: SyncItem): string {
@@ -58,6 +64,7 @@ export function reconcile<T extends SyncItem>(
   }
   const toPush: T[] = []
   const droppedLocal: string[] = []
+  const conflicts: string[] = []
   for (const item of local) {
     if (tomb.has(item.id)) continue
     const existing = map.get(item.id)
@@ -79,8 +86,9 @@ export function reconcile<T extends SyncItem>(
       toPush.push(item)
     } else {
       // Servidor ganha (inclui edição pendente local mais antiga).
+      if (pending.has(item.id)) conflicts.push(item.id)
       map.set(item.id, combine ? combine(existing, item, 'server') : existing)
     }
   }
-  return { merged: [...map.values()], toPush, droppedLocal }
+  return { merged: [...map.values()], toPush, droppedLocal, conflicts }
 }

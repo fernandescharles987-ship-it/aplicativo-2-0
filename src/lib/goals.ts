@@ -2,6 +2,7 @@ import type { User } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { novoId } from './calendar'
 import { reconcile } from './syncMerge'
+import { confirmedDelete, confirmedWrite, type WriteResult } from './confirmedWrite'
 
 /* ================= Tipos ================= */
 
@@ -82,6 +83,8 @@ export interface GoalsState {
   localOnly: boolean
   /** true quando o servidor ainda não tem as colunas/tabelas novas (SQL por executar). */
   schemaPending: boolean
+  /** Aviso de conflito: edição deste dispositivo perdeu para outra mais recente. */
+  conflito?: string
 }
 
 export const GOAL_CATEGORIAS = [
@@ -611,13 +614,13 @@ function mergeById<T extends { id: string; updated_at?: string; created_at: stri
   local: T[],
   tomb: string[],
   pending: string[],
-): { merged: T[]; toSync: T[] } {
-  const { merged, toPush } = reconcile(server, local, pending, tomb, (serverItem, localItem, winner) =>
+): { merged: T[]; toSync: T[]; conflicts: string[] } {
+  const { merged, toPush, conflicts } = reconcile(server, local, pending, tomb, (serverItem, localItem, winner) =>
     // Preserva extras locais que um servidor antigo ainda não conhece;
     // nos campos do servidor, quem ganha manda.
     winner === 'local' ? { ...serverItem, ...localItem } : { ...localItem, ...serverItem },
   )
-  return { merged: byCreated(merged), toSync: toPush }
+  return { merged: byCreated(merged), toSync: toPush, conflicts }
 }
 
 const GOAL_COLS =
@@ -686,7 +689,7 @@ export async function fetchGoals(user: User): Promise<GoalsState> {
     const remainingTomb: Tombstones = { ...EMPTY_TOMB }
     const del = async (table: string, ids: string[], key: keyof Tombstones) => {
       if (ids.length === 0) return
-      const { error } = await supabase.from(table).delete().in('id', ids).eq('user_id', user.id)
+      const { error } = await supabase.from(table).delete().in('id', ids).eq('user_id', user.id).select('id')
       if (error) remainingTomb[key] = ids
     }
     await del('goals', tomb.goals.filter((id) => serverGoals.some((g) => g.id === id)), 'goals')
@@ -714,63 +717,139 @@ export async function fetchGoals(user: User): Promise<GoalsState> {
     const localPhases = localFiltrado.phases.filter((x) => goalIds.has(x.goal_id))
     const localPhotos = localFiltrado.photos.filter((x) => goalIds.has(x.goal_id))
     const p = phasesRes.error
-      ? { merged: byCreated(localPhases), toSync: [] as GoalPhase[] }
+      ? { merged: byCreated(localPhases), toSync: [] as GoalPhase[], conflicts: [] as string[] }
       : mergeById(serverPhases, localPhases, tomb.phases, pending.phases)
     const f = photosRes.error
-      ? { merged: byCreated(localPhotos), toSync: [] as GoalPhoto[] }
+      ? { merged: byCreated(localPhotos), toSync: [] as GoalPhoto[], conflicts: [] as string[] }
       : mergeById(serverPhotos, localPhotos, tomb.photos, pending.photos)
 
-    // Sobe apenas pendentes; quem falhar continua pendente para a
-    // próxima sincronização, quem confirmar perde a marca.
+    // Sobe apenas pendentes, um a um com escrita confirmada e
+    // condicional: se outro dispositivo editou/apagou entretanto, o
+    // servidor ganha e a cópia local é corrigida já. Quem falhar por
+    // rede continua pendente; quem confirmar perde a marca.
     const stillPending: Pending = {
       goals: [],
       movements: [],
       phases: phasesRes.error ? p.merged.map((x) => x.id) : [],
       photos: photosRes.error ? f.merged.map((x) => x.id) : [],
     }
-    if (g.toSync.length > 0) {
-      const { error } = await supabase
-        .from('goals')
-        .upsert(g.toSync.map((x) => goalToRow(user.id, x)), { onConflict: 'id' })
-      if (error) {
-        schemaPending = true
-        const legacy = await supabase
-          .from('goals')
-          .upsert(g.toSync.map((x) => goalToLegacyRow(user.id, x)), { onConflict: 'id' })
-        // Mesmo com a linha antiga gravada, os detalhes novos ficam
-        // pendentes até as colunas existirem.
-        if (legacy.error || schemaPending) stillPending.goals = g.toSync.map((x) => x.id)
+    const conflitoIds: string[] = [...g.conflicts, ...m.conflicts, ...p.conflicts, ...f.conflicts]
+    const goalsFinais = new Map(g.merged.map((x) => [x.id, x]))
+    const movsFinais = new Map(m.merged.map((x) => [x.id, x]))
+    const fasesFinais = new Map(p.merged.map((x) => [x.id, x]))
+    const fotosFinais = new Map(f.merged.map((x) => [x.id, x]))
+
+    for (const goal of g.toSync) {
+      let res = await confirmedWrite('goals', goalToRow(user.id, goal), user.id, {
+        antesDe: goal.updated_at,
+      })
+      if (res.estado === 'erro') {
+        // Colunas novas ainda por criar: grava a linha antiga, mas os
+        // detalhes novos ficam pendentes (sem fingir confirmação total).
+        const legacy = await confirmedWrite('goals', goalToLegacyRow(user.id, goal), user.id, {
+          antesDe: goal.updated_at,
+        })
+        if (legacy.estado === 'ok') {
+          schemaPending = true
+          stillPending.goals.push(goal.id)
+          continue
+        }
+        res = legacy
+      }
+      if (res.estado === 'ok') goalsFinais.set(goal.id, { ...goal, ...rowToGoal(res.linha) })
+      else if (res.estado === 'conflito') { conflitoIds.push(goal.id); goalsFinais.set(goal.id, rowToGoal(res.linha)) }
+      else if (res.estado === 'apagado') { conflitoIds.push(goal.id); goalsFinais.delete(goal.id) }
+      else stillPending.goals.push(goal.id)
+    }
+    for (const mov of m.toSync) {
+      if (!goalsFinais.has(mov.goal_id)) continue // objetivo apagado: movimento não ressuscita
+      let res = await confirmedWrite('goal_movements', movementToRow(user.id, mov), user.id, {
+        antesDe: mov.updated_at,
+      })
+      if (res.estado === 'erro') {
+        const legacy = await confirmedWrite('goal_movements', movementToLegacyRow(user.id, mov), user.id, {
+          antesDe: mov.updated_at,
+        })
+        if (legacy.estado === 'ok') {
+          schemaPending = true
+          stillPending.movements.push(mov.id)
+          continue
+        }
+        res = legacy
+      }
+      if (res.estado === 'ok') movsFinais.set(mov.id, { ...mov, ...rowToMovement(res.linha) })
+      else if (res.estado === 'conflito') { conflitoIds.push(mov.id); movsFinais.set(mov.id, rowToMovement(res.linha)) }
+      else if (res.estado === 'apagado') { conflitoIds.push(mov.id); movsFinais.delete(mov.id) }
+      else stillPending.movements.push(mov.id)
+    }
+    if (!phasesRes.error) {
+      for (const fase of p.toSync) {
+        if (!goalsFinais.has(fase.goal_id)) continue
+        const res = await confirmedWrite('goal_phases', phaseToRow(user.id, fase), user.id, {
+          antesDe: fase.updated_at,
+        })
+        if (res.estado === 'ok') fasesFinais.set(fase.id, { ...fase, ...rowToPhase(res.linha) })
+        else if (res.estado === 'conflito') { conflitoIds.push(fase.id); fasesFinais.set(fase.id, rowToPhase(res.linha)) }
+        else if (res.estado === 'apagado') { conflitoIds.push(fase.id); fasesFinais.delete(fase.id) }
+        else stillPending.phases.push(fase.id)
       }
     }
-    if (m.toSync.length > 0) {
-      const { error } = await supabase
-        .from('goal_movements')
-        .upsert(m.toSync.map((x) => movementToRow(user.id, x)), { onConflict: 'id' })
-      if (error) {
-        schemaPending = true
-        const legacy = await supabase
-          .from('goal_movements')
-          .upsert(m.toSync.map((x) => movementToLegacyRow(user.id, x)), { onConflict: 'id' })
-        if (legacy.error || schemaPending) stillPending.movements = m.toSync.map((x) => x.id)
+    if (!photosRes.error) {
+      for (const foto of f.toSync) {
+        if (!goalsFinais.has(foto.goal_id)) continue
+        const res = await confirmedWrite('goal_photos', photoToRow(user.id, foto), user.id, {
+          antesDe: foto.created_at,
+        })
+        if (res.estado === 'ok') fotosFinais.set(foto.id, rowToPhoto(res.linha))
+        else if (res.estado === 'conflito') { conflitoIds.push(foto.id); fotosFinais.set(foto.id, rowToPhoto(res.linha)) }
+        else if (res.estado === 'apagado') { conflitoIds.push(foto.id); fotosFinais.delete(foto.id) }
+        else stillPending.photos.push(foto.id)
       }
-    }
-    if (!phasesRes.error && p.toSync.length > 0) {
-      const { error } = await supabase
-        .from('goal_phases')
-        .upsert(p.toSync.map((x) => phaseToRow(user.id, x)), { onConflict: 'id' })
-      if (error) stillPending.phases = p.toSync.map((x) => x.id)
-    }
-    if (!photosRes.error && f.toSync.length > 0) {
-      const { error } = await supabase
-        .from('goal_photos')
-        .upsert(f.toSync.map((x) => photoToRow(user.id, x)), { onConflict: 'id' })
-      if (error) stillPending.photos = f.toSync.map((x) => x.id)
     }
     writePending(user.id, stillPending)
 
-    const merged: LocalData = { goals: g.merged, movements: m.merged, phases: p.merged, photos: f.merged }
+    const goalIdsFinais = new Set(goalsFinais.keys())
+    const merged: LocalData = {
+      goals: byCreated([...goalsFinais.values()]),
+      movements: byCreated([...movsFinais.values()].filter((x) => goalIdsFinais.has(x.goal_id))),
+      phases: byCreated([...fasesFinais.values()].filter((x) => goalIdsFinais.has(x.goal_id))),
+      photos: byCreated([...fotosFinais.values()].filter((x) => goalIdsFinais.has(x.goal_id))),
+    }
+    // Servidor antigo sem colunas novas: os detalhes que só existem
+    // neste dispositivo não são apagados pelos valores por omissão
+    // da leitura antiga — ficam pendentes até o SQL ser executado.
+    if (schemaPending) {
+      const locais = new Map(localFiltrado.goals.map((x) => [x.id, x]))
+      merged.goals = merged.goals.map((goal) => {
+        const loc = locais.get(goal.id)
+        if (!loc) return goal
+        return {
+          ...goal, categoria: loc.categoria, tipo: loc.tipo, prioridade: loc.prioridade,
+          descricao: loc.descricao, notas: loc.notas, conta: loc.conta,
+          data_inicio: loc.data_inicio, foto_base64: loc.foto_base64, estado: loc.estado,
+          lembrete_dias: loc.lembrete_dias, recorrencia: loc.recorrencia,
+        }
+      })
+      const movLocais = new Map(localFiltrado.movements.map((x) => [x.id, x]))
+      merged.movements = merged.movements.map((mov) => {
+        const loc = movLocais.get(mov.id)
+        return loc ? { ...mov, tipo: loc.tipo, autor: loc.autor } : mov
+      })
+    }
     writeLocal(user.id, merged)
-    return { ...merged, localOnly: false, schemaPending }
+    return {
+      ...merged,
+      localOnly:
+        !schemaPending &&
+        stillPending.goals.length + stillPending.movements.length +
+          stillPending.phases.length + stillPending.photos.length >
+          0,
+      schemaPending,
+      conflito:
+        conflitoIds.length > 0
+          ? 'Uma alteração deste dispositivo foi substituída por uma versão mais recente de outro dispositivo.'
+          : undefined,
+    }
   } catch {
     return { ...localFiltrado, localOnly: true, schemaPending: false }
   }
@@ -783,47 +862,146 @@ function withConcluido(data: LocalData): LocalData {
   }
 }
 
-async function pushGoal(user: User, goal: Goal): Promise<boolean> {
-  const { error } = await supabase.from('goals').upsert(goalToRow(user.id, goal), { onConflict: 'id' })
-  if (!error) {
-    markPending(user.id, 'goals', [goal.id], false)
-    return true
-  }
-  const legacy = await supabase.from('goals').upsert(goalToLegacyRow(user.id, goal), { onConflict: 'id' })
-  // Sem confirmação completa fica pendente: é a marca que permite
-  // voltar a subir na próxima sincronização (e só a ele).
-  markPending(user.id, 'goals', [goal.id], true)
-  return !legacy.error
-}
-async function pushMovement(user: User, m: GoalMovement): Promise<boolean> {
-  const { error } = await supabase.from('goal_movements').upsert(movementToRow(user.id, m), { onConflict: 'id' })
-  if (!error) {
-    markPending(user.id, 'movements', [m.id], false)
-    return true
-  }
-  const legacy = await supabase.from('goal_movements').upsert(movementToLegacyRow(user.id, m), { onConflict: 'id' })
-  markPending(user.id, 'movements', [m.id], true)
-  return !legacy.error
+interface PushOutcome {
+  ok: boolean
+  conflito?: string
+  /** Dados corrigidos pela versão do servidor (conflito/apagado). */
+  data?: LocalData
 }
 
-/** Guarda o estado completo localmente e tenta sincronizar as peças alteradas. */
+/**
+ * Grava um objetivo com confirmação do Supabase e controlo de
+ * conflitos: editar a partir de cópia antiga não sobrescreve edição
+ * mais recente de outro dispositivo; objetivo apagado entretanto não
+ * ressuscita. Sem confirmação total fica pendente (localOnly).
+ */
+async function pushGoal(
+  user: User,
+  goal: Goal,
+  base: Goal | undefined,
+  data: LocalData,
+): Promise<PushOutcome> {
+  const eraPendente = readPending(user.id).goals.includes(goal.id)
+  const opcoes = base && !eraPendente
+    ? { baseUpdatedAt: base.updated_at }
+    : base
+      ? { antesDe: goal.updated_at }
+      : {}
+  let res: WriteResult = await confirmedWrite('goals', goalToRow(user.id, goal), user.id, opcoes)
+  if (res.estado === 'erro') {
+    const legacy = await confirmedWrite('goals', goalToLegacyRow(user.id, goal), user.id, opcoes)
+    if (legacy.estado === 'ok') {
+      // Linha antiga gravada, detalhes novos por confirmar: pendente.
+      markPending(user.id, 'goals', [goal.id], true)
+      return { ok: false }
+    }
+    res = legacy
+  }
+  if (res.estado === 'ok') {
+    markPending(user.id, 'goals', [goal.id], false)
+    return { ok: true }
+  }
+  if (res.estado === 'conflito') {
+    markPending(user.id, 'goals', [goal.id], false)
+    const doServidor = rowToGoal(res.linha)
+    return {
+      ok: true,
+      conflito:
+        'Este objetivo foi alterado noutro dispositivo entretanto. Ficou a versão mais recente; a tua alteração não foi guardada.',
+      data: { ...data, goals: data.goals.map((g) => (g.id === goal.id ? doServidor : g)) },
+    }
+  }
+  if (res.estado === 'apagado') {
+    markPending(user.id, 'goals', [goal.id], false)
+    return {
+      ok: true,
+      conflito: 'Este objetivo foi apagado noutro dispositivo. A eliminação ficou.',
+      data: {
+        goals: data.goals.filter((g) => g.id !== goal.id),
+        movements: data.movements.filter((m) => m.goal_id !== goal.id),
+        phases: data.phases.filter((x) => x.goal_id !== goal.id),
+        photos: data.photos.filter((x) => x.goal_id !== goal.id),
+      },
+    }
+  }
+  markPending(user.id, 'goals', [goal.id], true)
+  return { ok: false }
+}
+
+async function pushMovement(
+  user: User,
+  m: GoalMovement,
+  base: GoalMovement | undefined,
+  data: LocalData,
+): Promise<PushOutcome> {
+  const eraPendente = readPending(user.id).movements.includes(m.id)
+  const opcoes = base && !eraPendente
+    ? { baseUpdatedAt: base.updated_at }
+    : base
+      ? { antesDe: m.updated_at }
+      : {}
+  let res: WriteResult = await confirmedWrite('goal_movements', movementToRow(user.id, m), user.id, opcoes)
+  if (res.estado === 'erro') {
+    const legacy = await confirmedWrite('goal_movements', movementToLegacyRow(user.id, m), user.id, opcoes)
+    if (legacy.estado === 'ok') {
+      markPending(user.id, 'movements', [m.id], true)
+      return { ok: false }
+    }
+    res = legacy
+  }
+  if (res.estado === 'ok') {
+    markPending(user.id, 'movements', [m.id], false)
+    return { ok: true }
+  }
+  if (res.estado === 'conflito') {
+    markPending(user.id, 'movements', [m.id], false)
+    const doServidor = rowToMovement(res.linha)
+    return {
+      ok: true,
+      conflito:
+        'Este movimento foi alterado noutro dispositivo entretanto. Ficou a versão mais recente; a tua alteração não foi guardada.',
+      data: { ...data, movements: data.movements.map((x) => (x.id === m.id ? doServidor : x)) },
+    }
+  }
+  if (res.estado === 'apagado') {
+    markPending(user.id, 'movements', [m.id], false)
+    return {
+      ok: true,
+      conflito: 'Este movimento foi apagado noutro dispositivo. A eliminação ficou.',
+      data: { ...data, movements: data.movements.filter((x) => x.id !== m.id) },
+    }
+  }
+  markPending(user.id, 'movements', [m.id], true)
+  return { ok: false }
+}
+
+/** Guarda o estado localmente e só dá como guardado com confirmação do Supabase. */
 async function persist(
   user: User,
   data: LocalData,
-  sync: (schemaPending: { value: boolean }) => Promise<boolean>,
+  sync: (schemaPending: { value: boolean }) => Promise<PushOutcome>,
   previous: GoalsState,
 ): Promise<GoalsState> {
-  const final = withConcluido({
-    goals: byCreated(data.goals),
-    movements: byCreated(data.movements),
-    phases: byCreated(data.phases),
-    photos: byCreated(data.photos),
-  })
+  const ordenarTudo = (d: LocalData): LocalData =>
+    withConcluido({
+      goals: byCreated(d.goals),
+      movements: byCreated(d.movements),
+      phases: byCreated(d.phases),
+      photos: byCreated(d.photos),
+    })
+  const final = ordenarTudo(data)
   writeLocal(user.id, final)
   const schemaPending = { value: previous.schemaPending }
   try {
-    const ok = await sync(schemaPending)
-    return { ...final, localOnly: !ok, schemaPending: schemaPending.value }
+    const outcome = await sync(schemaPending)
+    const corrigido = outcome.data ? ordenarTudo(outcome.data) : final
+    if (outcome.data) writeLocal(user.id, corrigido)
+    return {
+      ...corrigido,
+      localOnly: !outcome.ok,
+      schemaPending: schemaPending.value,
+      conflito: outcome.conflito,
+    }
   } catch {
     return { ...final, localOnly: true, schemaPending: schemaPending.value }
   }
@@ -837,6 +1015,7 @@ export async function saveGoal(
 ): Promise<GoalsState> {
   const now = new Date().toISOString()
   const goalFinal = { ...goal, updated_at: now }
+  const base = state.goals.find((g) => g.id === goal.id)
   // Pendente até o servidor confirmar; se a gravação falhar (offline),
   // é esta marca que o faz subir na próxima sincronização.
   markPending(user.id, 'goals', [goal.id], true)
@@ -856,16 +1035,25 @@ export async function saveGoal(
   }
   return persist(user, data, async (sp) => {
     const final = withConcluido(data).goals.find((g) => g.id === goal.id)!
-    let ok = await pushGoal(user, final)
-    if (extras?.movimento) ok = (await pushMovement(user, extras.movimento)) && ok
-    if (extras?.fasesNovas?.length) {
-      const { error } = await supabase
-        .from('goal_phases')
-        .upsert(extras.fasesNovas.map((p) => phaseToRow(user.id, p)), { onConflict: 'id' })
-      if (error) sp.value = true
-      markPending(user.id, 'phases', extras.fasesNovas.map((p) => p.id), Boolean(error))
+    const outcome = await pushGoal(user, final, base, data)
+    let dados = outcome.data ?? data
+    let ok = outcome.ok
+    // Objetivo apagado noutro dispositivo: extras não ressuscitam nada.
+    const apagado = !dados.goals.some((g) => g.id === goal.id)
+    if (!apagado && extras?.movimento) {
+      const movOutcome = await pushMovement(user, extras.movimento, undefined, dados)
+      ok = movOutcome.ok && ok
+      if (movOutcome.data) dados = movOutcome.data
+      if (movOutcome.conflito && !outcome.conflito) outcome.conflito = movOutcome.conflito
     }
-    return ok
+    if (!apagado && extras?.fasesNovas?.length) {
+      for (const fase of extras.fasesNovas) {
+        const res = await confirmedWrite('goal_phases', phaseToRow(user.id, fase), user.id)
+        markPending(user.id, 'phases', [fase.id], res.estado === 'erro')
+        if (res.estado === 'erro') { sp.value = true; ok = false }
+      }
+    }
+    return { ok, conflito: outcome.conflito, data: dados }
   }, state)
 }
 
@@ -875,6 +1063,7 @@ export async function addMovement(user: User, movimento: GoalMovement, state: Go
 
 export async function saveMovement(user: User, movimento: GoalMovement, state: GoalsState): Promise<GoalsState> {
   const mFinal = { ...movimento, updated_at: new Date().toISOString() }
+  const base = state.movements.find((m) => m.id === mFinal.id)
   markPending(user.id, 'movements', [mFinal.id], true)
   const data: LocalData = {
     goals: state.goals,
@@ -882,30 +1071,29 @@ export async function saveMovement(user: User, movimento: GoalMovement, state: G
     phases: state.phases,
     photos: state.photos,
   }
-  return persist(user, data, async () => {
-    let ok = await pushMovement(user, mFinal)
-    const goal = withConcluido(data).goals.find((g) => g.id === mFinal.goal_id)
-    if (goal) ok = (await pushGoal(user, goal)) && ok
-    return ok
-  }, state)
+  // Nota: não se regrava o objetivo aqui — o «concluído» é derivado
+  // dos movimentos e regravar uma cópia antiga do objetivo podia
+  // sobrescrever uma edição feita noutro dispositivo (regra 2/6).
+  return persist(user, data, () => pushMovement(user, mFinal, base, data), state)
 }
 
 export async function deleteMovement(user: User, id: string, state: GoalsState): Promise<GoalsState> {
   markPending(user.id, 'movements', [id], false)
   const data: LocalData = { ...state, movements: state.movements.filter((m) => m.id !== id) }
   return persist(user, data, async () => {
-    const { error } = await supabase.from('goal_movements').delete().eq('id', id).eq('user_id', user.id)
-    if (error) {
+    const confirmado = await confirmedDelete('goal_movements', id, user.id)
+    if (!confirmado) {
       const tomb = readTombstones(user.id)
-      writeTombstones(user.id, { ...tomb, movements: [...tomb.movements, id] })
-      return false
+      writeTombstones(user.id, { ...tomb, movements: [...new Set([...tomb.movements, id])] })
     }
-    return true
+    return { ok: confirmado }
   }, state)
 }
 
 export async function savePhase(user: User, phase: GoalPhase, state: GoalsState): Promise<GoalsState> {
   const pFinal = { ...phase, updated_at: new Date().toISOString() }
+  const base = state.phases.find((p) => p.id === pFinal.id)
+  const eraPendente = readPending(user.id).phases.includes(pFinal.id)
   markPending(user.id, 'phases', [pFinal.id], true)
   const data: LocalData = {
     goals: state.goals,
@@ -914,15 +1102,36 @@ export async function savePhase(user: User, phase: GoalPhase, state: GoalsState)
     photos: state.photos,
   }
   return persist(user, data, async (sp) => {
-    const { error } = await supabase.from('goal_phases').upsert(phaseToRow(user.id, pFinal), { onConflict: 'id' })
-    markPending(user.id, 'phases', [pFinal.id], Boolean(error))
-    if (error) {
-      sp.value = true
-      return false // fica pendente neste dispositivo até o servidor confirmar
+    const opcoes = base && !eraPendente
+      ? { baseUpdatedAt: base.updated_at }
+      : base
+        ? { antesDe: pFinal.updated_at }
+        : {}
+    const res = await confirmedWrite('goal_phases', phaseToRow(user.id, pFinal), user.id, opcoes)
+    if (res.estado === 'ok') {
+      markPending(user.id, 'phases', [pFinal.id], false)
+      return { ok: true }
     }
-    const goal = withConcluido(data).goals.find((g) => g.id === pFinal.goal_id)
-    if (goal) await pushGoal(user, goal)
-    return true
+    if (res.estado === 'conflito') {
+      markPending(user.id, 'phases', [pFinal.id], false)
+      const doServidor = rowToPhase(res.linha)
+      return {
+        ok: true,
+        conflito:
+          'Esta etapa foi alterada noutro dispositivo entretanto. Ficou a versão mais recente; a tua alteração não foi guardada.',
+        data: { ...data, phases: data.phases.map((x) => (x.id === pFinal.id ? doServidor : x)) },
+      }
+    }
+    if (res.estado === 'apagado') {
+      markPending(user.id, 'phases', [pFinal.id], false)
+      return {
+        ok: true,
+        conflito: 'Esta etapa foi apagada noutro dispositivo. A eliminação ficou.',
+        data: { ...data, phases: data.phases.filter((x) => x.id !== pFinal.id) },
+      }
+    }
+    sp.value = true
+    return { ok: false } // fica pendente neste dispositivo até o servidor confirmar
   }, state)
 }
 
@@ -930,13 +1139,13 @@ export async function deletePhase(user: User, id: string, state: GoalsState): Pr
   markPending(user.id, 'phases', [id], false)
   const data: LocalData = { ...state, phases: state.phases.filter((p) => p.id !== id) }
   return persist(user, data, async (sp) => {
-    const { error } = await supabase.from('goal_phases').delete().eq('id', id).eq('user_id', user.id)
-    if (error) {
+    const confirmado = await confirmedDelete('goal_phases', id, user.id)
+    if (!confirmado) {
       sp.value = true
       const tomb = readTombstones(user.id)
-      writeTombstones(user.id, { ...tomb, phases: [...tomb.phases, id] })
+      writeTombstones(user.id, { ...tomb, phases: [...new Set([...tomb.phases, id])] })
     }
-    return true
+    return { ok: confirmado }
   }, state)
 }
 
@@ -944,10 +1153,13 @@ export async function addPhoto(user: User, photo: GoalPhoto, state: GoalsState):
   markPending(user.id, 'photos', [photo.id], true)
   const data: LocalData = { ...state, photos: [...state.photos, photo] }
   return persist(user, data, async (sp) => {
-    const { error } = await supabase.from('goal_photos').upsert(photoToRow(user.id, photo), { onConflict: 'id' })
-    markPending(user.id, 'photos', [photo.id], Boolean(error))
-    if (error) sp.value = true
-    return !error
+    const res = await confirmedWrite('goal_photos', photoToRow(user.id, photo), user.id)
+    if (res.estado === 'ok' || res.estado === 'conflito') {
+      markPending(user.id, 'photos', [photo.id], false)
+      return { ok: true }
+    }
+    sp.value = true
+    return { ok: false }
   }, state)
 }
 
@@ -955,13 +1167,13 @@ export async function deletePhoto(user: User, id: string, state: GoalsState): Pr
   markPending(user.id, 'photos', [id], false)
   const data: LocalData = { ...state, photos: state.photos.filter((p) => p.id !== id) }
   return persist(user, data, async (sp) => {
-    const { error } = await supabase.from('goal_photos').delete().eq('id', id).eq('user_id', user.id)
-    if (error) {
+    const confirmado = await confirmedDelete('goal_photos', id, user.id)
+    if (!confirmado) {
       sp.value = true
       const tomb = readTombstones(user.id)
-      writeTombstones(user.id, { ...tomb, photos: [...tomb.photos, id] })
+      writeTombstones(user.id, { ...tomb, photos: [...new Set([...tomb.photos, id])] })
     }
-    return true
+    return { ok: confirmado }
   }, state)
 }
 
@@ -981,13 +1193,12 @@ export async function deleteGoal(user: User, id: string, state: GoalsState): Pro
     photos: state.photos.filter((p) => p.goal_id !== id),
   }
   return persist(user, data, async () => {
-    const { error } = await supabase.from('goals').delete().eq('id', id).eq('user_id', user.id)
-    if (error) {
+    const confirmado = await confirmedDelete('goals', id, user.id)
+    if (!confirmado) {
       const tomb = readTombstones(user.id)
-      writeTombstones(user.id, { ...tomb, goals: [...tomb.goals, id] })
-      return false
+      writeTombstones(user.id, { ...tomb, goals: [...new Set([...tomb.goals, id])] })
     }
-    return true
+    return { ok: confirmado }
   }, state)
 }
 

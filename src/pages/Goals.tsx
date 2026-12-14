@@ -131,7 +131,10 @@ export default function GoalsPage({ user, onOpenMenu }: Props) {
     fetchGoals(user)
       .then(async (loaded) => {
         await waitMinimum(startedAt)
-        if (active) setState(loaded)
+        if (active) {
+          setState(loaded)
+          if (loaded.conflito) setNotice(loaded.conflito)
+        }
       })
       .catch(async () => {
         await waitMinimum(startedAt)
@@ -163,6 +166,7 @@ export default function GoalsPage({ user, onOpenMenu }: Props) {
         s.photos.map((p) => p.id).join(','),
         String(s.localOnly),
         String(s.schemaPending),
+        s.conflito ?? '',
       ].join('|')
     const sincronizar = () => {
       if (!active || inFlight || savingRef.current || editorRef.current) return
@@ -173,6 +177,7 @@ export default function GoalsPage({ user, onOpenMenu }: Props) {
           if (!active || savingRef.current || editorRef.current) return
           const atual = stateRef.current
           if (!atual || assinatura(atual) !== assinatura(loaded)) setState(loaded)
+          if (loaded.conflito) setNotice(loaded.conflito)
         })
         .catch(() => { /* mantém o que está; tenta no próximo ciclo */ })
         .finally(() => { inFlight = false })
@@ -207,6 +212,11 @@ export default function GoalsPage({ user, onOpenMenu }: Props) {
       await waitMinimum(startedAt)
       setState(next)
       depois?.(next)
+      // Conflito/pendente manda sobre o aviso de sucesso: nunca fingir
+      // que guardou quando o servidor não confirmou ou outra versão ganhou.
+      if (next.conflito) setNotice(next.conflito)
+      else if (next.localOnly)
+        setNotice('Guardado neste dispositivo, a aguardar confirmação do servidor. Sincroniza sozinho quando a ligação voltar.')
     } finally {
       setSaving('')
     }

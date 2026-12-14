@@ -30,7 +30,7 @@ async function fotoParaBase64(file: File): Promise<string> {
 interface Props {
   user: User
   initial: ProfileData
-  onDone: (profile: ProfileData) => void
+  onDone: (profile: ProfileData, aviso?: string) => void
   /** 'setup': página única do primeiro login. 'edit': página de perfil aberta a partir do menu. */
   variant?: 'setup' | 'edit'
   onBack?: () => void
@@ -96,11 +96,28 @@ export default function ProfileSetupPage({ user, initial, onDone, variant = 'set
         foto_url: foto && !foto.startsWith('data:') ? foto : null,
         foto_base64: foto && foto.startsWith('data:') ? foto : null,
         perfil_completo: true,
+        updated_at: initial.updated_at,
       }
-      await saveProfile(user, saved)
+      const resultado = await saveProfile(user, saved)
       // Véu «A guardar o teu perfil…» visível um mínimo.
       await waitMinimum(startedAt)
-      onDone(saved)
+      if (resultado.conflito) {
+        // Outra versão mais recente ganhou: mostrar os valores do
+        // servidor e avisar, sem fingir que esta alteração guardou.
+        setNome(resultado.profile.nome)
+        setDataNascimento(resultado.profile.data_nascimento)
+        setGenero(resultado.profile.genero)
+        setFoto(resultado.profile.foto_base64 ?? resultado.profile.foto_url)
+        setError(resultado.conflito)
+        setBusy(false)
+        return
+      }
+      onDone(
+        resultado.profile,
+        resultado.localOnly
+          ? 'Perfil guardado neste dispositivo, a aguardar confirmação do servidor. Sincroniza sozinho quando a ligação voltar.'
+          : undefined,
+      )
     } catch {
       await waitMinimum(startedAt)
       setError('Não foi possível guardar o perfil. Tenta outra vez.')

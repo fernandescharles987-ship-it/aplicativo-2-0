@@ -204,6 +204,50 @@ multiutilizador; para qualquer pessoa poder ligar:
    separados, por isso a pessoa autoriza o calendário na
    primeira vez que tocar em «Ligar Google Calendar».
 
+## Princípios oficiais de sincronização
+
+Definidos por Fernandes em 2026-12-14. Valem para todas as áreas
+com dados (perfil, Calendário/eventos, Objetivos — objetivos,
+movimentos, fases e fotos — e qualquer área futura):
+
+1. **A base de dados Supabase é a fonte oficial dos dados.**
+   A leitura é servidor-primeiro; o que está no servidor é o que vale.
+2. **O armazenamento local nunca substitui automaticamente os
+   dados do servidor.** A cache local é só cópia de leitura e
+   registo de alterações pendentes marcadas. Cache antiga sem marca
+   de pendente nunca é enviada para o servidor.
+3. **Cada alteração tem de ser confirmada pelo Supabase.**
+   Só se diz «guardado» depois de o servidor confirmar (a linha
+   gravada é lida de volta). Sem confirmação (offline/falha), a
+   alteração fica marcada **pendente**, a interface avisa
+   («a aguardar confirmação do servidor») e a sincronização
+   seguinte tenta outra vez — nunca se finge sucesso.
+4. **Um dispositivo recebe as alterações feitas noutro.**
+   Com a aba aberta, sincroniza de 30 em 30 segundos e ao voltar
+   à página/recuperar internet, sem botão: criações, edições e
+   eliminações de outro dispositivo com a mesma conta aparecem
+   sozinhas.
+5. **Uma eliminação confirmada não é revertida por sincronização
+   antiga.** Registo que já não existe no servidor e não está
+   marcado pendente foi apagado: sai da cache de todos os
+   dispositivos e nunca volta a subir. Apagamentos offline ficam
+   marcados e aplicam-se na sincronização seguinte.
+6. **Operações simultâneas têm controlo de conflitos.**
+   Editar a partir de uma cópia antiga não sobrescreve uma edição
+   mais recente de outro dispositivo: a escrita é condicional à
+   versão (`updated_at`) que o utilizador estava a ver. Em
+   conflito, fica a versão mais recente do servidor e o utilizador
+   é avisado de que a sua alteração não foi guardada. Edições
+   pendentes offline reconciliam-se por `updated_at`
+   (última escrita ganha), sem ressuscitar apagados.
+
+Implementação: `src/lib/syncMerge.ts` (reconciliação
+servidor↔cache), `src/lib/confirmedWrite.ts` (escrita/eliminação
+confirmadas e condicionais) e as bibliotecas de cada área
+(`profile.ts`, `calendar.ts`, `goals.ts`). Preferências só do
+dispositivo (filtros do calendário, ligação/token do Google
+Calendar, sessão) não são dados da conta e ficam locais.
+
 ## Próximos passos
 
 1. Testar no iPhone: editar no Google Calendar do telefone e

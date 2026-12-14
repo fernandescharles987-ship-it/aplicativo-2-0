@@ -18,6 +18,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true)
   const [recovery, setRecovery] = useState(() => window.location.hash.includes('type=recovery'))
   const [profile, setProfile] = useState<ProfileState>({ status: 'loading' })
+  const [profileAviso, setProfileAviso] = useState('')
   const profileUserRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -66,7 +67,12 @@ export default function App() {
     setProfile({ status: 'loading' })
     const startedAt = Date.now()
     fetchProfile(user)
-      .then(async ({ profile: existing }) => {
+      .then(async ({ profile: existing, localOnly, conflito }) => {
+        if (conflito) setProfileAviso(conflito)
+        else if (localOnly && existing?.perfil_completo)
+          setProfileAviso(
+            'Perfil guardado neste dispositivo, a aguardar confirmação do servidor. Sincroniza sozinho quando a ligação voltar.',
+          )
         // «A preparar a tua conta…» fica visível um mínimo, mesmo que
         // a verificação do perfil responda de imediato.
         await waitMinimum(startedAt)
@@ -84,6 +90,49 @@ export default function App() {
     }
   }, [user])
 
+  // Receber alterações do perfil feitas noutro dispositivo, sem
+  // botão: de 30 em 30 segundos e ao voltar à página. O servidor é
+  // a fonte oficial; pendentes locais sincronizam nesta leitura.
+  const profileStatusRef = useRef(profile.status)
+  profileStatusRef.current = profile.status
+  useEffect(() => {
+    if (!user) return
+    let active = true
+    let inFlight = false
+    const sincronizar = () => {
+      if (!active || inFlight || profileStatusRef.current !== 'complete') return
+      if (document.visibilityState !== 'visible') return
+      inFlight = true
+      fetchProfile(user)
+        .then(({ profile: existing, localOnly, conflito }) => {
+          if (!active || !existing?.perfil_completo) return
+          setProfile((atual) =>
+            atual.status === 'complete' &&
+            JSON.stringify(atual.profile) === JSON.stringify(existing)
+              ? atual
+              : { status: 'complete', profile: existing },
+          )
+          if (conflito) setProfileAviso(conflito)
+          else if (!localOnly) setProfileAviso('')
+        })
+        .catch(() => { /* tenta no próximo ciclo */ })
+        .finally(() => { inFlight = false })
+    }
+    const id = window.setInterval(sincronizar, 30_000)
+    document.addEventListener('visibilitychange', sincronizar)
+    window.addEventListener('focus', sincronizar)
+    window.addEventListener('pageshow', sincronizar)
+    window.addEventListener('online', sincronizar)
+    return () => {
+      active = false
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', sincronizar)
+      window.removeEventListener('focus', sincronizar)
+      window.removeEventListener('pageshow', sincronizar)
+      window.removeEventListener('online', sincronizar)
+    }
+  }, [user])
+
   if (authLoading) return <SplashScreen />
   if (!user) return <LoginPage />
   if (recovery) return <ResetPasswordPage onDone={() => setRecovery(false)} />
@@ -93,7 +142,10 @@ export default function App() {
       <ProfileSetupPage
         user={user}
         initial={profile.initial}
-        onDone={(saved) => setProfile({ status: 'complete', profile: saved })}
+        onDone={(saved, aviso) => {
+          setProfileAviso(aviso ?? '')
+          setProfile({ status: 'complete', profile: saved })
+        }}
       />
     )
   }
@@ -101,7 +153,11 @@ export default function App() {
     <BlankPage
       user={user}
       profile={profile.profile}
-      onProfileChange={(saved) => setProfile({ status: 'complete', profile: saved })}
+      profileAviso={profileAviso}
+      onProfileChange={(saved, aviso) => {
+        setProfileAviso(aviso ?? '')
+        setProfile({ status: 'complete', profile: saved })
+      }}
     />
   )
 }

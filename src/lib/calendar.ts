@@ -1,6 +1,7 @@
 import type { User } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { reconcile } from './syncMerge'
+import { confirmedDelete, confirmedWrite } from './confirmedWrite'
 
 export type CalTipo = 'evento' | 'tarefa' | 'aniversario'
 
@@ -265,6 +266,8 @@ export interface EventsLookup {
   events: CalEvent[]
   /** true quando os dados estão só neste dispositivo (tabela por criar/sem ligação). */
   localOnly: boolean
+  /** Aviso de conflito: edição deste dispositivo perdeu para outra mais recente. */
+  conflito?: string
 }
 
 /**
@@ -322,10 +325,15 @@ export async function fetchEvents(user: User): Promise<EventsLookup> {
         porGravar.push(ev)
       }
     }
-    if (porGravar.length > 0) {
+    // Só a coluna google_event_id, e só onde ainda está vazia: nunca
+    // sobrescrever o evento inteiro com uma cópia antiga (regra 2/6).
+    for (const ev of porGravar) {
       await supabase
         .from('calendar_events')
-        .upsert(porGravar.map((e) => eventToRow(user.id, e)), { onConflict: 'id' })
+        .update({ google_event_id: ev.google_event_id })
+        .eq('id', ev.id)
+        .eq('user_id', user.id)
+        .is('google_event_id', null)
     }
 
     // Apagamentos feitos offline: aplicar agora no servidor. Se o
@@ -338,6 +346,7 @@ export async function fetchEvents(user: User): Promise<EventsLookup> {
         .delete()
         .in('id', pendingDeletes)
         .eq('user_id', user.id)
+        .select('id')
       if (deleteError) remainingTombstones = pendingDeletes
     }
     writeTombstones(user.id, remainingTombstones)
@@ -346,7 +355,7 @@ export async function fetchEvents(user: User): Promise<EventsLookup> {
     // sem marca de pendente foi apagado noutro dispositivo — sai da
     // cache e nunca volta a subir. Só pendentes (criados/editados
     // offline) sincronizam; edição concorrente: última escrita ganha.
-    const { merged: reconciliados, toPush } = reconcile(
+    const { merged: reconciliados, toPush, conflicts } = reconcile(
       server,
       local,
       readPending(user.id),
@@ -356,60 +365,114 @@ export async function fetchEvents(user: User): Promise<EventsLookup> {
           ? { ...serverEv, ...localEv }
           : { ...localEv, ...serverEv, google_event_id: serverEv.google_event_id ?? localEv.google_event_id ?? null },
     )
-    let stillPending: string[] = []
-    if (toPush.length > 0) {
-      const { error: upsertError } = await supabase
-        .from('calendar_events')
-        .upsert(toPush.map((e) => eventToRow(user.id, e)), { onConflict: 'id' })
-      let finalError = upsertError
-      if (faltaColunaGoogle(upsertError)) {
-        const retry = await supabase
-          .from('calendar_events')
-          .upsert(toPush.map((e) => eventToRow(user.id, e, false)), { onConflict: 'id' })
-        finalError = retry.error
+    // Pendentes sobem um a um com escrita confirmada e condicional:
+    // se outro dispositivo editou/apagou entretanto, o servidor ganha
+    // e a cópia local é corrigida já (sem ressuscitar apagados).
+    const stillPending: string[] = []
+    const conflitoIds = [...conflicts]
+    const finais = new Map(reconciliados.map((e) => [e.id, e]))
+    for (const ev of toPush) {
+      let res = await confirmedWrite('calendar_events', eventToRow(user.id, ev), user.id, {
+        antesDe: ev.updated_at ?? new Date().toISOString(),
+      })
+      if (res.estado === 'erro' && faltaColunaGoogle(res.erro as { message?: string })) {
+        res = await confirmedWrite('calendar_events', eventToRow(user.id, ev, false), user.id, {
+          antesDe: ev.updated_at ?? new Date().toISOString(),
+        })
       }
-      if (finalError) stillPending = toPush.map((e) => e.id)
+      if (res.estado === 'ok') {
+        finais.set(ev.id, { ...ev, ...rowToEvent(res.linha), google_event_id: ev.google_event_id ?? null })
+      } else if (res.estado === 'conflito') {
+        conflitoIds.push(ev.id)
+        finais.set(ev.id, rowToEvent(res.linha))
+      } else if (res.estado === 'apagado') {
+        conflitoIds.push(ev.id)
+        finais.delete(ev.id)
+      } else {
+        stillPending.push(ev.id)
+      }
     }
     writePending(user.id, stillPending)
 
-    const merged = ordenar(reconciliados)
+    const merged = ordenar([...finais.values()])
     writeLocal(user.id, merged)
-    return { events: merged, localOnly: false }
+    return {
+      events: merged,
+      localOnly: stillPending.length > 0,
+      conflito:
+        conflitoIds.length > 0
+          ? 'Uma alteração deste dispositivo foi substituída por uma versão mais recente de outro dispositivo.'
+          : undefined,
+    }
   } catch {
     return { events: ordenar(local.filter((e) => !tombstones.includes(e.id))), localOnly: true }
   }
 }
 
-/** Guarda (cria ou atualiza) um evento. Devolve localOnly se só ficou no dispositivo. */
+/**
+ * Guarda (cria ou atualiza) um evento com escrita confirmada pelo
+ * Supabase e controlo de conflitos: editar a partir de uma cópia
+ * antiga não sobrescreve uma edição mais recente de outro
+ * dispositivo (devolve a versão do servidor + aviso de conflito), e
+ * um evento apagado entretanto não ressuscita. Sem confirmação do
+ * servidor, fica marcado pendente e localOnly=true — nunca finge
+ * que guardou.
+ */
 export async function saveEvent(
   user: User,
   ev: CalEvent,
   current: CalEvent[],
-): Promise<{ events: CalEvent[]; localOnly: boolean }> {
+): Promise<{ events: CalEvent[]; localOnly: boolean; conflito?: string }> {
   const stamped: CalEvent = { ...ev, updated_at: new Date().toISOString() }
+  const base = current.find((e) => e.id === ev.id)
+  const eraPendente = readPending(user.id).includes(ev.id)
   const next = ordenar([...current.filter((e) => e.id !== ev.id), stamped])
   writeLocal(user.id, next)
   // Pendente até o servidor confirmar; se falhar (offline), é esta
   // marca que o faz subir na próxima sincronização — e só a ele.
   markPending(user.id, ev.id, true)
-  try {
-    let { error } = await supabase
-      .from('calendar_events')
-      .upsert(eventToRow(user.id, stamped), { onConflict: 'id' })
-    if (faltaColunaGoogle(error)) {
-      const retry = await supabase
-        .from('calendar_events')
-        .upsert(eventToRow(user.id, stamped, false), { onConflict: 'id' })
-      error = retry.error
-    }
-    if (!error) markPending(user.id, ev.id, false)
-    return { events: next, localOnly: Boolean(error) }
-  } catch {
-    return { events: next, localOnly: true }
+  const opcoes = base && !eraPendente && base.updated_at
+    ? { baseUpdatedAt: base.updated_at }
+    : base
+      ? { antesDe: stamped.updated_at }
+      : {}
+  let res = await confirmedWrite('calendar_events', eventToRow(user.id, stamped), user.id, opcoes)
+  if (res.estado === 'erro' && faltaColunaGoogle(res.erro as { message?: string })) {
+    res = await confirmedWrite('calendar_events', eventToRow(user.id, stamped, false), user.id, opcoes)
   }
+  if (res.estado === 'ok') {
+    markPending(user.id, ev.id, false)
+    const confirmado = { ...stamped, ...rowToEvent(res.linha), google_event_id: stamped.google_event_id ?? null }
+    const events = ordenar([...current.filter((e) => e.id !== ev.id), confirmado])
+    writeLocal(user.id, events)
+    return { events, localOnly: false }
+  }
+  if (res.estado === 'conflito') {
+    markPending(user.id, ev.id, false)
+    const doServidor = rowToEvent(res.linha)
+    const events = ordenar([...current.filter((e) => e.id !== ev.id), doServidor])
+    writeLocal(user.id, events)
+    return {
+      events,
+      localOnly: false,
+      conflito:
+        'Este evento foi alterado noutro dispositivo entretanto. Ficou a versão mais recente; a tua alteração não foi guardada.',
+    }
+  }
+  if (res.estado === 'apagado') {
+    markPending(user.id, ev.id, false)
+    const events = current.filter((e) => e.id !== ev.id)
+    writeLocal(user.id, events)
+    return {
+      events,
+      localOnly: false,
+      conflito: 'Este evento foi apagado noutro dispositivo. A eliminação ficou.',
+    }
+  }
+  return { events: next, localOnly: true }
 }
 
-/** Apaga um evento (com registo pendente se o servidor não responder). */
+/** Apaga um evento; só está apagado com confirmação do Supabase. */
 export async function deleteEvent(
   user: User,
   id: string,
@@ -418,21 +481,14 @@ export async function deleteEvent(
   markPending(user.id, id, false)
   const next = current.filter((e) => e.id !== id)
   writeLocal(user.id, next)
-  try {
-    const { error } = await supabase
-      .from('calendar_events')
-      .delete()
-      .eq('id', id)
-      .eq('user_id', user.id)
-    if (error) {
-      writeTombstones(user.id, [...readTombstones(user.id), id])
-      return { events: next, localOnly: true }
-    }
-    return { events: next, localOnly: false }
-  } catch {
-    writeTombstones(user.id, [...readTombstones(user.id), id])
+  const confirmado = await confirmedDelete('calendar_events', id, user.id)
+  if (!confirmado) {
+    // Sem confirmação: marca de apagamento pendente, aplicado na
+    // próxima sincronização; a interface avisa (localOnly).
+    writeTombstones(user.id, [...new Set([...readTombstones(user.id), id])])
     return { events: next, localOnly: true }
   }
+  return { events: next, localOnly: false }
 }
 
 export function novoId(): string {

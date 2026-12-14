@@ -152,6 +152,7 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
   const [cursor, setCursor] = useState<Date>(hoje)
   const [events, setEvents] = useState<CalEvent[]>([])
   const [localOnly, setLocalOnly] = useState(false)
+  const [syncNotice, setSyncNotice] = useState('')
   const [loading, setLoading] = useState(true)
   const [filtros, setFiltros] = useState<Filtros>(lerFiltros)
   const [calMenuOpen, setCalMenuOpen] = useState(false)
@@ -197,10 +198,11 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
 
   useEffect(() => {
     let active = true
-    fetchEvents(user).then(({ events: evs, localOnly: local }) => {
+    fetchEvents(user).then(({ events: evs, localOnly: local, conflito }) => {
       if (!active) return
       setEvents(evs)
       setLocalOnly(local)
+      if (conflito) setSyncNotice(conflito)
       setLoading(false)
     })
     return () => {
@@ -229,10 +231,11 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
       if (document.visibilityState !== 'visible') return
       inFlight = true
       fetchEvents(user)
-        .then(({ events: evs, localOnly: local }) => {
+        .then(({ events: evs, localOnly: local, conflito }) => {
           if (!active || editorRef.current || busyRef.current) return
           if (assinatura(eventsRef.current) !== assinatura(evs)) setEvents(evs)
           setLocalOnly(local)
+          if (conflito) setSyncNotice(conflito)
         })
         .catch(() => { /* mantém o que está; tenta no próximo ciclo */ })
         .finally(() => { inFlight = false })
@@ -766,6 +769,9 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
       }
     }
     const res = await saveEvent(user, finalEv, events)
+    if (res.conflito) setSyncNotice(res.conflito)
+    else if (res.localOnly)
+      setSyncNotice('Guardado neste dispositivo, a aguardar confirmação do servidor. Sincroniza sozinho quando a ligação voltar.')
     // Refrescar os eventos Google (dedup e alterações acabadas de fazer).
     if (googleLigadoRef.current) void sincronizarGoogle('foco', true)
     await waitMinimum(startedAt, 450)
@@ -805,6 +811,7 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
 
   async function alternarConcluida(ev: CalEvent) {
     const res = await saveEvent(user, { ...ev, concluida: !ev.concluida }, events)
+    if (res.conflito) setSyncNotice(res.conflito)
     setEvents(res.events)
     setLocalOnly(res.localOnly)
   }
@@ -910,7 +917,12 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
 
       {localOnly && !loading && (
         <p className="gcal-local-note">
-          Guardado neste dispositivo — sincroniza com o servidor quando a tabela do calendário existir.
+          Guardado neste dispositivo, a aguardar confirmação do servidor — sincroniza sozinho quando a ligação voltar.
+        </p>
+      )}
+      {syncNotice && !loading && (
+        <p className="gcal-local-note" role="status">
+          {syncNotice}
         </p>
       )}
 

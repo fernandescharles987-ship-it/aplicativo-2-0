@@ -10,7 +10,8 @@ import GoalsPage from './Goals'
 interface Props {
   user: User
   profile: ProfileData
-  onProfileChange: (profile: ProfileData) => void
+  onProfileChange: (profile: ProfileData, aviso?: string) => void
+  profileAviso?: string
 }
 
 type View = 'home' | 'profile' | 'calendar' | 'goals'
@@ -38,7 +39,7 @@ const MENU_ITEMS: MenuItem[] = [
  * O menu lateral mostra o perfil clicável no topo, as opções do
  * aplicativo (ainda sem aba, exceto Início, Calendário e Objetivos) e «Sair» no fundo.
  */
-export default function BlankPage({ user, profile, onProfileChange }: Props) {
+export default function BlankPage({ user, profile, onProfileChange, profileAviso }: Props) {
   const [view, setView] = useState<View>('home')
   const [menuMounted, setMenuMounted] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -134,8 +135,8 @@ export default function BlankPage({ user, profile, onProfileChange }: Props) {
         initial={profile}
         variant="edit"
         onBack={() => setView('home')}
-        onDone={(saved) => {
-          onProfileChange(saved)
+        onDone={(saved, aviso) => {
+          onProfileChange(saved, aviso)
           setView('home')
         }}
       />
@@ -162,6 +163,11 @@ export default function BlankPage({ user, profile, onProfileChange }: Props) {
       {error && (
         <p className="blank-error" role="alert">
           {error}
+        </p>
+      )}
+      {profileAviso && view === 'home' && (
+        <p className="gcal-local-note" role="status">
+          {profileAviso}
         </p>
       )}
 
