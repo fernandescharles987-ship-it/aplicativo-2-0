@@ -866,7 +866,7 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
     <main className="gcal">
       <header className="gcal-header">
         <button type="button" className="gcal-icon-btn" aria-label="Abrir o menu" onClick={onOpenMenu}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
         <button
           type="button"
@@ -875,7 +875,7 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
           onClick={() => setCalMenuOpen(true)}
         >
           <span>{tituloCabecalho}</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
         </button>
         <span className="gcal-header-spacer" />
         <button
@@ -888,10 +888,10 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
             setQuery('')
           }}
         >
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></svg>
         </button>
         <button type="button" className="gcal-today-btn" aria-label="Ir para hoje" onClick={irParaHoje}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
           <span>{hoje.getDate()}</span>
         </button>
         <button type="button" className="gcal-avatar-btn" aria-label="Abrir o teu perfil" onClick={onOpenProfile}>
@@ -1329,7 +1329,7 @@ function ItemCard({
 
 /* ================= Vistas Dia / 3 dias / Semana ================= */
 
-const HORA_PX = 48
+const HORA_PX = 44
 
 function DaysView({
   dias: nDias, cursor, hoje, itemsDoDia, onOpen, onToggle, onSlot, onMudar,
@@ -1364,7 +1364,7 @@ function DaysView({
         </span>
         <button type="button" aria-label="Seguinte" onClick={() => onMudar(nDias)}>›</button>
       </div>
-      <div className="gcal-days-head" style={{ gridTemplateColumns: `44px repeat(${nDias}, minmax(0,1fr))` }}>
+      <div className="gcal-days-head" style={{ gridTemplateColumns: `40px repeat(${nDias}, minmax(0,1fr))` }}>
         <span />
         {dias.map((dia) => (
           <span key={chaveDia(dia)} className="gcal-days-head-day">
@@ -1373,7 +1373,7 @@ function DaysView({
           </span>
         ))}
       </div>
-      <div className="gcal-allday" style={{ gridTemplateColumns: `44px repeat(${nDias}, minmax(0,1fr))` }}>
+      <div className="gcal-allday" style={{ gridTemplateColumns: `40px repeat(${nDias}, minmax(0,1fr))` }}>
         <span className="gcal-allday-label">Todo o dia</span>
         {dias.map((dia) => (
           <span key={chaveDia(dia)} className="gcal-allday-col">
@@ -1398,7 +1398,7 @@ function DaysView({
         ))}
       </div>
       <div className="gcal-hours-scroll" ref={scrollRef}>
-        <div className="gcal-hours" style={{ gridTemplateColumns: `44px repeat(${nDias}, minmax(0,1fr))`, height: 24 * HORA_PX }}>
+        <div className="gcal-hours" style={{ gridTemplateColumns: `40px repeat(${nDias}, minmax(0,1fr))`, height: 24 * HORA_PX }}>
           <div className="gcal-hour-labels">
             {Array.from({ length: 24 }, (_, h) => (
               <span key={h} style={{ top: h * HORA_PX }}>{h === 0 ? '' : `${h}:00`}</span>
@@ -1437,7 +1437,7 @@ function DaysView({
                   const startMin = mesmoDia(ini, dia) ? ini.getHours() * 60 + ini.getMinutes() : 0
                   const endMin = mesmoDia(fim, dia) ? fim.getHours() * 60 + fim.getMinutes() : 24 * 60
                   const top = (startMin / 60) * HORA_PX
-                  const height = Math.max(24, ((Math.max(endMin, startMin + 30) - startMin) / 60) * HORA_PX)
+                  const height = Math.max(22, ((Math.max(endMin, startMin + 30) - startMin) / 60) * HORA_PX)
                   return (
                     <button
                       key={ev.id}

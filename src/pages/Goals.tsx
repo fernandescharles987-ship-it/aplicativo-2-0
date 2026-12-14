@@ -293,14 +293,14 @@ export default function GoalsPage({ user, onOpenMenu }: Props) {
         {selected ? (
           <button type="button" className="gcal-icon-btn" aria-label="Voltar aos objetivos"
             onClick={() => setSelectedId(null)}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m14.5 5.5-6.5 6.5 6.5 6.5" />
             </svg>
           </button>
         ) : (
           <button type="button" className="gcal-icon-btn" aria-label="Abrir o menu" onClick={onOpenMenu}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M4 7h16M4 12h16M4 17h16" />
             </svg>
@@ -511,7 +511,7 @@ export default function GoalsPage({ user, onOpenMenu }: Props) {
           {state.goals.length === 0 ? (
             <section className="goals-empty">
               <span className="goals-empty-icon" aria-hidden="true">
-                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                   strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
                   <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" fill="currentColor" />
                 </svg>
@@ -602,7 +602,7 @@ function GoalCard({ goal, state, onOpen }: { goal: Goal; state: GoalsState; onOp
         <img className="goal-thumb" src={goal.foto_base64} alt="" />
       ) : (
         <span className="goal-icon" style={{ background: `${goal.cor}33`, color: goal.cor }}>
-          <GoalIcon chave={goal.icone} size={24} />
+          <GoalIcon chave={goal.icone} size={22} />
         </span>
       )}
       <span className="goal-card-body">
@@ -947,7 +947,7 @@ function GoalEditor({
                     className={`goals-icon-choice${icone === item.chave ? ' goals-choice-active' : ''}`}
                     style={icone === item.chave ? { color: cor, borderColor: cor } : undefined}
                     disabled={saving} onClick={() => setIcone(item.chave)}>
-                    <GoalIcon chave={item.chave} size={23} />
+                    <GoalIcon chave={item.chave} size={21} />
                   </button>
                 ))}
               </div>
@@ -1110,7 +1110,7 @@ function GoalDetail(props: DetailProps) {
       <div className="goal-detail-head">
         {!goal.foto_base64 && (
           <span className="goal-icon goal-icon-large" style={{ background: `${goal.cor}33`, color: goal.cor }}>
-            <GoalIcon chave={goal.icone} size={30} />
+            <GoalIcon chave={goal.icone} size={27} />
           </span>
         )}
         <div>

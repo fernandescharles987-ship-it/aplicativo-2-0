@@ -25,7 +25,7 @@ export function waitMinimum(startedAt: number, minimumMs: number = MIN_WAIT_MS):
 export function SplashScreen({ text = 'A carregar…' }: { text?: string }) {
   return (
     <div className="splash-screen" role="status" aria-label={text}>
-      <span className="splash-mark"><BrandMark size={36} /></span>
+      <span className="splash-mark"><BrandMark size={33} /></span>
       <Wordmark className="splash-name" />
       <span className="splash-bar"><span /></span>
       <span className="splash-text">{text}</span>

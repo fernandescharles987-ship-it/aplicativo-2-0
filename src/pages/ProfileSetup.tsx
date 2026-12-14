@@ -151,7 +151,7 @@ export default function ProfileSetupPage({ user, initial, onDone, variant = 'set
             disabled={busy || signingOut}
             onClick={onBack}
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m14.5 5.5-6 6.5 6 6.5" />
             </svg>
@@ -168,7 +168,7 @@ export default function ProfileSetupPage({ user, initial, onDone, variant = 'set
           </button>
         )}
         <div className="auth-brand">
-          <span className="auth-brand-mark"><BrandMark size={24} /></span>
+          <span className="auth-brand-mark"><BrandMark size={22} /></span>
           <Wordmark />
         </div>
         <form className="auth-form" onSubmit={submit} aria-busy={busy || signingOut}>
@@ -192,7 +192,7 @@ export default function ProfileSetupPage({ user, initial, onDone, variant = 'set
               ) : foto ? (
                 <img src={foto} alt="A tua foto de perfil" />
               ) : (
-                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                   strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <circle cx="12" cy="8" r="4" />
                   <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />

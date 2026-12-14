@@ -288,7 +288,10 @@ Calendar, sessão) não são dados da conta e ficam locais.
   tabulares; um só ficheiro de estilos, sem camadas de
   identidade empilhadas. Âmbito daqui para a frente: só visual e
   estruturação do que já existe, passo a passo, sem ecrãs novos
-  sem pedido expresso de Fernandes.
+  sem pedido expresso de Fernandes. Escala visual ligeiramente
+  reduzida a pedido dele em 2026-12-14 (tipografia, controlos,
+  cartões, ícones e espaçamentos cerca de 6–8% menores; campos
+  de texto mantidos a 16px para evitar zoom automático no iPhone).
 
 ## Próximos passos
 
