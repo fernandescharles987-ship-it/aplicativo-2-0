@@ -19,7 +19,8 @@ import { chaveDia, type CalEvent } from './calendar'
  * ID, a app mostra honestamente «Ligação Google por configurar».
  * Passos no Google Cloud: ver README («Google Calendar»).
  */
-const FALLBACK_GOOGLE_CLIENT_ID = ''
+const FALLBACK_GOOGLE_CLIENT_ID =
+  '1061416213757-hb1c0itvjs9mi8ap16mkfjbf33ntkabr.apps.googleusercontent.com'
 
 export const GOOGLE_CLIENT_ID =
   (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() ||
