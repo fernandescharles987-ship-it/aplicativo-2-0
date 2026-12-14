@@ -2,14 +2,30 @@ export function Spinner({ label }: { label: string }) {
   return <span className="spinner" role="status" aria-label={label} />
 }
 
-/** Splash enquanto a sessão resolve — nunca tela branca. */
-export function SplashScreen() {
+/**
+ * Ecrã de espera com a marca — usado ao abrir a app, ao passar do login
+ * para dentro e enquanto dados carregam. Nunca página branca vazia
+ * enquanto processa.
+ */
+export function SplashScreen({ text = 'A carregar…' }: { text?: string }) {
   return (
-    <div className="splash-screen" role="status" aria-label="A carregar">
+    <div className="splash-screen" role="status" aria-label={text}>
       <span className="splash-mark"><WalletIcon size={34} /></span>
       <strong className="splash-name">Finanças Pessoais</strong>
       <span className="splash-bar"><span /></span>
-      <span className="splash-text">A carregar…</span>
+      <span className="splash-text">{text}</span>
+    </div>
+  )
+}
+
+/** Véu de espera sobre o ecrã atual (guardar, sair…) com spinner e texto. */
+export function WaitingOverlay({ text }: { text: string }) {
+  return (
+    <div className="waiting-overlay" role="status" aria-label={text}>
+      <span className="waiting-card">
+        <Spinner label={text} />
+        <span>{text}</span>
+      </span>
     </div>
   )
 }

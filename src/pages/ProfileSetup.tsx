@@ -1,0 +1,191 @@
+import { ChangeEvent, FormEvent, useRef, useState } from 'react'
+import type { User } from '@supabase/supabase-js'
+import { saveProfile, type Genero, type ProfileData } from '../lib/profile'
+import { Spinner, WaitingOverlay, WalletIcon } from '../components/Loading'
+
+const MAX_FOTO_BYTES = 200 * 1024
+
+/** Reduz a foto escolhida (máx. 512px, JPEG) até caber em ~200 KB em base64. */
+async function fotoParaBase64(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file)
+  try {
+    const scale = Math.min(1, 512 / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('canvas')
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    for (const quality of [0.85, 0.7, 0.55, 0.4]) {
+      const dataUrl = canvas.toDataURL('image/jpeg', quality)
+      if (dataUrl.length <= MAX_FOTO_BYTES) return dataUrl
+    }
+    return canvas.toDataURL('image/jpeg', 0.3)
+  } finally {
+    bitmap.close()
+  }
+}
+
+interface Props {
+  user: User
+  initial: ProfileData
+  onDone: () => void
+}
+
+/**
+ * Página única de primeiros dados (criar perfil).
+ * Só aparece na primeira entrada, enquanto o perfil não estiver completo.
+ */
+export default function ProfileSetupPage({ user, initial, onDone }: Props) {
+  const [nome, setNome] = useState(initial.nome)
+  const [dataNascimento, setDataNascimento] = useState(initial.data_nascimento)
+  const [genero, setGenero] = useState<Genero | ''>(initial.genero)
+  const [foto, setFoto] = useState<string | null>(initial.foto_base64 ?? initial.foto_url)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [fotoBusy, setFotoBusy] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const hoje = new Date().toISOString().slice(0, 10)
+
+  async function escolherFoto(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setError('')
+    if (!file.type.startsWith('image/')) {
+      setError('Escolhe um ficheiro de imagem.')
+      return
+    }
+    setFotoBusy(true)
+    try {
+      setFoto(await fotoParaBase64(file))
+    } catch {
+      setError('Não foi possível ler essa imagem. Tenta outra.')
+    } finally {
+      setFotoBusy(false)
+    }
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    if (!nome.trim()) { setError('Escreve o teu nome.'); return }
+    if (!dataNascimento) { setError('Indica a tua data de nascimento.'); return }
+    const nascimento = new Date(`${dataNascimento}T00:00:00`)
+    if (Number.isNaN(nascimento.getTime()) || dataNascimento > hoje) {
+      setError('Data de nascimento inválida.')
+      return
+    }
+    if (!genero) { setError('Seleciona o género.'); return }
+
+    setBusy(true)
+    try {
+      await saveProfile(user, {
+        nome: nome.trim(),
+        data_nascimento: dataNascimento,
+        genero,
+        foto_url: foto && !foto.startsWith('data:') ? foto : null,
+        foto_base64: foto && foto.startsWith('data:') ? foto : null,
+        perfil_completo: true,
+      })
+      onDone()
+    } catch {
+      setError('Não foi possível guardar o perfil. Tenta outra vez.')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="auth-screen" aria-label="Criar o teu perfil">
+      <div className="auth-body profile-body">
+        <div className="auth-brand">
+          <span className="auth-brand-mark"><WalletIcon size={22} /></span>
+          <strong>Finanças Pessoais</strong>
+        </div>
+        <form className="auth-form" onSubmit={submit} aria-busy={busy}>
+          <h2>Cria o teu perfil</h2>
+          <p className="profile-intro">Só desta vez: os teus primeiros dados.</p>
+
+          <div className="profile-photo">
+            <button
+              type="button"
+              className="profile-photo-btn"
+              aria-label={foto ? 'Mudar a foto de perfil' : 'Adicionar foto de perfil'}
+              disabled={busy || fotoBusy}
+              onClick={() => fileRef.current?.click()}
+            >
+              {fotoBusy ? (
+                <Spinner label="A preparar a foto…" />
+              ) : foto ? (
+                <img src={foto} alt="A tua foto de perfil" />
+              ) : (
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
+                </svg>
+              )}
+            </button>
+            <span className="profile-photo-label">
+              {fotoBusy ? 'A preparar a foto…' : foto ? 'Toca para mudar a foto' : 'Adicionar foto'}
+            </span>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="visually-hidden"
+              aria-label="Escolher foto de perfil"
+              onChange={escolherFoto}
+            />
+          </div>
+
+          <label htmlFor="profile-name">Nome</label>
+          <input
+            id="profile-name"
+            className="input"
+            value={nome}
+            disabled={busy}
+            onChange={(e) => setNome(e.target.value)}
+            autoComplete="name"
+            placeholder="O teu nome"
+          />
+
+          <label htmlFor="profile-birth">Data de nascimento</label>
+          <input
+            id="profile-birth"
+            className="input"
+            type="date"
+            value={dataNascimento}
+            max={hoje}
+            disabled={busy}
+            onChange={(e) => setDataNascimento(e.target.value)}
+            autoComplete="bday"
+          />
+
+          <label htmlFor="profile-gender">Género</label>
+          <select
+            id="profile-gender"
+            className="input profile-select"
+            value={genero}
+            disabled={busy}
+            onChange={(e) => setGenero(e.target.value as Genero | '')}
+          >
+            <option value="" disabled>Seleciona…</option>
+            <option value="feminino">Feminino</option>
+            <option value="masculino">Masculino</option>
+            <option value="outro">Outro</option>
+            <option value="prefiro_nao_dizer">Prefiro não dizer</option>
+          </select>
+
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className="auth-btn auth-btn-primary" disabled={busy || fotoBusy}>
+            {busy && <Spinner label="A guardar…" />}
+            {busy ? 'A guardar…' : 'Guardar e continuar'}
+          </button>
+        </form>
+      </div>
+      {busy && <WaitingOverlay text="A guardar o teu perfil…" />}
+    </section>
+  )
+}

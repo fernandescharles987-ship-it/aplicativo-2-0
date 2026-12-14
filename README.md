@@ -33,14 +33,25 @@ npm run preview   # http://localhost:4174
   «Continuar com o Google» / «Continuar com e-mail».
 - Formulário de e-mail com Mostrar/Ocultar, Entrar, Criar conta
   e Esqueci-me da palavra-passe, com validação básica.
-- Splash de carregamento (logótipo a pulsar) e spinner
-  «A entrar…» nos botões — nunca tela branca.
+- Efeito de espera em todas as transições: splash ao abrir,
+  spinner «A entrar…»/«A criar conta…»/«A guardar…»/«A sair…»
+  nos botões, ecrã «A preparar a tua conta…» ao passar do login
+  para dentro e véu de espera ao guardar/sair — nunca página
+  branca vazia enquanto processa.
 - **Início de sessão real ligado** ao Supabase novo do 2.0
   (projeto `financas-2-0`, chave publishable pública no código,
   variáveis `VITE_` opcionais para trocar): criar conta (nome,
   email, palavra-passe, Termos), entrar, recuperar palavra-passe,
   sessão persistente e sair. Erros em pt-PT.
-- Depois do login: **só uma página em branco**, com um botão
+- **Página única de primeiros dados** na primeira entrada:
+  foto de perfil (escolher do telemóvel, pré-visualização
+  circular, reduzida), nome, data de nascimento e género.
+  Só aparece uma vez (`perfil_completo`); depois vai direto à
+  página em branco. Grava na tabela `profiles` do Supabase novo
+  (SQL em `supabase/schema.sql`, RLS por utilizador); enquanto o
+  SQL não for executado no painel, guarda só no dispositivo e
+  sincroniza na entrada seguinte à execução.
+- Depois do perfil: **só uma página em branco**, com um botão
   discreto «Sair» num canto. Estamos a criar do zero — ainda não
   há programa nem secções; sem sessão volta ao login.
 - Google: botão ligado via Supabase OAuth, mas o fornecedor

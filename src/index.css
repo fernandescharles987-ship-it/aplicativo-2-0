@@ -112,3 +112,40 @@ button,input{font:inherit}
 @media (prefers-reduced-motion:reduce){
   .splash-mark,.splash-bar span{animation:none}
 }
+
+/* ===== Véu de espera (guardar, sair…) ===== */
+.waiting-overlay{
+  position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
+  background:rgba(7,34,43,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+}
+.waiting-card{
+  display:inline-flex;align-items:center;gap:12px;padding:16px 22px;border-radius:16px;
+  background:rgba(11,47,58,.92);color:#fff;font-weight:600;font-size:.98rem;
+  box-shadow:0 16px 40px rgba(0,0,0,.35);
+}
+.waiting-card .spinner{width:22px;height:22px;flex-basis:22px;color:#22c79a}
+
+/* ===== Página única de primeiros dados (criar perfil) ===== */
+.profile-body{justify-content:flex-start;padding-top:calc(18px + env(safe-area-inset-top))}
+.profile-intro{text-align:center;color:rgba(255,255,255,.72);margin:0 0 6px;font-size:.94rem}
+.profile-photo{display:flex;flex-direction:column;align-items:center;gap:8px;margin:14px 0 4px}
+.profile-photo-btn{
+  width:104px;height:104px;border-radius:50%;border:2px dashed rgba(255,255,255,.4);cursor:pointer;
+  background:rgba(255,255,255,.1);color:rgba(255,255,255,.85);overflow:hidden;padding:0;
+  display:flex;align-items:center;justify-content:center;
+}
+.profile-photo-btn:active{transform:scale(.98)}
+.profile-photo-btn:disabled{opacity:.65;cursor:wait}
+.profile-photo-btn img{width:100%;height:100%;object-fit:cover;display:block}
+.profile-photo-label{color:#7be3b0;font-size:.9rem;font-weight:600}
+.profile-select{appearance:none;-webkit-appearance:none}
+.profile-select option{color:#17202b}
+.auth-form input[type="date"].input{color-scheme:dark}
+.visually-hidden{
+  position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;
+}
+
+@media (prefers-reduced-motion:reduce){
+  .profile-photo-btn:active{transform:none}
+  .waiting-overlay{backdrop-filter:none;-webkit-backdrop-filter:none}
+}

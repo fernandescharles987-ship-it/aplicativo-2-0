@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { signOut } from '../lib/supabase'
-import { Spinner } from '../components/Loading'
+import { Spinner, WaitingOverlay } from '../components/Loading'
 
 /**
  * Página em branco após o login.
@@ -34,6 +34,7 @@ export default function BlankPage() {
         {signingOut ? <Spinner label="A sair…" /> : null}
         {signingOut ? 'A sair…' : 'Sair'}
       </button>
+      {signingOut && <WaitingOverlay text="A sair…" />}
     </div>
   )
 }
