@@ -25,6 +25,7 @@ import {
   fetchGoogleEvents,
   getStoredGoogleToken,
   googleConfigured,
+  isGoogleDeletedError,
   updateGoogleEvent,
   wasGoogleConnected,
 } from '../lib/googleCalendar'
@@ -101,14 +102,14 @@ const FILTROS_KEY = 'aplicativo-2-0:calendario-filtros'
  * Sincronização automática com o Google Calendar: sem botão nenhum,
  * a app nota as alterações feitas no Google (ex.: na app do telefone)
  * e atualiza as faixas sozinha.
- * - a cada 45s com o Calendário aberto e visível;
+ * - a cada 30s com o Calendário aberto e visível;
  * - ao voltar à página/aba (visibilitychange/focus/pageshow/online);
  * - ao mudar de vista/mês (com um intervalo mínimo, para não gastar
  *   quotas a navegar depressa).
  * Escondida, a página não pede nada; ao voltar, retoma logo.
  */
-const GOOGLE_AUTO_SYNC_MS = 45_000
-const GOOGLE_SYNC_MIN_GAP_MS = 15_000
+const GOOGLE_AUTO_SYNC_MS = 30_000
+const GOOGLE_SYNC_MIN_GAP_MS = 5_000
 const GOOGLE_SYNC_MAX_BACKOFF_MS = 5 * 60_000
 
 type GoogleSyncResult = 'ok' | 'expirado' | 'erro' | 'ignorado'
@@ -443,18 +444,20 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
   useEffect(() => {
     if (!googleLigado) return
     const aoVoltar = () => {
-      if (document.visibilityState === 'visible') void sincronizarGoogle('foco')
+      // Voltar à página busca logo, sem esperar pelo ciclo nem pelo
+      // intervalo mínimo: é o gesto de quem editou no Google e voltou.
+      if (document.visibilityState === 'visible') void sincronizarGoogle('foco', true)
     }
     const aoFocar = () => void sincronizarGoogle('foco')
     document.addEventListener('visibilitychange', aoVoltar)
     window.addEventListener('focus', aoFocar)
-    window.addEventListener('pageshow', aoFocar)
+    window.addEventListener('pageshow', aoVoltar)
     const aoVoltarOnline = () => void sincronizarGoogle('foco', true, true)
     window.addEventListener('online', aoVoltarOnline)
     return () => {
       document.removeEventListener('visibilitychange', aoVoltar)
       window.removeEventListener('focus', aoFocar)
-      window.removeEventListener('pageshow', aoFocar)
+      window.removeEventListener('pageshow', aoVoltar)
       window.removeEventListener('online', aoVoltarOnline)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -581,9 +584,18 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
           finalEv = { ...ev, google_event_id: googleId }
         }
       } catch (err) {
-        setGoogleErro(
-          `Guardado na app, mas não no Google Calendar: ${err instanceof Error ? err.message : 'erro desconhecido.'}`,
-        )
+        if (isGoogleDeletedError(err)) {
+          // Já tinha sido apagado no Google (ex.: app do telefone):
+          // remove a ligação e avisa em simples, sem faixa de erro técnico.
+          finalEv = { ...ev, google_event_id: null }
+          setGoogleErro(
+            'Esse evento já tinha sido apagado no Google Calendar. Ficou guardado só na app.',
+          )
+        } else {
+          setGoogleErro(
+            `Guardado na app, mas não no Google Calendar: ${err instanceof Error ? err.message : 'erro desconhecido.'}`,
+          )
+        }
       }
     } else if (podeGoogle) {
       setGoogleErro('Guardado na app. Para guardar também no Google, liga o Google Calendar outra vez.')

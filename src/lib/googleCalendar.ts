@@ -226,6 +226,11 @@ export class GoogleApiError extends Error {
   }
 }
 
+/** O evento já não existe no Google (apagado lá, ex.: app do telefone). */
+export function isGoogleDeletedError(err: unknown): boolean {
+  return err instanceof GoogleApiError && (err.status === 404 || err.status === 410)
+}
+
 async function googleFetch(
   userId: string,
   token: string,
@@ -236,6 +241,9 @@ async function googleFetch(
   try {
     res = await fetch(`${API_BASE}${path}`, {
       ...init,
+      // Nunca servir da cache do navegador: alterações feitas na app
+      // Google Calendar do telefone têm de aparecer logo na próxima busca.
+      cache: 'no-store',
       headers: {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
@@ -270,8 +278,10 @@ async function googleFetch(
       403,
     )
   }
-  if (res.status === 404) {
-    throw new GoogleApiError('Esse evento já não existe no Google Calendar.', 404)
+  if (res.status === 404 || res.status === 410) {
+    // 410 «Resource has been deleted»: já foi apagado no Google
+    // (ex.: na app do telefone). Quem chama trata como já apagado.
+    throw new GoogleApiError('Esse evento já foi apagado no Google Calendar.', res.status)
   }
   throw new GoogleApiError(
     detail ? `O Google devolveu um erro: ${detail}` : 'O Google devolveu um erro. Tenta outra vez.',
@@ -334,6 +344,8 @@ export async function fetchGoogleEvents(
       timeMin: timeMin.toISOString(),
       timeMax: timeMax.toISOString(),
       singleEvents: 'true',
+      // Apagados no Google não voltam: desaparecem também aqui.
+      showDeleted: 'false',
       orderBy: 'startTime',
       maxResults: '2500',
     })
@@ -415,8 +427,9 @@ export async function deleteGoogleEvent(
   try {
     await googleFetch(userId, token, `/${encodeURIComponent(googleEventId)}`, { method: 'DELETE' })
   } catch (err) {
-    // Já não existir no Google conta como apagado.
-    if (err instanceof GoogleApiError && err.status === 404) return
+    // Já não existir no Google (404) ou já ter sido apagado lá (410
+    // «Resource has been deleted») conta como apagado: sucesso silencioso.
+    if (err instanceof GoogleApiError && (err.status === 404 || err.status === 410)) return
     throw err
   }
 }
