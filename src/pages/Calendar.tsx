@@ -1,131 +1,1129 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { User } from '@supabase/supabase-js'
+import type { ProfileData } from '../lib/profile'
+import {
+  COR_FERIADO,
+  COR_PADRAO,
+  CORES,
+  chaveDia,
+  deleteEvent,
+  fetchEvents,
+  feriadosEntre,
+  novoId,
+  saveEvent,
+  type CalEvent,
+  type CalTipo,
+} from '../lib/calendar'
+import { Spinner, WaitingOverlay, waitMinimum } from '../components/Loading'
 
 const MESES = [
   'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
   'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
 ]
-const DIAS_SEMANA = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
-const DIAS_SEMANA_LONGO = [
-  'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira',
-  'sexta-feira', 'sábado', 'domingo',
+const MESES_CURTO = ['jan.', 'fev.', 'mar.', 'abr.', 'mai.', 'jun.', 'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.']
+const LETRAS_DIA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'] // domingo → sábado, como na referência
+const DIAS_CURTO = ['dom.', 'seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.']
+const DIAS_LONGO = [
+  'domingo', 'segunda-feira', 'terça-feira', 'quarta-feira',
+  'quinta-feira', 'sexta-feira', 'sábado',
 ]
 
-interface DiaCelula {
-  data: Date
-  doMes: boolean
-  hoje: boolean
+type View = 'agenda' | 'dia' | '3dias' | 'semana' | 'mes'
+
+interface Filtros {
+  meu: boolean
+  tarefas: boolean
+  aniversarios: boolean
+  feriados: boolean
+}
+
+type Item =
+  | { kind: 'evento'; ev: CalEvent }
+  | { kind: 'feriado'; nome: string; data: string }
+
+interface Props {
+  user: User
+  profile: ProfileData
+  onOpenMenu: () => void
+  onOpenProfile: () => void
+}
+
+function mesmoDia(a: Date, b: Date): boolean {
+  return chaveDia(a) === chaveDia(b)
+}
+function somarDias(d: Date, n: number): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
+}
+function inicioDia(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate())
+}
+function horaFmt(iso: string): string {
+  const d = new Date(iso)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+function dataLonga(d: Date): string {
+  return `${DIAS_LONGO[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}`
+}
+
+/** O evento cai neste dia? Aniversários repetem todos os anos. */
+function eventoNoDia(ev: CalEvent, dia: Date): boolean {
+  const ini = new Date(ev.data_inicio)
+  if (ev.tipo === 'aniversario') {
+    return (
+      dia.getFullYear() >= ini.getFullYear() &&
+      dia.getMonth() === ini.getMonth() &&
+      dia.getDate() === ini.getDate()
+    )
+  }
+  const fim = new Date(ev.data_fim)
+  const d0 = inicioDia(dia).getTime()
+  const d1 = d0 + 24 * 60 * 60 * 1000 - 1
+  return ini.getTime() <= d1 && fim.getTime() >= d0
+}
+
+const FILTROS_KEY = 'aplicativo-2-0:calendario-filtros'
+
+function lerFiltros(): Filtros {
+  try {
+    const raw = window.localStorage.getItem(FILTROS_KEY)
+    if (raw) return { meu: true, tarefas: true, aniversarios: true, feriados: true, ...JSON.parse(raw) }
+  } catch {
+    /* ignora */
+  }
+  return { meu: true, tarefas: true, aniversarios: true, feriados: true }
 }
 
 /**
- * Página de calendário simples: grelha do mês, hoje destacado e
- * navegação mês anterior/seguinte. Ainda sem eventos — os dias ficam
- * vazios até criarmos transações/eventos, passo a passo.
+ * Aba Calendário estilo a referência do utilizador (versão própria):
+ * mês escuro com chips e faixas coloridas, agenda, dia/3 dias/semana,
+ * botão + com Evento/Tarefa/Aniversário, feriados de Portugal e
+ * persistência real (Supabase, com fallback local honesto).
  */
-export default function CalendarPage() {
-  const hoje = useMemo(() => new Date(), [])
-  const [ano, setAno] = useState(hoje.getFullYear())
-  const [mes, setMes] = useState(hoje.getMonth())
+export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile }: Props) {
+  const hoje = useMemo(() => inicioDia(new Date()), [])
+  const [view, setView] = useState<View>('mes')
+  const [cursor, setCursor] = useState<Date>(hoje)
+  const [events, setEvents] = useState<CalEvent[]>([])
+  const [localOnly, setLocalOnly] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [filtros, setFiltros] = useState<Filtros>(lerFiltros)
+  const [calMenuOpen, setCalMenuOpen] = useState(false)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [editor, setEditor] = useState<{ ev: CalEvent; isNew: boolean } | null>(null)
+  const [busyText, setBusyText] = useState('')
+  const [slideDir, setSlideDir] = useState(0)
+  const touchX = useRef<number | null>(null)
+  const chipsRef = useRef<HTMLDivElement>(null)
 
-  const dias = useMemo<DiaCelula[]>(() => {
-    const primeiro = new Date(ano, mes, 1)
-    // Segunda-feira como primeiro dia da semana.
-    const deslocamento = (primeiro.getDay() + 6) % 7
-    const inicio = new Date(ano, mes, 1 - deslocamento)
-    const totalCelulas = Math.ceil((deslocamento + new Date(ano, mes + 1, 0).getDate()) / 7) * 7
-    return Array.from({ length: totalCelulas }, (_, i) => {
-      const data = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + i)
-      return {
-        data,
-        doMes: data.getMonth() === mes,
-        hoje:
-          data.getFullYear() === hoje.getFullYear() &&
-          data.getMonth() === hoje.getMonth() &&
-          data.getDate() === hoje.getDate(),
-      }
+  useEffect(() => {
+    let active = true
+    fetchEvents(user).then(({ events: evs, localOnly: local }) => {
+      if (!active) return
+      setEvents(evs)
+      setLocalOnly(local)
+      setLoading(false)
     })
-  }, [ano, mes, hoje])
+    return () => {
+      active = false
+    }
+  }, [user])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(FILTROS_KEY, JSON.stringify(filtros))
+    } catch {
+      /* ignora */
+    }
+  }, [filtros])
+
+  const foto = profile.foto_base64 ?? profile.foto_url
+  const nome = profile.nome.trim() || (user.email ?? '').split('@')[0] || 'A tua conta'
+  const iniciais = nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('')
+
+  const visiveis = useMemo(
+    () =>
+      events.filter((ev) =>
+        ev.tipo === 'evento' ? filtros.meu : ev.tipo === 'tarefa' ? filtros.tarefas : filtros.aniversarios,
+      ),
+    [events, filtros],
+  )
+
+  function itemsDoDia(dia: Date): Item[] {
+    const items: Item[] = []
+    if (filtros.feriados) {
+      for (const f of feriadosEntre(dia, dia)) items.push({ kind: 'feriado', nome: f.nome, data: f.data })
+    }
+    for (const ev of visiveis) if (eventoNoDia(ev, dia)) items.push({ kind: 'evento', ev })
+    return items.sort((a, b) => {
+      const ka = a.kind === 'feriado' ? '' : a.ev.todo_dia ? '' : a.ev.data_inicio
+      const kb = b.kind === 'feriado' ? '' : b.ev.todo_dia ? '' : b.ev.data_inicio
+      return ka.localeCompare(kb)
+    })
+  }
 
   function mudarMes(delta: number) {
-    const novo = new Date(ano, mes + delta, 1)
-    setAno(novo.getFullYear())
-    setMes(novo.getMonth())
+    setSlideDir(delta)
+    setCursor((c) => new Date(c.getFullYear(), c.getMonth() + delta, 1))
   }
 
   function irParaHoje() {
-    setAno(hoje.getFullYear())
-    setMes(hoje.getMonth())
+    setCursor(hoje)
   }
 
-  const noMesAtual = ano === hoje.getFullYear() && mes === hoje.getMonth()
-  const tituloMes = `${MESES[mes]} de ${ano}`
+  function abrirDia(dia: Date) {
+    setCursor(inicioDia(dia))
+    setView('dia')
+  }
+
+  function novoEvento(tipo: CalTipo, base?: Date) {
+    const d = base ?? cursor
+    const inicio = new Date(d.getFullYear(), d.getMonth(), d.getDate(), tipo === 'aniversario' ? 0 : 9, 0)
+    if (!base && mesmoDia(d, hoje) && tipo !== 'aniversario') {
+      const agora = new Date()
+      inicio.setHours(Math.min(agora.getHours() + 1, 23), 0)
+    }
+    const fim = new Date(inicio.getTime() + 60 * 60 * 1000)
+    setCreateOpen(false)
+    setEditor({
+      isNew: true,
+      ev: {
+        id: novoId(),
+        tipo,
+        titulo: '',
+        detalhes: '',
+        data_inicio: inicio.toISOString(),
+        data_fim: fim.toISOString(),
+        todo_dia: tipo === 'aniversario',
+        cor: COR_PADRAO[tipo],
+        notificacao_minutos: tipo === 'aniversario' ? 0 : 30,
+        concluida: false,
+      },
+    })
+  }
+
+  async function guardar(ev: CalEvent) {
+    setBusyText('A guardar…')
+    const startedAt = Date.now()
+    const res = await saveEvent(user, ev, events)
+    await waitMinimum(startedAt, 450)
+    setEvents(res.events)
+    setLocalOnly(res.localOnly)
+    setBusyText('')
+    setEditor(null)
+  }
+
+  async function apagar(id: string) {
+    setBusyText('A apagar…')
+    const startedAt = Date.now()
+    const res = await deleteEvent(user, id, events)
+    await waitMinimum(startedAt, 450)
+    setEvents(res.events)
+    setLocalOnly(res.localOnly)
+    setBusyText('')
+    setEditor(null)
+  }
+
+  async function alternarConcluida(ev: CalEvent) {
+    const res = await saveEvent(user, { ...ev, concluida: !ev.concluida }, events)
+    setEvents(res.events)
+    setLocalOnly(res.localOnly)
+  }
+
+  const tituloCabecalho =
+    view === 'mes' || view === 'agenda'
+      ? MESES[cursor.getMonth()]
+      : view === 'dia'
+        ? `${cursor.getDate()} de ${MESES[cursor.getMonth()]}`
+        : MESES[cursor.getMonth()]
+
+  // Chips de meses: do mês passado a +14 meses, com chip do ano antes de janeiro.
+  const chips = useMemo(() => {
+    const out: { key: string; label: string; ano?: number; mes?: number }[] = []
+    for (let i = -1; i <= 14; i++) {
+      const d = new Date(hoje.getFullYear(), hoje.getMonth() + i, 1)
+      if (d.getMonth() === 0) out.push({ key: `ano-${d.getFullYear()}`, label: String(d.getFullYear()) })
+      out.push({ key: `${d.getFullYear()}-${d.getMonth()}`, label: MESES_CURTO[d.getMonth()], ano: d.getFullYear(), mes: d.getMonth() })
+    }
+    return out
+  }, [hoje])
+
+  useEffect(() => {
+    chipsRef.current
+      ?.querySelector('.gcal-chip-active')
+      ?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+  }, [cursor, view])
+
+  const resultadosPesquisa = useMemo<Item[]>(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return []
+    const out: Item[] = []
+    for (const ev of visiveis) {
+      if (ev.titulo.toLowerCase().includes(q) || ev.detalhes.toLowerCase().includes(q)) {
+        out.push({ kind: 'evento', ev })
+      }
+    }
+    if (filtros.feriados) {
+      const fim = new Date(hoje.getFullYear() + 2, 11, 31)
+      for (const f of feriadosEntre(hoje, fim)) {
+        if (f.nome.toLowerCase().includes(q)) out.push({ kind: 'feriado', nome: f.nome, data: f.data })
+      }
+    }
+    return out.sort((a, b) => {
+      const ka = a.kind === 'feriado' ? a.data : a.ev.data_inicio
+      const kb = b.kind === 'feriado' ? b.data : b.ev.data_inicio
+      return ka.localeCompare(kb)
+    })
+  }, [query, visiveis, filtros.feriados, hoje])
 
   return (
-    <main className="calendar-page">
-      <h1 className="calendar-title">Calendário</h1>
+    <main className="gcal">
+      <header className="gcal-header">
+        <button type="button" className="gcal-icon-btn" aria-label="Abrir o menu" onClick={onOpenMenu}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        </button>
+        <button
+          type="button"
+          className="gcal-title"
+          aria-label="Mudar a vista do calendário"
+          onClick={() => setCalMenuOpen(true)}
+        >
+          <span>{tituloCabecalho}</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+        <span className="gcal-header-spacer" />
+        <button
+          type="button"
+          className="gcal-icon-btn"
+          aria-label="Pesquisar no calendário"
+          aria-expanded={searchOpen}
+          onClick={() => {
+            setSearchOpen((v) => !v)
+            setQuery('')
+          }}
+        >
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></svg>
+        </button>
+        <button type="button" className="gcal-today-btn" aria-label="Ir para hoje" onClick={irParaHoje}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+          <span>{hoje.getDate()}</span>
+        </button>
+        <button type="button" className="gcal-avatar-btn" aria-label="Abrir o teu perfil" onClick={onOpenProfile}>
+          {foto ? <img src={foto} alt="" /> : <span aria-hidden="true">{iniciais || '?'}</span>}
+        </button>
+      </header>
 
-      <section className="calendar-card" aria-label={`Calendário de ${tituloMes}`}>
-        <div className="calendar-head">
-          <button
-            type="button"
-            className="calendar-nav"
-            aria-label="Mês anterior"
-            onClick={() => mudarMes(-1)}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m15 6-6 6 6 6" />
-            </svg>
+      {searchOpen && (
+        <div className="gcal-search">
+          <input
+            autoFocus
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Pesquisar eventos, tarefas, feriados…"
+            aria-label="Pesquisar no calendário"
+          />
+          {query && (
+            <button type="button" aria-label="Limpar a pesquisa" onClick={() => setQuery('')}>✕</button>
+          )}
+        </div>
+      )}
+
+      {localOnly && !loading && (
+        <p className="gcal-local-note">
+          Guardado neste dispositivo — sincroniza com o servidor quando a tabela do calendário existir.
+        </p>
+      )}
+
+      {loading ? (
+        <div className="gcal-loading" role="status">
+          <Spinner label="A carregar o calendário…" />
+          <span>A carregar o calendário…</span>
+        </div>
+      ) : query.trim() ? (
+        <section className="gcal-search-results" aria-label="Resultados da pesquisa">
+          {resultadosPesquisa.length === 0 ? (
+            <p className="gcal-empty">Sem resultados para «{query.trim()}».</p>
+          ) : (
+            resultadosPesquisa.map((item, i) => (
+              <ItemCard
+                key={item.kind === 'evento' ? item.ev.id : `f-${item.data}-${i}`}
+                item={item}
+                mostrarData
+                onOpen={(ev) => setEditor({ ev, isNew: false })}
+                onToggle={alternarConcluida}
+              />
+            ))
+          )}
+        </section>
+      ) : view === 'mes' ? (
+        <>
+          <div className="gcal-chips" ref={chipsRef} role="tablist" aria-label="Meses">
+            {chips.map((chip) =>
+              chip.mes === undefined ? (
+                <span key={chip.key} className="gcal-chip gcal-chip-year">{chip.label}</span>
+              ) : (
+                <button
+                  key={chip.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={cursor.getFullYear() === chip.ano && cursor.getMonth() === chip.mes}
+                  className={`gcal-chip${cursor.getFullYear() === chip.ano && cursor.getMonth() === chip.mes ? ' gcal-chip-active' : ''}`}
+                  onClick={() => {
+                    setSlideDir(chip.ano! * 12 + chip.mes! > cursor.getFullYear() * 12 + cursor.getMonth() ? 1 : -1)
+                    setCursor(new Date(chip.ano!, chip.mes!, 1))
+                  }}
+                >
+                  {chip.label}
+                </button>
+              ),
+            )}
+          </div>
+          <MonthGrid
+            cursor={cursor}
+            hoje={hoje}
+            slideDir={slideDir}
+            itemsDoDia={itemsDoDia}
+            onDay={abrirDia}
+            onEvent={(ev) => setEditor({ ev, isNew: false })}
+            onSwipe={mudarMes}
+            touchX={touchX}
+          />
+        </>
+      ) : view === 'agenda' ? (
+        <AgendaView
+          cursor={cursor}
+          hoje={hoje}
+          itemsDoDia={itemsDoDia}
+          onOpen={(ev) => setEditor({ ev, isNew: false })}
+          onToggle={alternarConcluida}
+        />
+      ) : (
+        <DaysView
+          dias={view === 'dia' ? 1 : view === '3dias' ? 3 : 7}
+          cursor={cursor}
+          hoje={hoje}
+          itemsDoDia={itemsDoDia}
+          onOpen={(ev) => setEditor({ ev, isNew: false })}
+          onToggle={alternarConcluida}
+          onSlot={(dia) => novoEvento('evento', dia)}
+          onMudar={(delta) => setCursor((c) => somarDias(c, delta))}
+        />
+      )}
+
+      {createOpen && (
+        <div className="gcal-create-menu" role="menu" aria-label="Criar">
+          <button type="button" onClick={() => novoEvento('aniversario')}>
+            <span aria-hidden="true">🎂</span> Aniversário
           </button>
-          <h2 className="calendar-month">
-            {MESES[mes].charAt(0).toUpperCase() + MESES[mes].slice(1)} {ano}
-          </h2>
-          <button
-            type="button"
-            className="calendar-nav"
-            aria-label="Mês seguinte"
-            onClick={() => mudarMes(1)}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m9 6 6 6-6 6" />
-            </svg>
+          <button type="button" onClick={() => novoEvento('tarefa')}>
+            <span aria-hidden="true">✓</span> Tarefa
+          </button>
+          <button type="button" onClick={() => novoEvento('evento')}>
+            <span aria-hidden="true">▦</span> Evento
           </button>
         </div>
+      )}
+      <button
+        type="button"
+        className={`gcal-fab${createOpen ? ' gcal-fab-open' : ''}`}
+        aria-label={createOpen ? 'Fechar as opções de criação' : 'Criar evento, tarefa ou aniversário'}
+        aria-expanded={createOpen}
+        onClick={() => setCreateOpen((v) => !v)}
+      >
+        {createOpen ? '✕' : '+'}
+      </button>
 
-        <div className="calendar-weekdays" aria-hidden="true">
-          {DIAS_SEMANA.map((dia) => (
-            <span key={dia}>{dia}</span>
-          ))}
-        </div>
+      {calMenuOpen && (
+        <CalendarMenu
+          view={view}
+          filtros={filtros}
+          email={user.email ?? ''}
+          foto={foto}
+          iniciais={iniciais}
+          onClose={() => setCalMenuOpen(false)}
+          onView={(v) => {
+            setView(v)
+            setCalMenuOpen(false)
+          }}
+          onFiltros={setFiltros}
+        />
+      )}
 
-        <div className="calendar-grid" role="grid" aria-label={tituloMes}>
-          {dias.map(({ data, doMes, hoje: ehHoje }) => (
-            <div
-              key={data.toISOString()}
-              role="gridcell"
-              aria-current={ehHoje ? 'date' : undefined}
-              aria-label={`${DIAS_SEMANA_LONGO[(data.getDay() + 6) % 7]}, ${data.getDate()} de ${MESES[data.getMonth()]} de ${data.getFullYear()}${ehHoje ? ' (hoje)' : ''}`}
-              className={[
-                'calendar-day',
-                doMes ? '' : 'calendar-day-outside',
-                ehHoje ? 'calendar-day-today' : '',
-              ].join(' ').trim()}
-            >
-              {data.getDate()}
-            </div>
-          ))}
-        </div>
+      {editor && (
+        <EventEditor
+          initial={editor.ev}
+          isNew={editor.isNew}
+          onClose={() => setEditor(null)}
+          onSave={guardar}
+          onDelete={editor.isNew ? undefined : () => apagar(editor.ev.id)}
+        />
+      )}
 
-        {!noMesAtual && (
-          <button type="button" className="calendar-today-btn" onClick={irParaHoje}>
-            Voltar a hoje
-          </button>
-        )}
-      </section>
-
-      <p className="calendar-note">
-        Ainda sem eventos — os dias ficam vazios até criarmos as próximas partes do aplicativo.
-      </p>
+      {busyText && <WaitingOverlay text={busyText} />}
     </main>
+  )
+}
+
+/* ================= Vista Mês ================= */
+
+function MonthGrid({
+  cursor, hoje, slideDir, itemsDoDia, onDay, onEvent, onSwipe, touchX,
+}: {
+  cursor: Date
+  hoje: Date
+  slideDir: number
+  itemsDoDia: (d: Date) => Item[]
+  onDay: (d: Date) => void
+  onEvent: (ev: CalEvent) => void
+  onSwipe: (delta: number) => void
+  touchX: React.MutableRefObject<number | null>
+}) {
+  const primeiro = new Date(cursor.getFullYear(), cursor.getMonth(), 1)
+  const inicio = somarDias(primeiro, -primeiro.getDay()) // domingo anterior
+  const dias = Array.from({ length: 42 }, (_, i) => somarDias(inicio, i))
+  const key = `${cursor.getFullYear()}-${cursor.getMonth()}`
+
+  return (
+    <section
+      className="gcal-month"
+      aria-label={`Calendário de ${MESES[cursor.getMonth()]} de ${cursor.getFullYear()}`}
+      onTouchStart={(e) => {
+        touchX.current = e.touches[0].clientX
+      }}
+      onTouchEnd={(e) => {
+        if (touchX.current === null) return
+        const dx = e.changedTouches[0].clientX - touchX.current
+        touchX.current = null
+        if (Math.abs(dx) > 55) onSwipe(dx < 0 ? 1 : -1)
+      }}
+    >
+      <div className="gcal-weekdays" aria-hidden="true">
+        {LETRAS_DIA.map((l, i) => (
+          <span key={i}>{l}</span>
+        ))}
+      </div>
+      <div key={key} className={`gcal-grid${slideDir > 0 ? ' gcal-slide-next' : slideDir < 0 ? ' gcal-slide-prev' : ''}`}>
+        {dias.map((dia) => {
+          const items = itemsDoDia(dia)
+          const doMes = dia.getMonth() === cursor.getMonth()
+          const ehHoje = mesmoDia(dia, hoje)
+          return (
+            <div
+              key={chaveDia(dia)}
+              className={`gcal-cell${doMes ? '' : ' gcal-cell-outside'}`}
+              role="button"
+              tabIndex={0}
+              aria-label={`${dataLonga(dia)}${ehHoje ? ' (hoje)' : ''}${items.length ? `, ${items.length} item(ns)` : ''}`}
+              onClick={() => onDay(dia)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  onDay(dia)
+                }
+              }}
+            >
+              <span className={`gcal-day-num${ehHoje ? ' gcal-day-today' : ''}`}>{dia.getDate()}</span>
+              <span className="gcal-bands">
+                {items.slice(0, 3).map((item, i) =>
+                  item.kind === 'feriado' ? (
+                    <span key={`f-${i}`} className="gcal-band" style={{ background: COR_FERIADO }}>
+                      {item.nome}
+                    </span>
+                  ) : (
+                    <button
+                      key={item.ev.id}
+                      type="button"
+                      className={`gcal-band${item.ev.concluida ? ' gcal-band-done' : ''}`}
+                      style={{ background: item.ev.cor }}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onEvent(item.ev)
+                      }}
+                    >
+                      {item.ev.tipo === 'tarefa' ? '✓ ' : item.ev.tipo === 'aniversario' ? '🎂 ' : ''}
+                      {item.ev.titulo}
+                    </button>
+                  ),
+                )}
+                {items.length > 3 && <span className="gcal-band-more">+{items.length - 3}</span>}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+/* ================= Vista Agenda ================= */
+
+function AgendaView({
+  cursor, hoje, itemsDoDia, onOpen, onToggle,
+}: {
+  cursor: Date
+  hoje: Date
+  itemsDoDia: (d: Date) => Item[]
+  onOpen: (ev: CalEvent) => void
+  onToggle: (ev: CalEvent) => void
+}) {
+  const inicio = new Date(cursor.getFullYear(), cursor.getMonth(), 1)
+  const dias = Array.from({ length: 62 }, (_, i) => somarDias(inicio, i))
+  let semanaAtual = ''
+
+  return (
+    <section className="gcal-agenda" aria-label="Agenda">
+      <h2 className="gcal-agenda-month">{MESES[cursor.getMonth()]}</h2>
+      {dias.map((dia) => {
+        const items = itemsDoDia(dia)
+        if (items.length === 0) return null
+        const domingo = somarDias(dia, -dia.getDay())
+        const sabado = somarDias(domingo, 6)
+        const rotuloSemana = `${MESES[domingo.getMonth()].toUpperCase()} ${domingo.getDate()} – ${sabado.getDate()}`
+        const mostrarSemana = rotuloSemana !== semanaAtual
+        semanaAtual = rotuloSemana
+        const ehHoje = mesmoDia(dia, hoje)
+        return (
+          <div key={chaveDia(dia)}>
+            {mostrarSemana && <p className="gcal-agenda-week">{rotuloSemana}</p>}
+            <div className="gcal-agenda-day">
+              <div className="gcal-agenda-date">
+                <span>{DIAS_CURTO[dia.getDay()].replace('.', '').toUpperCase()}</span>
+                <strong className={ehHoje ? 'gcal-day-today' : ''}>{dia.getDate()}</strong>
+              </div>
+              <div className="gcal-agenda-items">
+                {items.map((item, i) => (
+                  <ItemCard
+                    key={item.kind === 'evento' ? item.ev.id : `f-${item.data}-${i}`}
+                    item={item}
+                    onOpen={onOpen}
+                    onToggle={onToggle}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        )
+      })}
+      <p className="gcal-empty">Fim da agenda deste período — usa o + para criar eventos, tarefas e aniversários.</p>
+    </section>
+  )
+}
+
+function ItemCard({
+  item, mostrarData, onOpen, onToggle,
+}: {
+  item: Item
+  mostrarData?: boolean
+  onOpen: (ev: CalEvent) => void
+  onToggle: (ev: CalEvent) => void
+}) {
+  if (item.kind === 'feriado') {
+    const d = new Date(`${item.data}T12:00:00`)
+    return (
+      <div className="gcal-card" style={{ background: COR_FERIADO }}>
+        <strong>{item.nome}</strong>
+        <span>{mostrarData ? `${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()} · ` : ''}Feriado</span>
+      </div>
+    )
+  }
+  const ev = item.ev
+  const ini = new Date(ev.data_inicio)
+  const quando = ev.tipo === 'aniversario'
+    ? `Aniversário · ${ini.getDate()} de ${MESES[ini.getMonth()]}`
+    : ev.todo_dia
+      ? 'Todo o dia'
+      : `${horaFmt(ev.data_inicio)}–${horaFmt(ev.data_fim)}`
+  return (
+    <div
+      className={`gcal-card${ev.concluida ? ' gcal-card-done' : ''}`}
+      style={{ background: ev.cor }}
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen(ev)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') onOpen(ev)
+      }}
+    >
+      {ev.tipo === 'tarefa' && (
+        <button
+          type="button"
+          className="gcal-task-check"
+          aria-label={ev.concluida ? 'Marcar tarefa por fazer' : 'Marcar tarefa concluída'}
+          aria-pressed={ev.concluida}
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggle(ev)
+          }}
+        >
+          {ev.concluida ? '✓' : ''}
+        </button>
+      )}
+      <span className="gcal-card-text">
+        <strong>
+          {ev.tipo === 'aniversario' ? '🎂 ' : ''}
+          {ev.titulo}
+        </strong>
+        <span>
+          {mostrarData ? `${ini.getDate()} de ${MESES[ini.getMonth()]} · ` : ''}
+          {quando}
+          {ev.detalhes ? ` · ${ev.detalhes}` : ''}
+        </span>
+      </span>
+    </div>
+  )
+}
+
+/* ================= Vistas Dia / 3 dias / Semana ================= */
+
+const HORA_PX = 48
+
+function DaysView({
+  dias: nDias, cursor, hoje, itemsDoDia, onOpen, onToggle, onSlot, onMudar,
+}: {
+  dias: number
+  cursor: Date
+  hoje: Date
+  itemsDoDia: (d: Date) => Item[]
+  onOpen: (ev: CalEvent) => void
+  onToggle: (ev: CalEvent) => void
+  onSlot: (dia: Date) => void
+  onMudar: (delta: number) => void
+}) {
+  const inicio = nDias === 7 ? somarDias(cursor, -cursor.getDay()) : cursor
+  const dias = Array.from({ length: nDias }, (_, i) => somarDias(inicio, i))
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    // Começar perto da hora atual (ou das 7h) em vez da meia-noite.
+    const el = scrollRef.current
+    if (el) el.scrollTop = Math.max(0, (Math.min(new Date().getHours(), 12) - 1) * HORA_PX)
+  }, [nDias, cursor])
+
+  return (
+    <section className="gcal-days" aria-label={nDias === 1 ? 'Vista do dia' : nDias === 3 ? 'Vista de 3 dias' : 'Vista da semana'}>
+      <div className="gcal-days-nav">
+        <button type="button" aria-label="Anterior" onClick={() => onMudar(-nDias)}>‹</button>
+        <span>
+          {nDias === 1
+            ? dataLonga(cursor)
+            : `${dias[0].getDate()} – ${dias[dias.length - 1].getDate()} de ${MESES[dias[dias.length - 1].getMonth()]}`}
+        </span>
+        <button type="button" aria-label="Seguinte" onClick={() => onMudar(nDias)}>›</button>
+      </div>
+      <div className="gcal-days-head" style={{ gridTemplateColumns: `44px repeat(${nDias}, minmax(0,1fr))` }}>
+        <span />
+        {dias.map((dia) => (
+          <span key={chaveDia(dia)} className="gcal-days-head-day">
+            <small>{DIAS_CURTO[dia.getDay()].replace('.', '').toUpperCase()}</small>
+            <strong className={mesmoDia(dia, hoje) ? 'gcal-day-today' : ''}>{dia.getDate()}</strong>
+          </span>
+        ))}
+      </div>
+      <div className="gcal-allday" style={{ gridTemplateColumns: `44px repeat(${nDias}, minmax(0,1fr))` }}>
+        <span className="gcal-allday-label">Todo o dia</span>
+        {dias.map((dia) => (
+          <span key={chaveDia(dia)} className="gcal-allday-col">
+            {itemsDoDia(dia)
+              .filter((it) => it.kind === 'feriado' || it.ev.todo_dia || it.ev.tipo === 'aniversario')
+              .map((item, i) =>
+                item.kind === 'feriado' ? (
+                  <span key={`f-${i}`} className="gcal-band" style={{ background: COR_FERIADO }}>{item.nome}</span>
+                ) : (
+                  <button
+                    key={item.ev.id}
+                    type="button"
+                    className="gcal-band"
+                    style={{ background: item.ev.cor }}
+                    onClick={() => onOpen(item.ev)}
+                  >
+                    {item.ev.tipo === 'aniversario' ? '🎂 ' : ''}{item.ev.titulo}
+                  </button>
+                ),
+              )}
+          </span>
+        ))}
+      </div>
+      <div className="gcal-hours-scroll" ref={scrollRef}>
+        <div className="gcal-hours" style={{ gridTemplateColumns: `44px repeat(${nDias}, minmax(0,1fr))`, height: 24 * HORA_PX }}>
+          <div className="gcal-hour-labels">
+            {Array.from({ length: 24 }, (_, h) => (
+              <span key={h} style={{ top: h * HORA_PX }}>{h === 0 ? '' : `${h}:00`}</span>
+            ))}
+          </div>
+          {dias.map((dia) => {
+            const timed = itemsDoDia(dia).filter(
+              (it): it is { kind: 'evento'; ev: CalEvent } =>
+                it.kind === 'evento' && !it.ev.todo_dia && it.ev.tipo !== 'aniversario',
+            )
+            const agora = new Date()
+            return (
+              <div
+                key={chaveDia(dia)}
+                className="gcal-day-col"
+                role="button"
+                tabIndex={0}
+                aria-label={`Criar evento em ${dataLonga(dia)}`}
+                onClick={(e) => {
+                  const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect()
+                  const hora = Math.min(23, Math.max(0, Math.floor((e.clientY - rect.top) / HORA_PX)))
+                  const base = new Date(dia.getFullYear(), dia.getMonth(), dia.getDate(), hora, 0)
+                  onSlot(base)
+                }}
+              >
+                {mesmoDia(dia, hoje) && (
+                  <span
+                    className="gcal-now-line"
+                    style={{ top: ((agora.getHours() * 60 + agora.getMinutes()) / 60) * HORA_PX }}
+                    aria-hidden="true"
+                  />
+                )}
+                {timed.map(({ ev }, idx) => {
+                  const ini = new Date(ev.data_inicio)
+                  const fim = new Date(ev.data_fim)
+                  const startMin = mesmoDia(ini, dia) ? ini.getHours() * 60 + ini.getMinutes() : 0
+                  const endMin = mesmoDia(fim, dia) ? fim.getHours() * 60 + fim.getMinutes() : 24 * 60
+                  const top = (startMin / 60) * HORA_PX
+                  const height = Math.max(24, ((Math.max(endMin, startMin + 30) - startMin) / 60) * HORA_PX)
+                  return (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      className={`gcal-event-block${ev.concluida ? ' gcal-band-done' : ''}`}
+                      style={{
+                        background: ev.cor,
+                        top,
+                        height,
+                        left: 2 + (idx % 3) * 6,
+                        right: 2,
+                        zIndex: 2 + idx,
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onOpen(ev)
+                      }}
+                    >
+                      <strong>{ev.tipo === 'tarefa' ? '✓ ' : ''}{ev.titulo}</strong>
+                      <span>{horaFmt(ev.data_inicio)}–{horaFmt(ev.data_fim)}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+      <p className="gcal-days-hint">Toca numa hora vazia para criar um evento. Tarefas concluem-se na Agenda.</p>
+    </section>
+  )
+}
+
+/* ================= Menu do calendário (vistas + calendários) ================= */
+
+function CalendarMenu({
+  view, filtros, email, foto, iniciais, onClose, onView, onFiltros,
+}: {
+  view: View
+  filtros: Filtros
+  email: string
+  foto: string | null
+  iniciais: string
+  onClose: () => void
+  onView: (v: View) => void
+  onFiltros: (f: Filtros) => void
+}) {
+  const vistas: { id: View; label: string; icon: string }[] = [
+    { id: 'agenda', label: 'Agenda', icon: '☰' },
+    { id: 'dia', label: 'Dia', icon: '▤' },
+    { id: '3dias', label: '3 dias', icon: '▥' },
+    { id: 'semana', label: 'Semana', icon: '▦' },
+    { id: 'mes', label: 'Mês', icon: '▩' },
+  ]
+  const calendarios: { key: keyof Filtros; label: string; cor: string }[] = [
+    { key: 'meu', label: 'O meu calendário', cor: '#7aa5f8' },
+    { key: 'tarefas', label: 'Tarefas', cor: '#7aa5f8' },
+    { key: 'aniversarios', label: 'Aniversários', cor: '#7fc97f' },
+    { key: 'feriados', label: 'Feriados', cor: COR_FERIADO },
+  ]
+  return (
+    <div className="gcal-drawer-root">
+      <button type="button" className="gcal-drawer-backdrop" aria-label="Fechar o menu do calendário" onClick={onClose} />
+      <aside className="gcal-drawer" role="dialog" aria-modal="true" aria-label="Menu do calendário">
+        <h2 className="gcal-drawer-title">Calendário</h2>
+        <nav aria-label="Vistas">
+          {vistas.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              className={`gcal-drawer-item${view === v.id ? ' gcal-drawer-item-active' : ''}`}
+              aria-current={view === v.id ? 'page' : undefined}
+              onClick={() => onView(v.id)}
+            >
+              <span aria-hidden="true">{v.icon}</span> {v.label}
+            </button>
+          ))}
+        </nav>
+        <div className="gcal-drawer-sep" />
+        <div className="gcal-drawer-account">
+          {foto ? <img src={foto} alt="" /> : <span aria-hidden="true">{iniciais || '?'}</span>}
+          <span>{email}</span>
+        </div>
+        <div aria-label="Calendários visíveis">
+          {calendarios.map((c) => (
+            <label key={c.key} className="gcal-drawer-check">
+              <input
+                type="checkbox"
+                checked={filtros[c.key]}
+                onChange={(e) => onFiltros({ ...filtros, [c.key]: e.target.checked })}
+                style={{ accentColor: c.cor }}
+              />
+              <span>{c.label}</span>
+            </label>
+          ))}
+        </div>
+      </aside>
+    </div>
+  )
+}
+
+/* ================= Editor (criar/editar) ================= */
+
+function paraInputData(iso: string): string {
+  return chaveDia(new Date(iso))
+}
+function paraInputHora(iso: string): string {
+  return horaFmt(iso)
+}
+function deInputs(data: string, hora: string): Date {
+  return new Date(`${data}T${hora || '00:00'}:00`)
+}
+
+function EventEditor({
+  initial, isNew, onClose, onSave, onDelete,
+}: {
+  initial: CalEvent
+  isNew: boolean
+  onClose: () => void
+  onSave: (ev: CalEvent) => void
+  onDelete?: () => void
+}) {
+  const [tipo, setTipo] = useState<CalTipo>(initial.tipo)
+  const [titulo, setTitulo] = useState(initial.titulo)
+  const [detalhes, setDetalhes] = useState(initial.detalhes)
+  const [todoDia, setTodoDia] = useState(initial.todo_dia)
+  const [dataIni, setDataIni] = useState(paraInputData(initial.data_inicio))
+  const [horaIni, setHoraIni] = useState(paraInputHora(initial.data_inicio))
+  const [dataFim, setDataFim] = useState(paraInputData(initial.data_fim))
+  const [horaFim, setHoraFim] = useState(paraInputHora(initial.data_fim))
+  const [cor, setCor] = useState(initial.cor)
+  const [notif, setNotif] = useState<string>(
+    initial.notificacao_minutos === null ? '' : String(initial.notificacao_minutos),
+  )
+  const [concluida, setConcluida] = useState(initial.concluida)
+  const [erro, setErro] = useState('')
+  const [confirmarApagar, setConfirmarApagar] = useState(false)
+
+  function mudarTipo(novo: CalTipo) {
+    setTipo(novo)
+    if (novo === 'aniversario') {
+      setTodoDia(true)
+      if (notif === '30') setNotif('0')
+    }
+    if (isNew) setCor(COR_PADRAO[novo])
+  }
+
+  function guardar() {
+    if (!titulo.trim()) {
+      setErro(tipo === 'aniversario' ? 'Escreve o nome da pessoa.' : 'Escreve um título.')
+      return
+    }
+    let inicio: Date
+    let fim: Date
+    if (tipo === 'aniversario') {
+      inicio = deInputs(dataIni, '00:00')
+      fim = new Date(inicio.getTime() + 24 * 60 * 60 * 1000)
+    } else if (tipo === 'tarefa') {
+      inicio = deInputs(dataIni, todoDia ? '00:00' : horaIni)
+      fim = new Date(inicio.getTime() + 60 * 60 * 1000)
+    } else if (todoDia) {
+      inicio = deInputs(dataIni, '00:00')
+      fim = deInputs(dataFim, '00:00')
+      if (fim <= inicio) fim = new Date(inicio.getTime() + 24 * 60 * 60 * 1000)
+    } else {
+      inicio = deInputs(dataIni, horaIni)
+      fim = deInputs(dataFim, horaFim)
+      if (fim <= inicio) {
+        setErro('A hora de fim tem de ser depois da hora de início.')
+        return
+      }
+    }
+    onSave({
+      ...initial,
+      tipo,
+      titulo: titulo.trim(),
+      detalhes: detalhes.trim(),
+      data_inicio: inicio.toISOString(),
+      data_fim: fim.toISOString(),
+      todo_dia: tipo === 'aniversario' ? true : todoDia,
+      cor,
+      notificacao_minutos: notif === '' ? null : Number(notif),
+      concluida: tipo === 'tarefa' ? concluida : false,
+    })
+  }
+
+  const tabs: { id: CalTipo; label: string }[] = [
+    { id: 'evento', label: 'Evento' },
+    { id: 'tarefa', label: 'Tarefa' },
+    { id: 'aniversario', label: 'Aniversário' },
+  ]
+
+  return (
+    <div className="gcal-sheet-root" role="dialog" aria-modal="true" aria-label={isNew ? 'Criar' : 'Editar'}>
+      <div className="gcal-sheet">
+        <div className="gcal-sheet-head">
+          <button type="button" className="gcal-sheet-close" aria-label="Cancelar" onClick={onClose}>✕</button>
+          <span className="gcal-sheet-grip" aria-hidden="true" />
+          <button type="button" className="gcal-sheet-save" onClick={guardar}>Guardar</button>
+        </div>
+
+        <input
+          className="gcal-sheet-title"
+          value={titulo}
+          onChange={(e) => setTitulo(e.target.value)}
+          placeholder={tipo === 'aniversario' ? 'Adicione o nome' : 'Adicione título'}
+          aria-label={tipo === 'aniversario' ? 'Nome' : 'Título'}
+          autoFocus={isNew}
+        />
+
+        <div className="gcal-sheet-tabs" role="tablist" aria-label="Tipo">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tipo === t.id}
+              className={tipo === t.id ? 'gcal-tab-active' : ''}
+              onClick={() => mudarTipo(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {erro && <p className="gcal-sheet-error" role="alert">{erro}</p>}
+
+        {tipo !== 'aniversario' && (
+          <label className="gcal-sheet-row gcal-sheet-toggle">
+            <span>🕐 Todo o dia</span>
+            <input
+              type="checkbox"
+              checked={todoDia}
+              onChange={(e) => setTodoDia(e.target.checked)}
+              aria-label="Todo o dia"
+            />
+          </label>
+        )}
+
+        <div className="gcal-sheet-row">
+          <span aria-hidden="true">📅</span>
+          <input type="date" value={dataIni} onChange={(e) => setDataIni(e.target.value)} aria-label="Data de início" />
+          {tipo !== 'aniversario' && !todoDia && (
+            <input type="time" value={horaIni} onChange={(e) => setHoraIni(e.target.value)} aria-label="Hora de início" />
+          )}
+        </div>
+
+        {tipo === 'evento' && (
+          <div className="gcal-sheet-row">
+            <span aria-hidden="true">🏁</span>
+            <input type="date" value={dataFim} onChange={(e) => setDataFim(e.target.value)} aria-label="Data de fim" />
+            {!todoDia && (
+              <input type="time" value={horaFim} onChange={(e) => setHoraFim(e.target.value)} aria-label="Hora de fim" />
+            )}
+          </div>
+        )}
+
+        {tipo === 'aniversario' && (
+          <p className="gcal-sheet-hint">Repete todos os anos nesta data. 🎂</p>
+        )}
+
+        <label className="gcal-sheet-row">
+          <span aria-hidden="true">🔔</span>
+          <select value={notif} onChange={(e) => setNotif(e.target.value)} aria-label="Notificação">
+            <option value="">Sem notificação</option>
+            {tipo === 'aniversario' ? (
+              <>
+                <option value="0">Dia do evento às 9:00</option>
+                <option value="10080">1 semana antes às 9:00</option>
+              </>
+            ) : (
+              <>
+                <option value="0">À hora de início</option>
+                <option value="10">10 minutos antes</option>
+                <option value="30">30 minutos antes</option>
+                <option value="60">1 hora antes</option>
+                <option value="1440">1 dia antes</option>
+                <option value="10080">1 semana antes</option>
+              </>
+            )}
+          </select>
+        </label>
+
+        <div className="gcal-sheet-row">
+          <span aria-hidden="true">🎨</span>
+          <div className="gcal-colors" role="radiogroup" aria-label="Cor">
+            {CORES.map((c) => (
+              <button
+                key={c.valor}
+                type="button"
+                role="radio"
+                aria-checked={cor === c.valor}
+                aria-label={`Cor ${c.nome}`}
+                className={cor === c.valor ? 'gcal-color-active' : ''}
+                style={{ background: c.valor }}
+                onClick={() => setCor(c.valor)}
+              />
+            ))}
+          </div>
+        </div>
+
+        <label className="gcal-sheet-row gcal-sheet-details">
+          <span aria-hidden="true">📝</span>
+          <textarea
+            value={detalhes}
+            onChange={(e) => setDetalhes(e.target.value)}
+            placeholder="Detalhes (local, notas…)"
+            aria-label="Detalhes"
+            rows={2}
+          />
+        </label>
+
+        {tipo === 'tarefa' && !isNew && (
+          <label className="gcal-sheet-row gcal-sheet-toggle">
+            <span>✓ Concluída</span>
+            <input
+              type="checkbox"
+              checked={concluida}
+              onChange={(e) => setConcluida(e.target.checked)}
+              aria-label="Tarefa concluída"
+            />
+          </label>
+        )}
+
+        {onDelete && (
+          confirmarApagar ? (
+            <div className="gcal-sheet-delete-confirm">
+              <span>Apagar mesmo?</span>
+              <button type="button" onClick={() => setConfirmarApagar(false)}>Cancelar</button>
+              <button type="button" className="gcal-sheet-delete-yes" onClick={onDelete}>Apagar</button>
+            </div>
+          ) : (
+            <button type="button" className="gcal-sheet-delete" onClick={() => setConfirmarApagar(true)}>
+              🗑 Apagar {tipo === 'aniversario' ? 'aniversário' : tipo}
+            </button>
+          )
+        )}
+      </div>
+    </div>
   )
 }

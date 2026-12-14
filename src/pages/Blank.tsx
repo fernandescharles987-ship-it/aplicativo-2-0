@@ -134,6 +134,7 @@ export default function BlankPage({ user, profile, onProfileChange }: Props) {
 
   return (
     <div className="blank-page">
+      {view !== 'calendar' && (
       <button
         type="button"
         className="menu-button"
@@ -146,6 +147,7 @@ export default function BlankPage({ user, profile, onProfileChange }: Props) {
           <path d="M4 7h16M4 12h16M4 17h16" />
         </svg>
       </button>
+      )}
 
       {error && (
         <p className="blank-error" role="alert">
@@ -153,7 +155,14 @@ export default function BlankPage({ user, profile, onProfileChange }: Props) {
         </p>
       )}
 
-      {view === 'calendar' && <CalendarPage />}
+      {view === 'calendar' && (
+        <CalendarPage
+          user={user}
+          profile={profile}
+          onOpenMenu={openMenu}
+          onOpenProfile={() => setView('profile')}
+        />
+      )}
 
       {menuMounted && (
         <div className={`drawer-root${menuOpen ? ' drawer-open' : ''}`}>

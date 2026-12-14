@@ -243,38 +243,340 @@ button,input{font:inherit}
 .profile-back:disabled{opacity:.65;cursor:wait}
 .auth-form .profile-email-input{opacity:.72}
 
-/* Página de calendário (aberta a partir do menu) */
-.calendar-page{
-  width:100%;max-width:560px;margin:0 auto;
-  padding:calc(76px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+/* ===== Aba Calendário (estilo a referência, versão própria, escuro) ===== */
+.gcal{
+  min-height:100dvh;background:#17181c;color:#e8eaed;display:flex;flex-direction:column;
+  padding-top:env(safe-area-inset-top);overflow-x:hidden;
 }
-.calendar-title{font-size:1.5rem;letter-spacing:-.02em;margin:0 4px 16px}
-.calendar-card{
-  background:#fff;border:1px solid #e5e7eb;border-radius:22px;
-  box-shadow:0 10px 30px rgba(23,32,43,.07);padding:16px 14px 14px;
+.gcal-header{
+  display:flex;align-items:center;gap:4px;padding:8px 10px;flex:0 0 auto;
+  background:#1e1f24;border-bottom:1px solid rgba(255,255,255,.06);
 }
-.calendar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
-.calendar-month{font-size:1.12rem;margin:0;text-align:center;flex:1;min-width:0}
-.calendar-nav{
-  width:44px;height:44px;flex:0 0 auto;border:1px solid #e5e7eb;border-radius:50%;cursor:pointer;
-  background:#fff;color:#374151;display:flex;align-items:center;justify-content:center;
+.gcal-icon-btn{
+  width:44px;height:44px;border:0;border-radius:50%;cursor:pointer;flex:0 0 auto;
+  background:transparent;color:#e8eaed;display:flex;align-items:center;justify-content:center;
 }
-.calendar-nav:active{background:#fde8ec;color:#e11d48}
-.calendar-weekdays,.calendar-grid{
-  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;
+.gcal-icon-btn:active{background:rgba(255,255,255,.1)}
+.gcal-title{
+  border:0;background:transparent;color:#e8eaed;cursor:pointer;min-height:44px;
+  display:inline-flex;align-items:center;gap:5px;padding:6px 8px;
+  font-size:1.28rem;font-weight:500;letter-spacing:-.01em;text-transform:lowercase;
+  min-width:0;
 }
-.calendar-weekdays span{
-  text-align:center;color:#8a94a6;font-size:.8rem;font-weight:650;padding:6px 0;
+.gcal-title span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gcal-header-spacer{flex:1}
+.gcal-today-btn{
+  position:relative;width:44px;height:44px;border:0;border-radius:50%;cursor:pointer;flex:0 0 auto;
+  background:transparent;color:#e8eaed;display:flex;align-items:center;justify-content:center;
 }
-.calendar-day{
-  aspect-ratio:1;display:flex;align-items:center;justify-content:center;
-  border-radius:50%;font-size:.98rem;color:#17202b;min-width:0;
+.gcal-today-btn:active{background:rgba(255,255,255,.1)}
+.gcal-today-btn span{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-32%);
+  font-size:.66rem;font-weight:700;line-height:1;
 }
-.calendar-day-outside{color:#c3cad6}
-.calendar-day-today{background:#e11d48;color:#fff;font-weight:750;box-shadow:0 6px 16px rgba(225,29,72,.35)}
-.calendar-today-btn{
-  display:block;margin:14px auto 2px;min-height:44px;border:0;border-radius:999px;cursor:pointer;
-  background:#fde8ec;color:#be123c;font-weight:700;padding:10px 20px;
+.gcal-avatar-btn{
+  width:38px;height:38px;border:0;border-radius:50%;cursor:pointer;flex:0 0 auto;overflow:hidden;padding:0;
+  background:linear-gradient(135deg,#2b63e7,#1743b8);color:#fff;font-weight:700;font-size:.85rem;
+  display:flex;align-items:center;justify-content:center;margin-left:2px;
 }
-.calendar-today-btn:active{background:#fbd3dc}
-.calendar-note{color:#8a94a6;font-size:.92rem;text-align:center;margin:16px 8px 0}
+.gcal-avatar-btn img{width:100%;height:100%;object-fit:cover;display:block}
+.gcal-search{
+  display:flex;align-items:center;gap:8px;padding:8px 14px;background:#1e1f24;flex:0 0 auto;
+}
+.gcal-search input{
+  flex:1;min-width:0;min-height:46px;border:1px solid rgba(255,255,255,.16);border-radius:999px;
+  background:#26272e;color:#e8eaed;padding:10px 18px;color-scheme:dark;
+}
+.gcal-search input:focus{outline:none;border-color:#7aa5f8}
+.gcal-search button{
+  width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:#e8eaed;cursor:pointer;flex:0 0 auto;
+}
+.gcal-local-note{
+  margin:0;padding:8px 16px;background:rgba(242,201,76,.14);color:#f2d492;font-size:.84rem;flex:0 0 auto;
+}
+.gcal-loading{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#9aa0a6;
+}
+.gcal-loading .spinner{width:30px;height:30px;flex-basis:30px;color:#7aa5f8}
+.gcal-empty{color:#9aa0a6;text-align:center;padding:28px 24px;margin:0;font-size:.94rem}
+
+/* Chips de meses */
+.gcal-chips{
+  display:flex;gap:8px;overflow-x:auto;padding:12px 14px 10px;flex:0 0 auto;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;
+}
+.gcal-chips::-webkit-scrollbar{display:none}
+.gcal-chip{
+  flex:0 0 auto;min-height:36px;border:1px solid rgba(255,255,255,.22);border-radius:999px;
+  background:transparent;color:#e8eaed;padding:7px 16px;cursor:pointer;font-size:.92rem;
+  display:inline-flex;align-items:center;
+}
+.gcal-chip-year{border-color:transparent;color:#9aa0a6;cursor:default;padding:7px 4px}
+.gcal-chip-active{background:#2b50c8;border-color:#2b50c8;color:#fff;font-weight:650}
+
+/* Grelha do mês */
+.gcal-month{flex:1;display:flex;flex-direction:column;min-height:0}
+.gcal-weekdays{
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));
+  border-bottom:1px solid rgba(255,255,255,.08);flex:0 0 auto;
+}
+.gcal-weekdays span{text-align:center;color:#9aa0a6;font-size:.78rem;font-weight:600;padding:7px 0}
+.gcal-grid{
+  flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));
+  grid-template-rows:repeat(6,minmax(0,1fr));min-height:0;
+}
+.gcal-slide-next{animation:gcal-slide-next .26s ease}
+.gcal-slide-prev{animation:gcal-slide-prev .26s ease}
+@keyframes gcal-slide-next{from{transform:translateX(36px);opacity:.35}to{transform:translateX(0);opacity:1}}
+@keyframes gcal-slide-prev{from{transform:translateX(-36px);opacity:.35}to{transform:translateX(0);opacity:1}}
+.gcal-cell{
+  border-right:1px solid rgba(255,255,255,.06);border-bottom:1px solid rgba(255,255,255,.06);
+  padding:4px 2px 3px;display:flex;flex-direction:column;align-items:stretch;gap:3px;
+  min-width:0;min-height:0;overflow:hidden;cursor:pointer;
+}
+.gcal-cell:active{background:rgba(255,255,255,.05)}
+.gcal-day-num{
+  align-self:center;width:26px;height:26px;flex:0 0 auto;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:.86rem;color:#e8eaed;
+}
+.gcal-cell-outside .gcal-day-num{color:#5f6368}
+.gcal-day-today{background:#a8c7fa!important;color:#0b2a5b!important;font-weight:750}
+.gcal-bands{display:flex;flex-direction:column;gap:2px;min-width:0}
+.gcal-band{
+  display:block;width:100%;border:0;border-radius:4px;cursor:pointer;text-align:left;
+  color:#10233f;font-size:.64rem;font-weight:600;line-height:1.25;padding:2px 4px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;
+}
+span.gcal-band{cursor:default}
+.gcal-band-done{opacity:.55;text-decoration:line-through}
+.gcal-band-more{color:#9aa0a6;font-size:.66rem;padding:0 4px}
+
+/* Agenda + cartões */
+.gcal-agenda,.gcal-search-results{
+  flex:1;overflow-y:auto;padding:6px 14px calc(110px + env(safe-area-inset-bottom));
+  -webkit-overflow-scrolling:touch;
+}
+.gcal-agenda-month{
+  font-size:1.35rem;font-weight:500;text-transform:lowercase;margin:14px 2px 6px;
+}
+.gcal-agenda-week{
+  color:#9aa0a6;font-size:.72rem;font-weight:700;letter-spacing:.08em;margin:20px 2px 8px;
+}
+.gcal-agenda-day{display:flex;gap:12px;margin-bottom:14px;align-items:flex-start}
+.gcal-agenda-date{
+  flex:0 0 40px;display:flex;flex-direction:column;align-items:center;gap:2px;padding-top:2px;
+}
+.gcal-agenda-date span{font-size:.68rem;font-weight:700;letter-spacing:.06em;color:#9aa0a6}
+.gcal-agenda-date strong{
+  width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:1.05rem;font-weight:500;
+}
+.gcal-agenda-items{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.gcal-search-results{display:flex;flex-direction:column;gap:8px;padding-top:14px}
+.gcal-card{
+  display:flex;align-items:center;gap:10px;border-radius:10px;padding:11px 14px;
+  color:#10233f;cursor:pointer;min-width:0;
+}
+div.gcal-card{cursor:pointer}
+.gcal-card-done{opacity:.6}
+.gcal-card-done strong{text-decoration:line-through}
+.gcal-card-text{display:flex;flex-direction:column;gap:1px;min-width:0}
+.gcal-card-text strong,.gcal-card>strong{
+  font-size:.95rem;font-weight:650;overflow-wrap:anywhere;
+}
+.gcal-card-text span,.gcal-card>span{font-size:.82rem;opacity:.85;overflow-wrap:anywhere}
+.gcal-task-check{
+  flex:0 0 auto;width:28px;height:28px;border-radius:50%;cursor:pointer;
+  border:2px solid rgba(16,35,63,.65);background:transparent;color:#10233f;
+  font-weight:800;display:flex;align-items:center;justify-content:center;padding:0;
+}
+
+/* Dia / 3 dias / Semana */
+.gcal-days{flex:1;display:flex;flex-direction:column;min-height:0}
+.gcal-days-nav{
+  display:flex;align-items:center;justify-content:space-between;padding:4px 8px;flex:0 0 auto;
+}
+.gcal-days-nav button{
+  width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:#e8eaed;
+  font-size:1.5rem;cursor:pointer;
+}
+.gcal-days-nav span{font-size:.98rem;font-weight:550;text-transform:capitalize}
+.gcal-days-head{display:grid;flex:0 0 auto;border-bottom:1px solid rgba(255,255,255,.08)}
+.gcal-days-head-day{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 0 7px}
+.gcal-days-head-day small{font-size:.66rem;font-weight:700;letter-spacing:.06em;color:#9aa0a6}
+.gcal-days-head-day strong{
+  width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:500;
+}
+.gcal-allday{
+  display:grid;flex:0 0 auto;border-bottom:1px solid rgba(255,255,255,.12);
+  padding:5px 0;align-items:start;
+}
+.gcal-allday-label{font-size:.62rem;color:#9aa0a6;text-align:right;padding:3px 6px 0 0}
+.gcal-allday-col{display:flex;flex-direction:column;gap:2px;padding:0 2px;min-width:0}
+.gcal-hours-scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0}
+.gcal-hours{display:grid;position:relative}
+.gcal-hour-labels{position:relative}
+.gcal-hour-labels span{
+  position:absolute;right:7px;transform:translateY(-50%);
+  font-size:.68rem;color:#9aa0a6;white-space:nowrap;
+}
+.gcal-day-col{
+  position:relative;border-left:1px solid rgba(255,255,255,.07);min-width:0;
+  background-image:repeating-linear-gradient(180deg,transparent 0,transparent 47px,rgba(255,255,255,.07) 47px,rgba(255,255,255,.07) 48px);
+  cursor:pointer;
+}
+.gcal-now-line{
+  position:absolute;left:0;right:0;height:2px;background:#f28b82;z-index:5;pointer-events:none;
+}
+.gcal-now-line::before{
+  content:"";position:absolute;left:-4px;top:-4px;width:10px;height:10px;border-radius:50%;background:#f28b82;
+}
+.gcal-event-block{
+  position:absolute;border:0;border-radius:7px;cursor:pointer;text-align:left;
+  color:#10233f;padding:4px 7px;display:flex;flex-direction:column;gap:0;overflow:hidden;
+}
+.gcal-event-block strong{font-size:.78rem;font-weight:650;line-height:1.2;overflow:hidden;text-overflow:ellipsis}
+.gcal-event-block span{font-size:.68rem;opacity:.85}
+.gcal-days-hint{color:#5f6368;font-size:.8rem;text-align:center;margin:0;padding:8px 16px calc(10px + env(safe-area-inset-bottom));flex:0 0 auto}
+
+/* Botão + e opções de criação */
+.gcal-fab{
+  position:fixed;right:18px;bottom:calc(22px + env(safe-area-inset-bottom));z-index:45;
+  width:60px;height:60px;border:0;border-radius:19px;cursor:pointer;
+  background:#2b50c8;color:#fff;font-size:1.9rem;line-height:1;font-weight:400;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 12px 30px rgba(0,0,0,.5);
+}
+.gcal-fab:active{transform:scale(.96)}
+.gcal-create-menu{
+  position:fixed;right:18px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:45;
+  display:flex;flex-direction:column;align-items:flex-end;gap:10px;
+}
+.gcal-create-menu button{
+  min-height:50px;border:0;border-radius:999px;cursor:pointer;padding:12px 22px;
+  background:#2b50c8;color:#fff;font-size:1rem;font-weight:600;
+  display:inline-flex;align-items:center;gap:9px;box-shadow:0 10px 26px rgba(0,0,0,.45);
+  animation:gcal-pop .18s ease;
+}
+.gcal-create-menu button:active{transform:scale(.97)}
+@keyframes gcal-pop{from{transform:translateY(8px);opacity:0}to{transform:translateY(0);opacity:1}}
+
+/* Menu do calendário */
+.gcal-drawer-root{position:fixed;inset:0;z-index:55}
+.gcal-drawer-backdrop{
+  position:absolute;inset:0;border:0;padding:0;cursor:pointer;background:rgba(0,0,0,.55);
+}
+.gcal-drawer{
+  position:absolute;top:0;left:0;bottom:0;width:min(84vw,320px);
+  background:#1e1f24;color:#e8eaed;overflow-y:auto;
+  padding:calc(20px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom));
+  box-shadow:16px 0 44px rgba(0,0,0,.5);animation:gcal-drawer-in .24s ease;
+}
+@keyframes gcal-drawer-in{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+.gcal-drawer-title{font-size:1.3rem;font-weight:500;margin:2px 10px 18px}
+.gcal-drawer-item{
+  width:100%;min-height:50px;border:0;border-radius:999px;cursor:pointer;text-align:left;
+  background:transparent;color:#e8eaed;font-size:.98rem;
+  display:flex;align-items:center;gap:16px;padding:11px 16px;
+}
+.gcal-drawer-item:active{background:rgba(255,255,255,.08)}
+.gcal-drawer-item-active{background:#2b50c8;color:#fff;font-weight:650}
+.gcal-drawer-sep{height:1px;background:rgba(255,255,255,.1);margin:16px 6px}
+.gcal-drawer-account{
+  display:flex;align-items:center;gap:12px;padding:4px 10px 12px;color:#9aa0a6;font-size:.88rem;
+  overflow-wrap:anywhere;
+}
+.gcal-drawer-account img,.gcal-drawer-account span:first-child{
+  width:34px;height:34px;border-radius:50%;object-fit:cover;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#2b63e7,#1743b8);color:#fff;font-weight:700;font-size:.78rem;
+}
+.gcal-drawer-check{
+  display:flex;align-items:center;gap:16px;min-height:50px;padding:10px 16px;cursor:pointer;font-size:.98rem;
+}
+.gcal-drawer-check input{width:21px;height:21px;flex:0 0 auto;cursor:pointer}
+
+/* Folha de criação/edição */
+.gcal-sheet-root{
+  position:fixed;inset:0;z-index:56;background:rgba(0,0,0,.55);
+  display:flex;align-items:flex-end;
+}
+.gcal-sheet{
+  width:100%;max-height:94dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  background:#1e1f24;color:#e8eaed;border-radius:26px 26px 0 0;
+  padding:10px 20px calc(26px + env(safe-area-inset-bottom));
+  animation:gcal-sheet-in .26s ease;
+}
+@keyframes gcal-sheet-in{from{transform:translateY(46px);opacity:.4}to{transform:translateY(0);opacity:1}}
+.gcal-sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.gcal-sheet-close{
+  width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:#e8eaed;
+  font-size:1.15rem;cursor:pointer;
+}
+.gcal-sheet-grip{width:44px;height:5px;border-radius:999px;background:rgba(255,255,255,.22)}
+.gcal-sheet-save{
+  min-height:44px;border:0;border-radius:999px;cursor:pointer;padding:10px 24px;
+  background:#a8c7fa;color:#0b2a5b;font-weight:700;font-size:.98rem;
+}
+.gcal-sheet-save:active{transform:scale(.97)}
+.gcal-sheet-title{
+  width:100%;border:0;border-bottom:1px solid rgba(255,255,255,.14);background:transparent;
+  color:#e8eaed;font-size:1.45rem;padding:12px 2px;min-width:0;
+}
+.gcal-sheet-title::placeholder{color:#80868b}
+.gcal-sheet-title:focus{outline:none;border-bottom-color:#7aa5f8}
+.gcal-sheet-tabs{display:flex;gap:8px;margin:18px 0 6px;flex-wrap:wrap}
+.gcal-sheet-tabs button{
+  min-height:40px;border:1px solid rgba(255,255,255,.2);border-radius:9px;cursor:pointer;
+  background:transparent;color:#e8eaed;padding:8px 18px;font-size:.94rem;
+}
+.gcal-sheet-tabs .gcal-tab-active{background:#2b50c8;border-color:#2b50c8;color:#fff;font-weight:650}
+.gcal-sheet-error{
+  background:rgba(229,72,77,.18);border:1px solid rgba(229,72,77,.5);color:#ffd9da;
+  border-radius:12px;padding:11px 14px;font-size:.92rem;
+}
+.gcal-sheet-row{
+  display:flex;align-items:center;gap:14px;padding:15px 2px;
+  border-bottom:1px solid rgba(255,255,255,.07);font-size:1rem;min-width:0;
+}
+.gcal-sheet-row>span:first-child{flex:0 0 auto}
+.gcal-sheet-row input[type="date"],.gcal-sheet-row input[type="time"],.gcal-sheet-row select{
+  flex:1;min-width:0;min-height:46px;border:0;border-radius:10px;padding:9px 12px;
+  background:#26272e;color:#e8eaed;color-scheme:dark;font-size:.98rem;
+}
+.gcal-sheet-row input[type="time"]{flex:0 1 118px}
+.gcal-sheet-toggle{justify-content:space-between;cursor:pointer}
+.gcal-sheet-toggle input[type="checkbox"]{
+  width:52px;height:32px;flex:0 0 auto;cursor:pointer;accent-color:#7aa5f8;
+}
+.gcal-sheet-hint{color:#9aa0a6;font-size:.92rem;margin:12px 2px 0}
+.gcal-colors{display:flex;gap:10px;flex-wrap:wrap}
+.gcal-colors button{
+  width:36px;height:36px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;
+}
+.gcal-colors .gcal-color-active{border-color:#fff;box-shadow:0 0 0 2px #1e1f24,0 0 0 4px #fff}
+.gcal-sheet-details{align-items:flex-start}
+.gcal-sheet-details textarea{
+  flex:1;min-width:0;border:0;border-radius:10px;padding:11px 12px;resize:vertical;
+  background:#26272e;color:#e8eaed;font:inherit;font-size:.98rem;
+}
+.gcal-sheet-details textarea::placeholder{color:#80868b}
+.gcal-sheet-delete{
+  width:100%;min-height:50px;margin-top:20px;border:1px solid rgba(242,139,130,.5);
+  border-radius:13px;background:transparent;color:#f28b82;font-weight:650;cursor:pointer;font-size:.98rem;
+}
+.gcal-sheet-delete-confirm{
+  display:flex;align-items:center;gap:10px;margin-top:20px;flex-wrap:wrap;
+}
+.gcal-sheet-delete-confirm span{flex:1;font-weight:600}
+.gcal-sheet-delete-confirm button{
+  min-height:46px;border:0;border-radius:999px;padding:10px 20px;cursor:pointer;
+  background:#26272e;color:#e8eaed;font-weight:650;
+}
+.gcal-sheet-delete-confirm .gcal-sheet-delete-yes{background:#b3261e;color:#fff}
+
+@media (prefers-reduced-motion:reduce){
+  .gcal-slide-next,.gcal-slide-prev,.gcal-create-menu button,
+  .gcal-drawer,.gcal-sheet{animation:none}
+  .gcal-fab:active,.gcal-create-menu button:active,.gcal-sheet-save:active{transform:none}
+}
