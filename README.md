@@ -75,12 +75,18 @@ npm run preview   # http://localhost:4174
 Desenho: **qualquer pessoa que inicie sessão pode ligar o seu
 próprio Google Calendar** — não há conta nenhuma embutida.
 Google Identity Services no navegador (OAuth 2.0 token client,
-scope `https://www.googleapis.com/auth/calendar.events`), cada
-utilizador escolhe a sua conta Google no consentimento, o
-token fica só na sessão do dispositivo dele (chaveado pelo id
-do utilizador da app, expira em ~1 hora, renovação silenciosa
-quando possível) e nunca vai para o Supabase nem para o
-código. Os eventos Google de cada um só aparecem para si; o
+scope `https://www.googleapis.com/auth/calendar.events` +
+`openid email` para identificar a conta ligada), cada
+utilizador escolhe a sua conta Google no consentimento uma
+vez. O estado ligado (conta + âmbito) e o token ficam em
+`localStorage` do dispositivo dele, chaveados pelo id do
+utilizador da app — sobrevivem a fechar/reabrir (o token
+expira em ~1 hora e renova-se em silêncio, antes de expirar e
+ao voltar à página) e nunca vão para o Supabase nem para o
+código. Ao abrir o Calendário, a ligação restaura-se sozinha
+(«A religar ao Google…» + busca imediata); se a religação
+silenciosa não chegar, fica ligado com botão «Religar» — só o
+«Desligar» manual desliga. Os eventos Google de cada um só aparecem para si; o
 `google_event_id` guardado em `calendar_events` é do evento do
 próprio utilizador (RLS). Desligar revoga o token no Google.
 
@@ -92,9 +98,9 @@ honestamente «Ligação Google por configurar» e nada é fingido.
 
 **Atualização automática (sem botão):** com o Google ligado e
 o Calendário aberto, os eventos do Google são buscados de
-45 em 45 segundos, ao voltar à página/aba
+30 em 30 segundos, ao voltar à página/aba
 (`visibilitychange`/`focus`/`pageshow`/`online`) e ao mudar
-de vista/mês (intervalo mínimo de 15s). Se nada mudou no
+de vista/mês (intervalo mínimo de 5s). Se nada mudou no
 Google, a vista não pisca nem reconstrói (comparação por
 assinatura); se mudou — ex.: editar na app Google Calendar do
 telefone — as faixas atualizam sozinhas. Com a página

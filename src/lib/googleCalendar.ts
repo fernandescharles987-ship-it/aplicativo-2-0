@@ -5,12 +5,16 @@ import { chaveDia, type CalEvent } from './calendar'
  *
  * - Google Identity Services (GIS) no navegador, OAuth 2.0 token client,
  *   scope `calendar.events` (ler + criar/editar/apagar eventos do
- *   calendário principal da conta Google que a pessoa escolher).
- * - Cada utilizador da app liga o SEU Google Calendar: o token fica só
- *   na sessão deste dispositivo, chaveado pelo id do utilizador da app,
- *   e expira em ~1 hora. Nunca vai para o Supabase nem para o código.
- *   Nenhuma conta está embutida — no consentimento, cada pessoa escolhe
- *   a sua conta Google.
+ *   calendário principal da conta Google que a pessoa escolher) +
+ *   `openid email` só para saber qual a conta ligada (hint nas
+ *   religações silenciosas).
+ * - Cada utilizador da app liga o SEU Google Calendar uma vez: o
+ *   estado ligado (conta + âmbito) e o token ficam em localStorage
+ *   deste dispositivo, chaveados pelo id do utilizador da app — o
+ *   token expira em ~1 hora, mas sobrevive a fechar/reabrir e é
+ *   renovado em silêncio; a ligação só termina no «Desligar» manual.
+ *   Nunca vai para o Supabase nem para o código. Nenhuma conta está
+ *   embutida — no consentimento, cada pessoa escolhe a sua conta.
  * - O Client ID é público por desenho (vai no browser). NUNCA colocar
  *   aqui nem no repositório o Client Secret.
  *
@@ -30,17 +34,36 @@ export const googleConfigured = GOOGLE_CLIENT_ID.length > 0
 
 export const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/calendar.events'
 
+/** Âmbito pedido ao ligar com toque (calendário + identificar a conta). */
+const GOOGLE_SCOPE_COMPLETO = `${GOOGLE_SCOPE} openid email`
+
 /** Cor própria dos eventos vindos do Google (marca «Google» na UI). */
 export const COR_GOOGLE = '#f9ab00'
 
 const API_BASE = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
 
-/* ================= Token por utilizador (sessão do dispositivo) ================= */
+/* ============ Estado ligado + token por utilizador (localStorage) ============
+ * A ligação tem de sobreviver a fechar/reabrir: o estado ligado e o
+ * token vivem em localStorage (não sessionStorage, que o navegador
+ * embutido/iOS limpa entre aberturas — foi isso que fazia o site
+ * voltar a mostrar «Ligar Google Calendar» minutos depois de ligar).
+ * O token é de curta duração (~1h) e só deste dispositivo; expirado,
+ * renova-se em silêncio. Só o «Desligar» manual apaga este estado.
+ */
 
 interface StoredToken {
   accessToken: string
   /** epoch ms */
   expiresAt: number
+}
+
+export interface GoogleConnectionState {
+  ligado: boolean
+  /** Conta Google ligada (email), quando conhecida. */
+  conta: string | null
+  /** Âmbito já consentido (para a religação silenciosa não pedir mais). */
+  ambito: string
+  ligadoEm: number
 }
 
 function tokenKey(userId: string): string {
@@ -50,48 +73,124 @@ function connectedKey(userId: string): string {
   return `aplicativo-2-0:google-ligado:${userId}`
 }
 
-/** Token ainda válido deste utilizador, ou null. */
-export function getStoredGoogleToken(userId: string): string | null {
+/** Estado ligado guardado deste utilizador, ou null se nunca ligou/desligou. */
+export function getGoogleConnectionState(userId: string): GoogleConnectionState | null {
   try {
-    const raw = window.sessionStorage.getItem(tokenKey(userId))
+    const raw = window.localStorage.getItem(connectedKey(userId))
     if (!raw) return null
-    const parsed = JSON.parse(raw) as StoredToken
-    // Margem de 60s para não usar um token prestes a expirar.
-    if (!parsed.accessToken || parsed.expiresAt <= Date.now() + 60_000) return null
-    return parsed.accessToken
+    // Formato antigo: só '1' (âmbito era só o do calendário).
+    if (raw === '1') {
+      return { ligado: true, conta: null, ambito: GOOGLE_SCOPE, ligadoEm: 0 }
+    }
+    const parsed = JSON.parse(raw) as Partial<GoogleConnectionState>
+    if (!parsed.ligado) return null
+    return {
+      ligado: true,
+      conta: typeof parsed.conta === 'string' && parsed.conta ? parsed.conta : null,
+      ambito: typeof parsed.ambito === 'string' && parsed.ambito ? parsed.ambito : GOOGLE_SCOPE,
+      ligadoEm: typeof parsed.ligadoEm === 'number' ? parsed.ligadoEm : 0,
+    }
   } catch {
     return null
   }
 }
 
-function storeToken(userId: string, accessToken: string, expiresInSeconds: number): void {
+function storeConnectionState(
+  userId: string,
+  patch: Partial<GoogleConnectionState>,
+): GoogleConnectionState {
+  const anterior = getGoogleConnectionState(userId)
+  const estado: GoogleConnectionState = {
+    ligado: true,
+    conta: patch.conta !== undefined ? patch.conta : (anterior?.conta ?? null),
+    ambito: patch.ambito ?? anterior?.ambito ?? GOOGLE_SCOPE,
+    ligadoEm: anterior?.ligadoEm || Date.now(),
+  }
+  try {
+    window.localStorage.setItem(connectedKey(userId), JSON.stringify(estado))
+  } catch {
+    /* sem armazenamento: a ligação vale só enquanto a página viver */
+  }
+  return estado
+}
+
+function readStoredToken(userId: string): StoredToken | null {
+  try {
+    // localStorage primeiro; sessionStorage é o sítio antigo (migração).
+    const raw =
+      window.localStorage.getItem(tokenKey(userId)) ??
+      window.sessionStorage.getItem(tokenKey(userId))
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as StoredToken
+    if (!parsed.accessToken || typeof parsed.expiresAt !== 'number') return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+/** Token ainda válido deste utilizador, ou null (expirado/inexistente). */
+export function getStoredGoogleToken(userId: string): string | null {
+  const stored = readStoredToken(userId)
+  if (!stored) return null
+  // Margem de 60s para não usar um token prestes a expirar.
+  if (stored.expiresAt <= Date.now() + 60_000) return null
+  return stored.accessToken
+}
+
+/** Quando o token guardado expira (epoch ms), para renovar antes. */
+export function getStoredGoogleTokenExpiry(userId: string): number | null {
+  return readStoredToken(userId)?.expiresAt ?? null
+}
+
+function storeToken(
+  userId: string,
+  accessToken: string,
+  expiresInSeconds: number,
+  ambito: string,
+): void {
   try {
     const stored: StoredToken = {
       accessToken,
       expiresAt: Date.now() + Math.max(60, expiresInSeconds) * 1000,
     }
-    window.sessionStorage.setItem(tokenKey(userId), JSON.stringify(stored))
-    window.localStorage.setItem(connectedKey(userId), '1')
+    window.localStorage.setItem(tokenKey(userId), JSON.stringify(stored))
+    window.sessionStorage.removeItem(tokenKey(userId))
   } catch {
     /* sem armazenamento: a ligação vale só enquanto a página viver */
   }
+  storeConnectionState(userId, { ambito })
 }
 
 function clearToken(userId: string, forgetConnection: boolean): void {
   try {
+    window.localStorage.removeItem(tokenKey(userId))
     window.sessionStorage.removeItem(tokenKey(userId))
+    // Expiração/401 apaga só o token: o estado ligado fica, para a
+    // app religar sozinha. Só o Desligar manual esquece a ligação.
     if (forgetConnection) window.localStorage.removeItem(connectedKey(userId))
   } catch {
     /* ignora */
   }
 }
 
-/** Este utilizador já ligou o Google neste dispositivo (para renovar em silêncio)? */
+/** Este utilizador já ligou o Google neste dispositivo (religar sozinho)? */
 export function wasGoogleConnected(userId: string): boolean {
+  return getGoogleConnectionState(userId) !== null
+}
+
+/** Qual a conta Google ligada a este utilizador, quando conhecida. */
+async function guardarContaGoogle(userId: string, accessToken: string): Promise<void> {
   try {
-    return window.localStorage.getItem(connectedKey(userId)) === '1'
+    const res = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+    if (!res.ok) return
+    const body = (await res.json().catch(() => ({}))) as { email?: string }
+    if (body.email) storeConnectionState(userId, { conta: body.email })
   } catch {
-    return false
+    /* a conta é só um hint para religar; sem ela, religa na mesma */
   }
 }
 
@@ -100,6 +199,7 @@ export function wasGoogleConnected(userId: string): boolean {
 interface TokenResponse {
   access_token?: string
   expires_in?: number
+  scope?: string
   error?: string
   error_description?: string
 }
@@ -113,6 +213,7 @@ interface GoogleAccounts {
     initTokenClient: (config: {
       client_id: string
       scope: string
+      hint?: string
       callback: (resp: TokenResponse) => void
       error_callback?: (err: { type?: string; message?: string }) => void
     }) => TokenClient
@@ -156,7 +257,7 @@ function tokenErrorMessage(resp: TokenResponse): string {
   if (code === 'popup_closed' || code === 'popup_failed_to_open')
     return 'A janela do Google foi fechada antes de terminar. Tenta outra vez.'
   if (code === 'immediate_failed' || code === 'interaction_required')
-    return 'A sessão do Google expirou. Toca em «Ligar Google Calendar» para ligares outra vez.'
+    return 'A sessão do Google expirou. Toca em «Religar» para voltares a ligar.'
   return resp.error_description
     ? `O Google recusou a ligação: ${resp.error_description}`
     : 'O Google recusou a ligação. Tenta outra vez.'
@@ -165,38 +266,94 @@ function tokenErrorMessage(resp: TokenResponse): string {
 /**
  * Pede um token ao Google para este utilizador.
  * - interativo=true: mostra o consentimento e deixa escolher a conta
- *   Google (cada pessoa liga a sua).
- * - interativo=false: renovação silenciosa (só funciona se já houve
- *   consentimento nesta conta/dispositivo).
+ *   Google (cada pessoa liga a sua) — só no primeiro ligar e quando
+ *   a religação silenciosa não chega (aí é um toque em «Religar»).
+ * - interativo=false: religação silenciosa (prompt ''), com hint da
+ *   conta já ligada e só o âmbito já consentido, para não pedir
+ *   consentimento novo a quem já autorizou.
+ * Pedidos simultâneos partilham a mesma promessa (nunca duas janelas
+ * do Google ao mesmo tempo) e um pedido sem resposta expira, para a
+ * sincronização não ficar presa à espera para sempre.
  */
-export async function connectGoogleCalendar(
+const pedidosToken = new Map<string, Promise<string>>()
+
+export function connectGoogleCalendar(
   userId: string,
   interativo: boolean,
 ): Promise<string> {
+  const emCurso = pedidosToken.get(userId)
+  if (emCurso) return emCurso
+  const pedido = pedirTokenGoogle(userId, interativo).finally(() => {
+    if (pedidosToken.get(userId) === pedido) pedidosToken.delete(userId)
+  })
+  pedidosToken.set(userId, pedido)
+  return pedido
+}
+
+async function pedirTokenGoogle(userId: string, interativo: boolean): Promise<string> {
   if (!googleConfigured) throw new Error('Ligação Google por configurar.')
+  const estado = getGoogleConnectionState(userId)
+  // Silencioso pede só o que já foi consentido; com toque pede também
+  // openid/email para ficar a saber qual a conta ligada.
+  const ambito = interativo ? GOOGLE_SCOPE_COMPLETO : (estado?.ambito ?? GOOGLE_SCOPE)
   const accounts = await loadGis()
-  return new Promise<string>((resolve, reject) => {
+  const token = await new Promise<string>((resolve, reject) => {
+    let resolvido = false
+    const concluir = (fn: () => void) => {
+      if (resolvido) return
+      resolvido = true
+      window.clearTimeout(temporizador)
+      fn()
+    }
+    const temporizador = window.setTimeout(
+      () =>
+        concluir(() =>
+          reject(
+            new Error(
+              interativo
+                ? 'A janela do Google não respondeu. Tenta outra vez.'
+                : 'A religação silenciosa ao Google não respondeu.',
+            ),
+          ),
+        ),
+      interativo ? 120_000 : 20_000,
+    )
     const client = accounts.oauth2.initTokenClient({
       client_id: GOOGLE_CLIENT_ID,
-      scope: GOOGLE_SCOPE,
+      scope: ambito,
+      hint: estado?.conta ?? undefined,
       callback: (resp) => {
         if (resp.access_token) {
-          storeToken(userId, resp.access_token, resp.expires_in ?? 3600)
-          resolve(resp.access_token)
+          // Mesmo se já expirámos à espera, guardar o token: a
+          // próxima sincronização apanha-o e religa sozinha.
+          storeToken(userId, resp.access_token, resp.expires_in ?? 3600, resp.scope ?? ambito)
+          concluir(() => resolve(resp.access_token!))
         } else {
-          reject(new Error(tokenErrorMessage(resp)))
+          concluir(() => reject(new Error(tokenErrorMessage(resp))))
         }
       },
       error_callback: (err) => {
         if (err.type === 'popup_closed')
-          reject(new Error('A janela do Google foi fechada antes de terminar. Tenta outra vez.'))
+          concluir(() =>
+            reject(new Error('A janela do Google foi fechada antes de terminar. Tenta outra vez.')),
+          )
         else if (err.type === 'popup_failed_to_open')
-          reject(new Error('O navegador bloqueou a janela do Google. Permite janelas pop-up para este site e tenta outra vez.'))
-        else reject(new Error('Não foi possível ligar ao Google. Tenta outra vez.'))
+          concluir(() =>
+            reject(
+              new Error(
+                interativo
+                  ? 'O navegador bloqueou a janela do Google. Permite janelas pop-up para este site e tenta outra vez.'
+                  : 'O navegador bloqueou a religação silenciosa ao Google.',
+              ),
+            ),
+          )
+        else concluir(() => reject(new Error('Não foi possível ligar ao Google. Tenta outra vez.')))
       },
     })
     client.requestAccessToken({ prompt: interativo ? 'select_account' : '' })
   })
+  if (ambito.includes('email')) void guardarContaGoogle(userId, token)
+  return token
 }
 
 /** Desliga: revoga o token no Google (quando possível) e limpa o dispositivo. */
@@ -262,7 +419,7 @@ async function googleFetch(
   if (res.status === 401) {
     clearToken(userId, false)
     throw new GoogleApiError(
-      'A sessão do Google expirou. Toca em «Ligar Google Calendar» para ligares outra vez.',
+      'A sessão do Google expirou. Toca em «Religar» para voltares a ligar.',
       401,
     )
   }

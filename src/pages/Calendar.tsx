@@ -23,11 +23,12 @@ import {
   deleteGoogleEvent,
   disconnectGoogleCalendar,
   fetchGoogleEvents,
+  getGoogleConnectionState,
   getStoredGoogleToken,
+  getStoredGoogleTokenExpiry,
   googleConfigured,
   isGoogleDeletedError,
   updateGoogleEvent,
-  wasGoogleConnected,
 } from '../lib/googleCalendar'
 
 const MESES = [
@@ -164,6 +165,10 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
   // eventos são só dele; ver src/lib/googleCalendar.ts).
   const [googleEvents, setGoogleEvents] = useState<CalEvent[]>([])
   const [googleLigado, setGoogleLigado] = useState(false)
+  // Ligado mas à espera de um toque em «Religar» (a religação
+  // silenciosa não chegou). Nunca volta a «desligado» por expiração:
+  // só o Desligar manual desliga.
+  const [googleReligar, setGoogleReligar] = useState(false)
   const [googleBusy, setGoogleBusy] = useState('')
   const [googleErro, setGoogleErro] = useState('')
   // Estado discreto da sincronização automática (sem banner de erro
@@ -177,6 +182,10 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
   // Geração da ligação: desligar/trocar invalida pedidos em curso,
   // para uma resposta atrasada não repovoar eventos já desligados.
   const googleGenRef = useRef(0)
+  const googleRenovacaoRef = useRef(0)
+  // Última falha de religação silenciosa: sem travão, o ciclo
+  // automático tentaria abrir a janela do Google vezes sem conta.
+  const googleSilenciosoRef = useRef(0)
   const googleSyncRef = useRef<{
     inFlight: Promise<GoogleSyncResult> | null
     lastAttempt: number
@@ -235,16 +244,26 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
     googleSyncRef.current.lastAttempt = Date.now()
     googleSyncRef.current.failures = 0
     googleSyncRef.current.nextAllowed = 0
+    setGoogleReligar(false)
     notaAtualizado()
   }
 
-  /** Token válido: guardado, ou renovado em silêncio (sem janela). */
-  async function obterTokenGoogle(): Promise<string | null> {
+  /**
+   * Token válido: guardado, ou renovado em silêncio. Se o silencioso
+   * já falhou há pouco, não insiste (a janela do Google não pode
+   * andar a abrir sozinha) — volta a tentar ao regressar à página,
+   * num toque, ou passados 10 minutos.
+   */
+  async function obterTokenGoogle(forcarSilencioso = false): Promise<string | null> {
     const guardado = getStoredGoogleToken(user.id)
     if (guardado) return guardado
+    if (!forcarSilencioso && Date.now() - googleSilenciosoRef.current < 10 * 60_000) {
+      return null
+    }
     try {
       return await connectGoogleCalendar(user.id, false)
     } catch {
+      googleSilenciosoRef.current = Date.now()
       return null
     }
   }
@@ -256,10 +275,10 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
    * (ou desaparece) no Google Calendar da pessoa.
    */
   async function executarGoogle<T>(fn: (token: string) => Promise<T>): Promise<T> {
-    let token = await obterTokenGoogle()
+    let token = await obterTokenGoogle(true)
     if (!token) {
       throw new Error(
-        'A sessão do Google expirou. Toca em «Atualizar» para ligares outra vez.',
+        'A sessão do Google expirou. Toca em «Religar» para voltares a ligar.',
       )
     }
     try {
@@ -267,7 +286,7 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
     } catch (err) {
       if (!(err instanceof GoogleApiError) || err.status !== 401) throw err
       // 401 = nada foi escrito; renovar em silêncio e tentar uma vez.
-      token = await obterTokenGoogle()
+      token = await obterTokenGoogle(true)
       if (!token) throw err
       return fn(token)
     }
@@ -302,13 +321,12 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
     let tarefa!: Promise<GoogleSyncResult>
     tarefa = (async (): Promise<GoogleSyncResult> => {
       try {
-        let token = await obterTokenGoogle()
+        let token = await obterTokenGoogle(motivo === 'foco' || motivo === 'manual')
         if (!token) {
           registarFalhaGoogle()
           if (gen === googleGenRef.current) {
-            setGoogleSyncNote(
-              'Sessão Google expirou — toca Atualizar para ligar outra vez',
-            )
+            setGoogleReligar(true)
+            setGoogleSyncNote('Toca em Religar para voltares a ligar ao Google')
           }
           return 'expirado'
         }
@@ -316,13 +334,12 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
           await carregarGoogle(token, cursorRef.current, gen)
         } catch (err) {
           if (!(err instanceof GoogleApiError) || err.status !== 401) throw err
-          token = await obterTokenGoogle()
+          token = await obterTokenGoogle(motivo === 'foco' || motivo === 'manual')
           if (!token) {
             registarFalhaGoogle()
             if (gen === googleGenRef.current) {
-              setGoogleSyncNote(
-                'Sessão Google expirou — toca Atualizar para ligar outra vez',
-              )
+              setGoogleReligar(true)
+              setGoogleSyncNote('Toca em Religar para voltares a ligar ao Google')
             }
             return 'expirado'
           }
@@ -363,35 +380,97 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
     sync.nextAllowed = Date.now() + espera
   }
 
-  async function ligarGoogle(interativo: boolean) {
+  /**
+   * Liga/religa o Google Calendar deste utilizador.
+   * - Já ligado antes (estado guardado): a barra mostra logo ligado
+   *   com «A religar ao Google…» e restaura em silêncio — token
+   *   guardado ainda válido, ou pedido silencioso (prompt '').
+   * - Se o silencioso não chegar (ex.: navegador bloqueou a janela
+   *   sem toque), NÃO cai para desligado: fica ligado com botão
+   *   «Religar» e a sincronização automática continua a tentar.
+   * - interativo=true é o primeiro ligar / toque em Religar.
+   */
+  async function ligarGoogle(interativo: boolean, forcarRenovacao = false) {
     if (!googleConfigured) return
-    setGoogleBusy(interativo ? 'A ligar ao Google Calendar…' : 'A carregar eventos do Google…')
-    setGoogleErro('')
+    const jaLigado = getGoogleConnectionState(user.id) !== null
+    if (jaLigado) marcarGoogleLigado(true)
+    if (interativo) {
+      setGoogleBusy('A ligar ao Google Calendar…')
+      setGoogleErro('')
+    } else if (!getStoredGoogleToken(user.id)) {
+      setGoogleSyncNote('A religar ao Google…')
+    }
     const startedAt = Date.now()
     const gen = ++googleGenRef.current
+    let tokenObtido = false
     try {
-      const token =
-        getStoredGoogleToken(user.id) ?? (await connectGoogleCalendar(user.id, interativo))
+      let token =
+        (!forcarRenovacao && getStoredGoogleToken(user.id)) ||
+        (await connectGoogleCalendar(user.id, interativo))
+      tokenObtido = true
+      googleSilenciosoRef.current = 0
       marcarGoogleLigado(true)
-      await carregarGoogle(token, cursorRef.current, gen)
+      setGoogleReligar(false)
+      try {
+        await carregarGoogle(token, cursorRef.current, gen)
+      } catch (err) {
+        if (!(err instanceof GoogleApiError) || err.status !== 401) throw err
+        // Token recusado: renovar em silêncio uma vez e buscar outra vez.
+        token = await connectGoogleCalendar(user.id, false)
+        await carregarGoogle(token, cursorRef.current, gen)
+      }
     } catch (err) {
-      marcarGoogleLigado(false)
-      setGoogleEvents([])
-      setGoogleSyncNote('')
-      // Renovação silenciosa falhada não é erro para mostrar a vermelho:
-      // a pessoa liga outra vez quando quiser.
+      if (gen !== googleGenRef.current) return
+      if (jaLigado) {
+        // Continua ligado: só falta um toque se o silencioso falhou.
+        marcarGoogleLigado(true)
+        if (!tokenObtido) {
+          if (!interativo) googleSilenciosoRef.current = Date.now()
+          setGoogleReligar(true)
+          setGoogleSyncNote('Toca em Religar para voltares a ligar ao Google')
+        } else {
+          setGoogleSyncNote('Sem ligação agora — tento outra vez sozinho')
+        }
+      } else {
+        marcarGoogleLigado(false)
+        setGoogleReligar(false)
+        setGoogleEvents([])
+        setGoogleSyncNote('')
+      }
       if (interativo) {
         setGoogleErro(err instanceof Error ? err.message : 'Não foi possível ligar ao Google.')
       }
     } finally {
-      await waitMinimum(startedAt, 450)
-      setGoogleBusy('')
+      if (interativo) {
+        await waitMinimum(startedAt, 450)
+        setGoogleBusy('')
+      }
     }
   }
 
-  /** Botão Atualizar (extra; o normal é atualizar sozinho). */
+  /**
+   * Renova o token antes de ele expirar (janela de 5 min), no máximo
+   * uma tentativa de 2 em 2 min. Devolve true se arrancou renovação.
+   */
+  function talvezRenovarGoogle(): boolean {
+    if (!googleLigadoRef.current) return false
+    const expira = getStoredGoogleTokenExpiry(user.id)
+    const restante = expira ? expira - Date.now() : 0
+    if (!expira || restante <= 0 || restante > 5 * 60_000) return false
+    if (Date.now() - googleRenovacaoRef.current < 2 * 60_000) return false
+    googleRenovacaoRef.current = Date.now()
+    void ligarGoogle(false, true)
+    return true
+  }
+
+  /** Botão Atualizar/Religar (extra; o normal é atualizar sozinho). */
   async function atualizarGoogleManual() {
     setGoogleErro('')
+    // À espera de toque: o gesto abre o consentimento outra vez.
+    if (googleReligar) {
+      await ligarGoogle(true)
+      return
+    }
     const resultado = await sincronizarGoogle('manual', true)
     // Sessão expirada sem renovação silenciosa: o toque da pessoa é o
     // gesto que permite abrir o consentimento do Google outra vez.
@@ -403,6 +482,7 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
     const startedAt = Date.now()
     googleGenRef.current += 1
     marcarGoogleLigado(false)
+    setGoogleReligar(false)
     await disconnectGoogleCalendar(user.id)
     setGoogleEvents([])
     setGoogleErro('')
@@ -414,16 +494,44 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
     setGoogleBusy('')
   }
 
-  // Ao abrir: se este utilizador já ligou o Google neste dispositivo,
-  // retoma a ligação (token da sessão ou renovação silenciosa).
+  // Ao abrir (ou trocar de utilizador da app): se este utilizador já
+  // ligou o Google neste dispositivo, a ligação restaura-se sozinha
+  // — barra logo em «ligado / A religar ao Google…», token guardado
+  // ou pedido silencioso, e busca imediata dos eventos. Cada
+  // utilizador tem o seu estado: trocar de conta não mistura nada.
   useEffect(() => {
-    if (!googleConfigured) return
-    if (getStoredGoogleToken(user.id) || wasGoogleConnected(user.id)) {
+    googleGenRef.current += 1
+    setGoogleEvents([])
+    setGoogleErro('')
+    setGoogleReligar(false)
+    googleRangeRef.current = null
+    googleSyncRef.current = { inFlight: null, lastAttempt: 0, failures: 0, nextAllowed: 0 }
+    if (!googleConfigured) {
+      marcarGoogleLigado(false)
+      return
+    }
+    if (getGoogleConnectionState(user.id) || getStoredGoogleToken(user.id)) {
+      marcarGoogleLigado(true)
+      setGoogleSyncNote('A religar ao Google…')
       void ligarGoogle(false)
+    } else {
+      marcarGoogleLigado(false)
+      setGoogleSyncNote('')
     }
     // Só na montagem/troca de utilizador.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user.id])
+
+  // Renovar o token antes de expirar, com o Calendário aberto:
+  // assim a sincronização automática nunca tropeça num token morto.
+  useEffect(() => {
+    if (!googleLigado) return
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') talvezRenovarGoogle()
+    }, GOOGLE_AUTO_SYNC_MS)
+    return () => window.clearInterval(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [googleLigado, user.id])
 
   // Atualização automática periódica: com o Calendário aberto e
   // visível, nota alterações feitas no Google sem botão nenhum.
@@ -446,7 +554,9 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
     const aoVoltar = () => {
       // Voltar à página busca logo, sem esperar pelo ciclo nem pelo
       // intervalo mínimo: é o gesto de quem editou no Google e voltou.
-      if (document.visibilityState === 'visible') void sincronizarGoogle('foco', true)
+      // Token a expirar renova-se primeiro (e a renovação já busca).
+      if (document.visibilityState !== 'visible') return
+      if (!talvezRenovarGoogle()) void sincronizarGoogle('foco', true)
     }
     const aoFocar = () => void sincronizarGoogle('foco')
     document.addEventListener('visibilitychange', aoVoltar)
@@ -780,10 +890,10 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
             </span>
             <button
               type="button"
-              className="gcal-google-btn"
+              className={googleReligar ? 'gcal-google-btn gcal-google-btn-main' : 'gcal-google-btn'}
               onClick={() => void atualizarGoogleManual()}
             >
-              Atualizar
+              {googleReligar ? 'Religar' : 'Atualizar'}
             </button>
             <button type="button" className="gcal-google-btn" onClick={() => void desligarGoogle()}>
               Desligar
