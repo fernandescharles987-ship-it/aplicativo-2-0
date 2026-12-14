@@ -66,15 +66,34 @@ npm run preview   # http://localhost:4174
   abaixo). Eventos criados/editados/apagados na app com
   «Guardar também no Google Calendar» aparecem, mudam e
   desaparecem também no Google (`google_event_id` por evento).
-- **Aba Objetivos**: metas de poupança com nome, ícone/cor,
-  valor alvo e data alvo opcional, barra de progresso, falta
-  quanto, depósitos/levantamentos com nota e histórico por
-  objetivo; resumo do total guardado/alvos. Tabelas `goals` e
-  `goal_movements` no Supabase novo (valores em cêntimos, RLS
-  por utilizador; SQL em `supabase/schema.sql` — executar e
-  expor na Data API). Enquanto as tabelas não existirem/
-  estiverem expostas, guarda só no dispositivo e sincroniza
-  na entrada seguinte. Começa vazio, sem dados inventados.
+- **Aba Objetivos (gestor completo)**: dashboard (total acumulado,
+  ativos, valor em falta, concluídos, próximo prazo, objetivos em
+  risco, previsões de conclusão e datas próximas), filtros
+  Ativos/Concluídos/Pausados/Arquivados, pesquisa e ordenação.
+  Criar/editar por etapas: tipo (Financeiro/Com etapas/Pessoal),
+  categoria (+personalizada), prioridade, valor pretendido, já
+  poupado, datas de início/limite (ou sem limite), conta associada,
+  descrição/notas, fotografia, ícone/cor, lembrete (preferência) e
+  recorrência, com planeamento calculado ao vivo (em falta,
+  poupança mensal/semanal necessária). Página individual por
+  objetivo com separadores Visão geral, Planeamento (simulador de
+  cenários, ritmo atual, previsão, recomendações por regras),
+  Etapas (fases próprias com estado/prazo/valor, independentes dos
+  pagamentos; modelos opcionais), Movimentos
+  (depósito/levantamento/gasto/ajuste, corrigir/apagar, saldo
+  corrido, autor), Estatísticas (evolução mensal, conquistas,
+  fotos de progresso) e Notas. Pausar/arquivar, reajustar a meta
+  mantendo o histórico, exportar JSON/CSV e criar o próximo
+  período em objetivos recorrentes. Objetivos partilhados e
+  avisos de lembrete no telemóvel: em breve (honesto na interface).
+  Tabelas `goals`, `goal_movements`, `goal_phases` e `goal_photos`
+  no Supabase novo (valores em cêntimos, RLS por utilizador; SQL em
+  `supabase/schema.sql` — executar o bloco «Objetivos v2» e expor
+  `goal_phases`/`goal_photos` na Data API). Enquanto o SQL novo não
+  for executado, os valores principais continuam a gravar nas
+  colunas antigas e os detalhes novos ficam no dispositivo,
+  sincronizando na entrada seguinte. Sem dados inventados.
+
 - Login Google via Supabase OAuth: botão ligado, mas o
   fornecedor ainda não está configurado no painel do projeto
   novo. É separado da ligação ao Google Calendar.

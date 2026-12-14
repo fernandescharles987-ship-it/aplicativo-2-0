@@ -2,24 +2,72 @@ import type { User } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { novoId } from './calendar'
 
+/* ================= Tipos ================= */
+
+export type GoalTipo = 'financeiro' | 'etapas' | 'pessoal'
+export type GoalPrioridade = 'baixa' | 'media' | 'alta'
+export type GoalEstado = 'ativo' | 'pausado' | 'arquivado'
+export type GoalRecorrencia = 'nenhuma' | 'mensal' | 'anual'
+export type MovementTipo = 'deposito' | 'levantamento' | 'gasto' | 'ajuste'
+export type PhaseEstado = 'por_iniciar' | 'em_progresso' | 'concluida'
+
 export interface Goal {
   id: string
   nome: string
-  /** Valor alvo em cêntimos. */
+  /** Valor alvo em cêntimos (0 = objetivo pessoal sem meta financeira). */
   valor_alvo_cents: number
-  /** YYYY-MM-DD ou null. */
+  /** Data-limite YYYY-MM-DD ou null (sem data-limite). */
   data_alvo: string | null
   icone: string
   cor: string
   concluido: boolean
   created_at: string
+  categoria: string
+  tipo: GoalTipo
+  prioridade: GoalPrioridade
+  descricao: string
+  notas: string
+  conta: string
+  data_inicio: string | null
+  foto_base64: string | null
+  estado: GoalEstado
+  /** Preferência de lembrete: avisar X dias antes do prazo (sem notificações reais ainda). */
+  lembrete_dias: number | null
+  recorrencia: GoalRecorrencia
+  updated_at: string
 }
 
 export interface GoalMovement {
   id: string
   goal_id: string
-  /** Cêntimos com sinal: positivo = depósito, negativo = levantamento. */
+  /** Cêntimos com sinal: depósito/ajuste positivo somam ao reservado; levantamento/gasto subtraem. */
   valor_cents: number
+  nota: string
+  created_at: string
+  tipo: MovementTipo
+  /** Quem registou (email/nome do utilizador atual; partilha futura fica preparada). */
+  autor: string
+  updated_at: string
+}
+
+export interface GoalPhase {
+  id: string
+  goal_id: string
+  titulo: string
+  descricao: string
+  estado: PhaseEstado
+  prazo: string | null
+  /** Valor associado opcional em cêntimos (independente do dinheiro guardado). */
+  valor_cents: number | null
+  ordem: number
+  created_at: string
+  updated_at: string
+}
+
+export interface GoalPhoto {
+  id: string
+  goal_id: string
+  foto_base64: string
   nota: string
   created_at: string
 }
@@ -27,9 +75,59 @@ export interface GoalMovement {
 export interface GoalsState {
   goals: Goal[]
   movements: GoalMovement[]
+  phases: GoalPhase[]
+  photos: GoalPhoto[]
   /** true quando os dados estão só neste dispositivo (tabelas por criar/sem ligação). */
   localOnly: boolean
+  /** true quando o servidor ainda não tem as colunas/tabelas novas (SQL por executar). */
+  schemaPending: boolean
 }
+
+export const GOAL_CATEGORIAS = [
+  'Transportes',
+  'Educação',
+  'Viagens',
+  'Habitação',
+  'Saúde',
+  'Tecnologia',
+  'Família',
+  'Outros',
+]
+
+export const GOAL_TIPOS: { chave: GoalTipo; nome: string; descricao: string }[] = [
+  { chave: 'financeiro', nome: 'Financeiro', descricao: 'Juntar um valor até uma data.' },
+  { chave: 'etapas', nome: 'Com etapas', descricao: 'Dinheiro + fases e tarefas (carta, curso, casa…).' },
+  { chave: 'pessoal', nome: 'Pessoal', descricao: 'Aprender ou concluir algo, com ou sem valor.' },
+]
+
+export const PHASE_TEMPLATES: { chave: string; nome: string; fases: string[] }[] = [
+  {
+    chave: 'carta',
+    nome: 'Carta de condução',
+    fases: [
+      'Inscrição na escola',
+      'Preparação para o exame teórico',
+      'Exame teórico',
+      'Aulas práticas',
+      'Exame de condução',
+    ],
+  },
+  {
+    chave: 'curso',
+    nome: 'Curso / formação',
+    fases: ['Pesquisar e comparar cursos', 'Inscrição', 'Frequentar o curso', 'Exame / avaliação final', 'Certificado'],
+  },
+  {
+    chave: 'viagem',
+    nome: 'Viagem',
+    fases: ['Escolher destino e datas', 'Reservar transporte', 'Reservar alojamento', 'Preparar documentos', 'Viajar'],
+  },
+  {
+    chave: 'compra',
+    nome: 'Compra grande',
+    fases: ['Pesquisar opções', 'Comparar preços', 'Juntar o valor', 'Comprar'],
+  },
+]
 
 export const GOAL_ICONS: { chave: string; nome: string }[] = [
   { chave: 'alvo', nome: 'Alvo' },
@@ -80,19 +178,158 @@ export function centsToInput(cents: number): string {
   return (cents / 100).toFixed(2).replace('.', ',')
 }
 
+/* ================= Cálculos ================= */
+
+export function movementsOf(goalId: string, movements: GoalMovement[]): GoalMovement[] {
+  return movements.filter((m) => m.goal_id === goalId)
+}
+export function phasesOf(goalId: string, phases: GoalPhase[]): GoalPhase[] {
+  return phases
+    .filter((p) => p.goal_id === goalId)
+    .sort((a, b) => a.ordem - b.ordem || a.created_at.localeCompare(b.created_at))
+}
+
+/** Dinheiro reservado/disponível na poupança do objetivo. */
 export function savedCents(goalId: string, movements: GoalMovement[]): number {
-  return movements
-    .filter((m) => m.goal_id === goalId)
-    .reduce((soma, m) => soma + m.valor_cents, 0)
+  return movementsOf(goalId, movements).reduce((s, m) => s + m.valor_cents, 0)
+}
+/** Dinheiro já gasto no objetivo (saiu da reserva, mas conta para a meta). */
+export function spentCents(goalId: string, movements: GoalMovement[]): number {
+  return movementsOf(goalId, movements)
+    .filter((m) => m.tipo === 'gasto')
+    .reduce((s, m) => s + Math.abs(m.valor_cents), 0)
+}
+/** Progresso financeiro: reservado + já gasto. */
+export function achievedCents(goalId: string, movements: GoalMovement[]): number {
+  return savedCents(goalId, movements) + spentCents(goalId, movements)
+}
+export function remainingCents(goal: Goal, movements: GoalMovement[]): number {
+  return Math.max(0, goal.valor_alvo_cents - achievedCents(goal.id, movements))
 }
 
-export function goalProgress(goal: Goal, movements: GoalMovement[]): number {
-  if (goal.valor_alvo_cents <= 0) return 0
-  return Math.min(100, Math.max(0, (savedCents(goal.id, movements) / goal.valor_alvo_cents) * 100))
+export function goalProgress(goal: Goal, movements: GoalMovement[], phases: GoalPhase[] = []): number {
+  if (goal.valor_alvo_cents > 0) {
+    return Math.min(100, Math.max(0, (achievedCents(goal.id, movements) / goal.valor_alvo_cents) * 100))
+  }
+  const own = phasesOf(goal.id, phases)
+  if (own.length === 0) return 0
+  return (own.filter((p) => p.estado === 'concluida').length / own.length) * 100
 }
 
-export function isConcluido(goal: Goal, movements: GoalMovement[]): boolean {
-  return goal.valor_alvo_cents > 0 && savedCents(goal.id, movements) >= goal.valor_alvo_cents
+export function isConcluido(goal: Goal, movements: GoalMovement[], phases: GoalPhase[] = []): boolean {
+  if (goal.valor_alvo_cents > 0) return achievedCents(goal.id, movements) >= goal.valor_alvo_cents
+  const own = phasesOf(goal.id, phases)
+  return own.length > 0 && own.every((p) => p.estado === 'concluida')
+}
+
+export function goalStatus(
+  goal: Goal,
+  movements: GoalMovement[],
+  phases: GoalPhase[] = [],
+): 'ativo' | 'concluido' | 'pausado' | 'arquivado' {
+  if (goal.estado === 'arquivado') return 'arquivado'
+  if (goal.estado === 'pausado') return 'pausado'
+  return isConcluido(goal, movements, phases) ? 'concluido' : 'ativo'
+}
+
+const DIA_MS = 86_400_000
+export function diasAte(dataIso: string, hoje = new Date()): number {
+  const alvo = new Date(`${dataIso.slice(0, 10)}T00:00:00`)
+  const base = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate())
+  return Math.round((alvo.getTime() - base.getTime()) / DIA_MS)
+}
+
+/** Poupança mensal/semanal necessária para cumprir a data-limite. */
+export function neededPerPeriod(
+  goal: Goal,
+  movements: GoalMovement[],
+  hoje = new Date(),
+): { mensalCents: number; semanalCents: number; meses: number; dias: number } | null {
+  if (!goal.data_alvo) return null
+  const falta = remainingCents(goal, movements)
+  const dias = diasAte(goal.data_alvo, hoje)
+  if (falta <= 0) return { mensalCents: 0, semanalCents: 0, meses: 0, dias }
+  if (dias <= 0) return { mensalCents: falta, semanalCents: falta, meses: 0, dias }
+  const meses = Math.max(dias / 30.44, 1 / 30.44)
+  return {
+    mensalCents: Math.ceil(falta / meses),
+    semanalCents: Math.ceil(falta / Math.max(dias / 7, 1 / 7)),
+    meses,
+    dias,
+  }
+}
+
+/**
+ * Ritmo atual de poupança (cêntimos/mês): depósitos − levantamentos
+ * (sem valor inicial, ajustes nem gastos) desde o início do objetivo.
+ * null quando ainda não há movimentos de poupança.
+ */
+export function paceCentsPerMonth(goal: Goal, movements: GoalMovement[], hoje = new Date()): number | null {
+  const own = movementsOf(goal.id, movements).filter(
+    (m) => (m.tipo === 'deposito' || m.tipo === 'levantamento') && m.nota !== 'Valor inicial',
+  )
+  if (own.length === 0) return null
+  const liquido = own.reduce((s, m) => s + m.valor_cents, 0)
+  const inicio = goal.data_inicio
+    ? new Date(`${goal.data_inicio}T00:00:00`)
+    : new Date(goal.created_at)
+  const dias = Math.max(1, (hoje.getTime() - inicio.getTime()) / DIA_MS)
+  const meses = Math.max(1, dias / 30.44)
+  return liquido / meses
+}
+
+/** Data prevista de conclusão mantendo o ritmo atual. */
+export function forecastDate(goal: Goal, movements: GoalMovement[], hoje = new Date()): Date | null {
+  const falta = remainingCents(goal, movements)
+  if (falta <= 0) return hoje
+  const ritmo = paceCentsPerMonth(goal, movements, hoje)
+  if (ritmo === null || ritmo <= 0) return null
+  const meses = falta / ritmo
+  return new Date(hoje.getTime() + meses * 30.44 * DIA_MS)
+}
+
+export function isAtRisk(goal: Goal, movements: GoalMovement[], phases: GoalPhase[] = []): boolean {
+  if (goalStatus(goal, movements, phases) !== 'ativo' || !goal.data_alvo) return false
+  if (remainingCents(goal, movements) <= 0) return false
+  if (diasAte(goal.data_alvo) < 0) return true
+  const previsao = forecastDate(goal, movements)
+  if (!previsao) return true // sem ritmo de poupança e com prazo
+  return previsao.getTime() > new Date(`${goal.data_alvo}T23:59:59`).getTime()
+}
+
+/** Meses até concluir poupando X/mês (simulador). */
+export function monthsToFinish(faltaCents: number, mensalCents: number): number | null {
+  if (faltaCents <= 0) return 0
+  if (mensalCents <= 0) return null
+  return Math.ceil(faltaCents / mensalCents)
+}
+
+/** Conquistas simples: marcos financeiros e de etapas. */
+export function achievements(
+  goal: Goal,
+  movements: GoalMovement[],
+  phases: GoalPhase[],
+): { chave: string; nome: string; feito: boolean }[] {
+  const percent = goalProgress(goal, movements, phases)
+  const own = phasesOf(goal.id, phases)
+  const feitas = own.filter((p) => p.estado === 'concluida').length
+  const lista = [25, 50, 75, 100].map((marco) => ({
+    chave: `marco-${marco}`,
+    nome: `${marco}% da meta`,
+    feito: percent >= marco,
+  }))
+  if (own.length > 0) {
+    lista.push(
+      { chave: 'primeira-etapa', nome: 'Primeira etapa concluída', feito: feitas >= 1 },
+      { chave: 'todas-etapas', nome: 'Todas as etapas concluídas', feito: feitas === own.length },
+    )
+  }
+  lista.push({
+    chave: 'primeiro-deposito',
+    nome: 'Primeiro depósito',
+    feito: movementsOf(goal.id, movements).some((m) => m.tipo === 'deposito' && m.valor_cents > 0),
+  })
+  return lista
 }
 
 /* ================= Persistência (Supabase + fallback local) ================= */
@@ -107,57 +344,123 @@ function tombKey(userId: string): string {
 interface LocalData {
   goals: Goal[]
   movements: GoalMovement[]
+  phases: GoalPhase[]
+  photos: GoalPhoto[]
+}
+interface Tombstones {
+  goals: string[]
+  movements: string[]
+  phases: string[]
+  photos: string[]
+}
+const EMPTY_LOCAL: LocalData = { goals: [], movements: [], phases: [], photos: [] }
+const EMPTY_TOMB: Tombstones = { goals: [], movements: [], phases: [], photos: [] }
+
+function normalizeGoal(g: Partial<Goal> & { id: string }): Goal {
+  const now = new Date().toISOString()
+  return {
+    id: g.id,
+    nome: g.nome ?? '',
+    valor_alvo_cents: g.valor_alvo_cents ?? 0,
+    data_alvo: g.data_alvo ?? null,
+    icone: g.icone ?? 'alvo',
+    cor: g.cor ?? GOAL_CORES[0].valor,
+    concluido: Boolean(g.concluido),
+    created_at: g.created_at ?? now,
+    categoria: g.categoria ?? 'Outros',
+    tipo: g.tipo ?? 'financeiro',
+    prioridade: g.prioridade ?? 'media',
+    descricao: g.descricao ?? '',
+    notas: g.notas ?? '',
+    conta: g.conta ?? '',
+    data_inicio: g.data_inicio ?? null,
+    foto_base64: g.foto_base64 ?? null,
+    estado: g.estado ?? 'ativo',
+    lembrete_dias: g.lembrete_dias ?? null,
+    recorrencia: g.recorrencia ?? 'nenhuma',
+    updated_at: g.updated_at ?? g.created_at ?? now,
+  }
+}
+function normalizeMovement(m: Partial<GoalMovement> & { id: string; goal_id: string }): GoalMovement {
+  const valor = m.valor_cents ?? 0
+  return {
+    id: m.id,
+    goal_id: m.goal_id,
+    valor_cents: valor,
+    nota: m.nota ?? '',
+    created_at: m.created_at ?? new Date().toISOString(),
+    tipo: m.tipo ?? (m.nota === 'Ajuste manual' ? 'ajuste' : valor >= 0 ? 'deposito' : 'levantamento'),
+    autor: m.autor ?? '',
+    updated_at: m.updated_at ?? m.created_at ?? new Date().toISOString(),
+  }
+}
+function normalizePhase(p: Partial<GoalPhase> & { id: string; goal_id: string }): GoalPhase {
+  const now = new Date().toISOString()
+  return {
+    id: p.id,
+    goal_id: p.goal_id,
+    titulo: p.titulo ?? '',
+    descricao: p.descricao ?? '',
+    estado: p.estado ?? 'por_iniciar',
+    prazo: p.prazo ?? null,
+    valor_cents: p.valor_cents ?? null,
+    ordem: p.ordem ?? 0,
+    created_at: p.created_at ?? now,
+    updated_at: p.updated_at ?? p.created_at ?? now,
+  }
 }
 
 function readLocal(userId: string): LocalData {
   try {
     const raw = window.localStorage.getItem(localKey(userId))
-    if (!raw) return { goals: [], movements: [] }
+    if (!raw) return { ...EMPTY_LOCAL }
     const parsed = JSON.parse(raw) as Partial<LocalData>
     return {
-      goals: Array.isArray(parsed.goals) ? parsed.goals : [],
-      movements: Array.isArray(parsed.movements) ? parsed.movements : [],
+      goals: (Array.isArray(parsed.goals) ? parsed.goals : []).map(normalizeGoal),
+      movements: (Array.isArray(parsed.movements) ? parsed.movements : []).map(normalizeMovement),
+      phases: (Array.isArray(parsed.phases) ? parsed.phases : []).map(normalizePhase),
+      photos: Array.isArray(parsed.photos) ? parsed.photos : [],
     }
   } catch {
-    return { goals: [], movements: [] }
+    return { ...EMPTY_LOCAL }
   }
 }
-
 function writeLocal(userId: string, data: LocalData): void {
   try {
     window.localStorage.setItem(localKey(userId), JSON.stringify(data))
   } catch {
-    // Sem espaço/permissão: a gravação no servidor continua a valer.
+    // Sem espaço (fotos): a gravação no servidor continua a valer.
   }
 }
-
-function readTombstones(userId: string): string[] {
+function readTombstones(userId: string): Tombstones {
   try {
     const raw = window.localStorage.getItem(tombKey(userId))
-    const parsed = raw ? (JSON.parse(raw) as string[]) : []
-    return Array.isArray(parsed) ? parsed : []
+    if (!raw) return { ...EMPTY_TOMB }
+    const parsed = JSON.parse(raw) as string[] | Partial<Tombstones>
+    if (Array.isArray(parsed)) return { ...EMPTY_TOMB, goals: parsed }
+    return {
+      goals: parsed.goals ?? [],
+      movements: parsed.movements ?? [],
+      phases: parsed.phases ?? [],
+      photos: parsed.photos ?? [],
+    }
   } catch {
-    return []
+    return { ...EMPTY_TOMB }
   }
 }
-
-function writeTombstones(userId: string, ids: string[]): void {
+function writeTombstones(userId: string, tomb: Tombstones): void {
   try {
-    window.localStorage.setItem(tombKey(userId), JSON.stringify(ids))
+    window.localStorage.setItem(tombKey(userId), JSON.stringify(tomb))
   } catch {
     /* ignora */
   }
 }
 
-function ordenarGoals(goals: Goal[]): Goal[] {
-  return [...goals].sort((a, b) => a.created_at.localeCompare(b.created_at))
-}
-function ordenarMovements(movements: GoalMovement[]): GoalMovement[] {
-  return [...movements].sort((a, b) => a.created_at.localeCompare(b.created_at))
-}
+const byCreated = <T extends { created_at: string }>(list: T[]): T[] =>
+  [...list].sort((a, b) => a.created_at.localeCompare(b.created_at))
 
 function rowToGoal(row: Record<string, unknown>): Goal {
-  return {
+  return normalizeGoal({
     id: String(row.id),
     nome: String(row.nome ?? ''),
     valor_alvo_cents: Number(row.valor_alvo_cents ?? 0),
@@ -166,222 +469,447 @@ function rowToGoal(row: Record<string, unknown>): Goal {
     cor: String(row.cor ?? GOAL_CORES[0].valor),
     concluido: Boolean(row.concluido),
     created_at: String(row.created_at ?? new Date().toISOString()),
-  }
+    categoria: row.categoria ? String(row.categoria) : undefined,
+    tipo: (row.tipo as GoalTipo) ?? undefined,
+    prioridade: (row.prioridade as GoalPrioridade) ?? undefined,
+    descricao: row.descricao ? String(row.descricao) : undefined,
+    notas: row.notas ? String(row.notas) : undefined,
+    conta: row.conta ? String(row.conta) : undefined,
+    data_inicio: row.data_inicio ? String(row.data_inicio).slice(0, 10) : null,
+    foto_base64: row.foto_base64 ? String(row.foto_base64) : null,
+    estado: (row.estado as GoalEstado) ?? undefined,
+    lembrete_dias: row.lembrete_dias === null || row.lembrete_dias === undefined ? null : Number(row.lembrete_dias),
+    recorrencia: (row.recorrencia as GoalRecorrencia) ?? undefined,
+    updated_at: row.updated_at ? String(row.updated_at) : undefined,
+  })
 }
-
-function goalToRow(userId: string, goal: Goal): Record<string, unknown> {
+function goalToRow(userId: string, g: Goal): Record<string, unknown> {
   return {
-    id: goal.id,
-    user_id: userId,
-    nome: goal.nome,
-    valor_alvo_cents: goal.valor_alvo_cents,
-    data_alvo: goal.data_alvo,
-    icone: goal.icone,
-    cor: goal.cor,
-    concluido: goal.concluido,
-    created_at: goal.created_at,
+    id: g.id, user_id: userId, nome: g.nome, valor_alvo_cents: g.valor_alvo_cents,
+    data_alvo: g.data_alvo, icone: g.icone, cor: g.cor, concluido: g.concluido,
+    created_at: g.created_at, categoria: g.categoria, tipo: g.tipo, prioridade: g.prioridade,
+    descricao: g.descricao, notas: g.notas, conta: g.conta, data_inicio: g.data_inicio,
+    foto_base64: g.foto_base64, estado: g.estado, lembrete_dias: g.lembrete_dias,
+    recorrencia: g.recorrencia, updated_at: g.updated_at,
   }
 }
-
+function goalToLegacyRow(userId: string, g: Goal): Record<string, unknown> {
+  return {
+    id: g.id, user_id: userId, nome: g.nome,
+    valor_alvo_cents: Math.max(1, g.valor_alvo_cents),
+    data_alvo: g.data_alvo, icone: g.icone, cor: g.cor, concluido: g.concluido,
+    created_at: g.created_at,
+  }
+}
 function rowToMovement(row: Record<string, unknown>): GoalMovement {
+  return normalizeMovement({
+    id: String(row.id), goal_id: String(row.goal_id),
+    valor_cents: Number(row.valor_cents ?? 0), nota: String(row.nota ?? ''),
+    created_at: String(row.created_at ?? new Date().toISOString()),
+    tipo: (row.tipo as MovementTipo) ?? undefined,
+    autor: row.autor ? String(row.autor) : undefined,
+    updated_at: row.updated_at ? String(row.updated_at) : undefined,
+  })
+}
+function movementToRow(userId: string, m: GoalMovement): Record<string, unknown> {
   return {
-    id: String(row.id),
-    goal_id: String(row.goal_id),
-    valor_cents: Number(row.valor_cents ?? 0),
-    nota: String(row.nota ?? ''),
+    id: m.id, goal_id: m.goal_id, user_id: userId, valor_cents: m.valor_cents,
+    nota: m.nota, created_at: m.created_at, tipo: m.tipo, autor: m.autor,
+    updated_at: m.updated_at,
+  }
+}
+function movementToLegacyRow(userId: string, m: GoalMovement): Record<string, unknown> {
+  return {
+    id: m.id, goal_id: m.goal_id, user_id: userId, valor_cents: m.valor_cents,
+    nota: m.nota, created_at: m.created_at,
+  }
+}
+function rowToPhase(row: Record<string, unknown>): GoalPhase {
+  return normalizePhase({
+    id: String(row.id), goal_id: String(row.goal_id), titulo: String(row.titulo ?? ''),
+    descricao: String(row.descricao ?? ''), estado: (row.estado as PhaseEstado) ?? undefined,
+    prazo: row.prazo ? String(row.prazo).slice(0, 10) : null,
+    valor_cents: row.valor_cents === null || row.valor_cents === undefined ? null : Number(row.valor_cents),
+    ordem: Number(row.ordem ?? 0),
+    created_at: String(row.created_at ?? new Date().toISOString()),
+    updated_at: row.updated_at ? String(row.updated_at) : undefined,
+  })
+}
+function phaseToRow(userId: string, p: GoalPhase): Record<string, unknown> {
+  return {
+    id: p.id, goal_id: p.goal_id, user_id: userId, titulo: p.titulo, descricao: p.descricao,
+    estado: p.estado, prazo: p.prazo, valor_cents: p.valor_cents, ordem: p.ordem,
+    created_at: p.created_at, updated_at: p.updated_at,
+  }
+}
+function rowToPhoto(row: Record<string, unknown>): GoalPhoto {
+  return {
+    id: String(row.id), goal_id: String(row.goal_id),
+    foto_base64: String(row.foto_base64 ?? ''), nota: String(row.nota ?? ''),
     created_at: String(row.created_at ?? new Date().toISOString()),
   }
 }
-
-function movementToRow(userId: string, m: GoalMovement): Record<string, unknown> {
+function photoToRow(userId: string, p: GoalPhoto): Record<string, unknown> {
   return {
-    id: m.id,
-    goal_id: m.goal_id,
-    user_id: userId,
-    valor_cents: m.valor_cents,
-    nota: m.nota,
-    created_at: m.created_at,
+    id: p.id, goal_id: p.goal_id, user_id: userId, foto_base64: p.foto_base64,
+    nota: p.nota, created_at: p.created_at,
   }
 }
 
+/** Junta servidor + local: quem tiver updated_at mais recente ganha; local novo sincroniza. */
+function mergeById<T extends { id: string; updated_at?: string; created_at: string }>(
+  server: T[],
+  local: T[],
+  tomb: string[],
+): { merged: T[]; toSync: T[] } {
+  const map = new Map<string, T>()
+  for (const item of server) if (!tomb.includes(item.id)) map.set(item.id, item)
+  const toSync: T[] = []
+  for (const item of local) {
+    if (tomb.includes(item.id)) continue
+    const existing = map.get(item.id)
+    if (!existing) {
+      map.set(item.id, item)
+      toSync.push(item)
+    } else {
+      const localStamp = item.updated_at ?? item.created_at
+      const serverStamp = existing.updated_at ?? existing.created_at
+      if (localStamp > serverStamp) {
+        // Preserva campos que o servidor antigo ainda não conhece.
+        map.set(item.id, { ...existing, ...item })
+        toSync.push(item)
+      } else {
+        // Servidor ganha nos campos dele; extras locais (colunas novas) mantêm-se.
+        map.set(item.id, { ...item, ...existing })
+      }
+    }
+  }
+  return { merged: byCreated([...map.values()]), toSync }
+}
+
+const GOAL_COLS =
+  'id, nome, valor_alvo_cents, data_alvo, icone, cor, concluido, created_at, categoria, tipo, prioridade, descricao, notas, conta, data_inicio, foto_base64, estado, lembrete_dias, recorrencia, updated_at'
+const GOAL_COLS_LEGACY = 'id, nome, valor_alvo_cents, data_alvo, icone, cor, concluido, created_at'
+const MOV_COLS = 'id, goal_id, valor_cents, nota, created_at, tipo, autor, updated_at'
+const MOV_COLS_LEGACY = 'id, goal_id, valor_cents, nota, created_at'
+
 /**
- * Lê objetivos e movimentos do utilizador. Servidor primeiro; dados
- * criados offline (fallback local) são sincronizados por upsert quando
- * as tabelas passam a existir, e apagamentos pendentes são aplicados.
- * Sem fingir servidor: localOnly diz a verdade à interface.
+ * Lê objetivos/movimentos/fases/fotos. Servidor primeiro (com recuo para
+ * as colunas antigas enquanto o SQL novo não for executado); dados locais
+ * mais recentes sincronizam por upsert; apagamentos pendentes aplicam-se.
+ * Sem fingir servidor: localOnly/schemaPending dizem a verdade à interface.
  */
 export async function fetchGoals(user: User): Promise<GoalsState> {
   const local = readLocal(user.id)
-  const tombstones = readTombstones(user.id)
+  const tomb = readTombstones(user.id)
   const localFiltrado: LocalData = {
-    goals: ordenarGoals(local.goals.filter((g) => !tombstones.includes(g.id))),
-    movements: ordenarMovements(
-      local.movements.filter((m) => !tombstones.includes(m.goal_id)),
-    ),
+    goals: byCreated(local.goals.filter((g) => !tomb.goals.includes(g.id))),
+    movements: byCreated(local.movements.filter((m) => !tomb.goals.includes(m.goal_id) && !tomb.movements.includes(m.id))),
+    phases: byCreated(local.phases.filter((p) => !tomb.goals.includes(p.goal_id) && !tomb.phases.includes(p.id))),
+    photos: byCreated(local.photos.filter((p) => !tomb.goals.includes(p.goal_id) && !tomb.photos.includes(p.id))),
   }
   try {
-    const [goalsRes, movRes] = await Promise.all([
-      supabase
+    let schemaPending = false
+    let goalsRes: { data: unknown; error: unknown } =
+      await supabase.from('goals').select(GOAL_COLS).eq('user_id', user.id)
+    if (goalsRes.error) {
+      schemaPending = true
+      goalsRes = await supabase.from('goals').select(GOAL_COLS_LEGACY).eq('user_id', user.id)
+    }
+    if (goalsRes.error || !goalsRes.data) {
+      return { ...localFiltrado, localOnly: true, schemaPending }
+    }
+    let movRes: { data: unknown; error: unknown } =
+      await supabase.from('goal_movements').select(MOV_COLS).eq('user_id', user.id)
+    if (movRes.error) {
+      schemaPending = true
+      movRes = await supabase.from('goal_movements').select(MOV_COLS_LEGACY).eq('user_id', user.id)
+    }
+    const phasesRes = await supabase
+      .from('goal_phases')
+      .select('id, goal_id, titulo, descricao, estado, prazo, valor_cents, ordem, created_at, updated_at')
+      .eq('user_id', user.id)
+    const photosRes = await supabase
+      .from('goal_photos')
+      .select('id, goal_id, foto_base64, nota, created_at')
+      .eq('user_id', user.id)
+    if (phasesRes.error || photosRes.error) schemaPending = true
+
+    const serverGoals = (goalsRes.data as unknown as Record<string, unknown>[]).map(rowToGoal)
+    const serverMovs = movRes.data
+      ? (movRes.data as unknown as Record<string, unknown>[]).map(rowToMovement)
+      : []
+    const serverPhases = phasesRes.data
+      ? (phasesRes.data as unknown as Record<string, unknown>[]).map(rowToPhase)
+      : []
+    const serverPhotos = photosRes.data
+      ? (photosRes.data as unknown as Record<string, unknown>[]).map(rowToPhoto)
+      : []
+
+    // Apagamentos pendentes no servidor.
+    const remainingTomb: Tombstones = { ...EMPTY_TOMB }
+    const del = async (table: string, ids: string[], key: keyof Tombstones) => {
+      if (ids.length === 0) return
+      const { error } = await supabase.from(table).delete().in('id', ids).eq('user_id', user.id)
+      if (error) remainingTomb[key] = ids
+    }
+    await del('goals', tomb.goals.filter((id) => serverGoals.some((g) => g.id === id)), 'goals')
+    await del('goal_movements', tomb.movements, 'movements')
+    if (!phasesRes.error) await del('goal_phases', tomb.phases, 'phases')
+    else remainingTomb.phases = tomb.phases
+    if (!photosRes.error) await del('goal_photos', tomb.photos, 'photos')
+    else remainingTomb.photos = tomb.photos
+    writeTombstones(user.id, remainingTomb)
+
+    const g = mergeById(serverGoals, localFiltrado.goals, tomb.goals)
+    const goalIds = new Set(g.merged.map((x) => x.id))
+    const m = mergeById(serverMovs, localFiltrado.movements.filter((x) => goalIds.has(x.goal_id)), tomb.movements)
+    const p = mergeById(serverPhases, localFiltrado.phases.filter((x) => goalIds.has(x.goal_id)), tomb.phases)
+    const f = mergeById(serverPhotos, localFiltrado.photos.filter((x) => goalIds.has(x.goal_id)), tomb.photos)
+
+    // Sincroniza o que só existe localmente / está mais recente aqui.
+    if (g.toSync.length > 0) {
+      const { error } = await supabase
         .from('goals')
-        .select('id, nome, valor_alvo_cents, data_alvo, icone, cor, concluido, created_at')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: true }),
-      supabase
+        .upsert(g.toSync.map((x) => goalToRow(user.id, x)), { onConflict: 'id' })
+      if (error) {
+        schemaPending = true
+        await supabase.from('goals').upsert(g.toSync.map((x) => goalToLegacyRow(user.id, x)), { onConflict: 'id' })
+      }
+    }
+    if (m.toSync.length > 0) {
+      const { error } = await supabase
         .from('goal_movements')
-        .select('id, goal_id, valor_cents, nota, created_at')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: true }),
-    ])
-    if (goalsRes.error || movRes.error || !goalsRes.data || !movRes.data) {
-      return { ...localFiltrado, localOnly: true }
+        .upsert(m.toSync.map((x) => movementToRow(user.id, x)), { onConflict: 'id' })
+      if (error) {
+        schemaPending = true
+        await supabase.from('goal_movements').upsert(m.toSync.map((x) => movementToLegacyRow(user.id, x)), { onConflict: 'id' })
+      }
+    }
+    if (!phasesRes.error && p.toSync.length > 0) {
+      await supabase.from('goal_phases').upsert(p.toSync.map((x) => phaseToRow(user.id, x)), { onConflict: 'id' })
+    }
+    if (!photosRes.error && f.toSync.length > 0) {
+      await supabase.from('goal_photos').upsert(f.toSync.map((x) => photoToRow(user.id, x)), { onConflict: 'id' })
     }
 
-    const serverGoals = (goalsRes.data as Record<string, unknown>[]).map(rowToGoal)
-    const serverMovements = (movRes.data as Record<string, unknown>[]).map(rowToMovement)
-    const serverGoalIds = new Set(serverGoals.map((g) => g.id))
-    const serverMovIds = new Set(serverMovements.map((m) => m.id))
-
-    // Apagamentos feitos offline: aplicar agora no servidor
-    // (os movimentos caem por cascade).
-    const pendingDeletes = tombstones.filter((id) => serverGoalIds.has(id))
-    if (pendingDeletes.length > 0) {
-      await supabase.from('goals').delete().in('id', pendingDeletes).eq('user_id', user.id)
-    }
-    writeTombstones(user.id, [])
-
-    // Objetivos/movimentos só locais: sincronizar.
-    const onlyLocalGoals = localFiltrado.goals.filter((g) => !serverGoalIds.has(g.id))
-    if (onlyLocalGoals.length > 0) {
-      await supabase
-        .from('goals')
-        .upsert(onlyLocalGoals.map((g) => goalToRow(user.id, g)), { onConflict: 'id' })
-    }
-    const goalIdsFinais = new Set([
-      ...serverGoals.filter((g) => !tombstones.includes(g.id)).map((g) => g.id),
-      ...onlyLocalGoals.map((g) => g.id),
-    ])
-    const onlyLocalMovs = localFiltrado.movements.filter(
-      (m) => !serverMovIds.has(m.id) && goalIdsFinais.has(m.goal_id),
-    )
-    if (onlyLocalMovs.length > 0) {
-      await supabase
-        .from('goal_movements')
-        .upsert(onlyLocalMovs.map((m) => movementToRow(user.id, m)), { onConflict: 'id' })
-    }
-
-    const merged: LocalData = {
-      goals: ordenarGoals([
-        ...serverGoals.filter((g) => !tombstones.includes(g.id)),
-        ...onlyLocalGoals,
-      ]),
-      movements: ordenarMovements([
-        ...serverMovements.filter((m) => goalIdsFinais.has(m.goal_id)),
-        ...onlyLocalMovs,
-      ]),
-    }
+    const merged: LocalData = { goals: g.merged, movements: m.merged, phases: p.merged, photos: f.merged }
     writeLocal(user.id, merged)
-    return { ...merged, localOnly: false }
+    return { ...merged, localOnly: false, schemaPending }
   } catch {
-    return { ...localFiltrado, localOnly: true }
+    return { ...localFiltrado, localOnly: true, schemaPending: false }
   }
 }
 
-function comConcluido(goal: Goal, movements: GoalMovement[]): Goal {
-  return { ...goal, concluido: isConcluido(goal, movements) }
+function withConcluido(data: LocalData): LocalData {
+  return {
+    ...data,
+    goals: data.goals.map((g) => ({ ...g, concluido: isConcluido(g, data.movements, data.phases) })),
+  }
 }
 
-/** Guarda (cria ou atualiza) um objetivo e, se dado, um movimento inicial/ajuste. */
+async function pushGoal(user: User, goal: Goal): Promise<boolean> {
+  const { error } = await supabase.from('goals').upsert(goalToRow(user.id, goal), { onConflict: 'id' })
+  if (!error) return true
+  const legacy = await supabase.from('goals').upsert(goalToLegacyRow(user.id, goal), { onConflict: 'id' })
+  return !legacy.error
+}
+async function pushMovement(user: User, m: GoalMovement): Promise<boolean> {
+  const { error } = await supabase.from('goal_movements').upsert(movementToRow(user.id, m), { onConflict: 'id' })
+  if (!error) return true
+  const legacy = await supabase.from('goal_movements').upsert(movementToLegacyRow(user.id, m), { onConflict: 'id' })
+  return !legacy.error
+}
+
+/** Guarda o estado completo localmente e tenta sincronizar as peças alteradas. */
+async function persist(
+  user: User,
+  data: LocalData,
+  sync: (schemaPending: { value: boolean }) => Promise<boolean>,
+  previous: GoalsState,
+): Promise<GoalsState> {
+  const final = withConcluido({
+    goals: byCreated(data.goals),
+    movements: byCreated(data.movements),
+    phases: byCreated(data.phases),
+    photos: byCreated(data.photos),
+  })
+  writeLocal(user.id, final)
+  const schemaPending = { value: previous.schemaPending }
+  try {
+    const ok = await sync(schemaPending)
+    return { ...final, localOnly: !ok, schemaPending: schemaPending.value }
+  } catch {
+    return { ...final, localOnly: true, schemaPending: schemaPending.value }
+  }
+}
+
 export async function saveGoal(
   user: User,
   goal: Goal,
   state: GoalsState,
-  movimentoExtra?: GoalMovement | null,
+  extras?: { movimento?: GoalMovement | null; fasesNovas?: GoalPhase[] },
 ): Promise<GoalsState> {
-  const movements = movimentoExtra
-    ? ordenarMovements([...state.movements.filter((m) => m.id !== movimentoExtra.id), movimentoExtra])
+  const now = new Date().toISOString()
+  const goalFinal = { ...goal, updated_at: now }
+  const movements = extras?.movimento
+    ? [...state.movements.filter((m) => m.id !== extras.movimento!.id), extras.movimento]
     : state.movements
-  const goalFinal = comConcluido(goal, movements)
-  const goals = ordenarGoals([...state.goals.filter((g) => g.id !== goal.id), goalFinal])
-  writeLocal(user.id, { goals, movements })
-  try {
-    const { error } = await supabase
-      .from('goals')
-      .upsert(goalToRow(user.id, goalFinal), { onConflict: 'id' })
-    if (error) return { goals, movements, localOnly: true }
-    if (movimentoExtra) {
-      const { error: movError } = await supabase
-        .from('goal_movements')
-        .upsert(movementToRow(user.id, movimentoExtra), { onConflict: 'id' })
-      if (movError) return { goals, movements, localOnly: true }
-    }
-    return { goals, movements, localOnly: false }
-  } catch {
-    return { goals, movements, localOnly: true }
+  const phases = extras?.fasesNovas?.length
+    ? [...state.phases, ...extras.fasesNovas]
+    : state.phases
+  const data: LocalData = {
+    goals: [...state.goals.filter((g) => g.id !== goal.id), goalFinal],
+    movements,
+    phases,
+    photos: state.photos,
   }
+  return persist(user, data, async (sp) => {
+    const final = withConcluido(data).goals.find((g) => g.id === goal.id)!
+    let ok = await pushGoal(user, final)
+    if (extras?.movimento) ok = (await pushMovement(user, extras.movimento)) && ok
+    if (extras?.fasesNovas?.length) {
+      const { error } = await supabase
+        .from('goal_phases')
+        .upsert(extras.fasesNovas.map((p) => phaseToRow(user.id, p)), { onConflict: 'id' })
+      if (error) sp.value = true
+    }
+    return ok
+  }, state)
 }
 
-/** Regista depósito/levantamento e atualiza o estado concluído do objetivo. */
-export async function addMovement(
-  user: User,
-  movimento: GoalMovement,
-  state: GoalsState,
-): Promise<GoalsState> {
-  const movements = ordenarMovements([...state.movements, movimento])
-  const goals = state.goals.map((g) =>
-    g.id === movimento.goal_id ? comConcluido(g, movements) : g,
-  )
-  writeLocal(user.id, { goals, movements })
-  try {
-    const { error } = await supabase
-      .from('goal_movements')
-      .upsert(movementToRow(user.id, movimento), { onConflict: 'id' })
-    if (error) return { goals, movements, localOnly: true }
-    const goal = goals.find((g) => g.id === movimento.goal_id)
-    if (goal) {
-      await supabase
-        .from('goals')
-        .update({ concluido: goal.concluido })
-        .eq('id', goal.id)
-        .eq('user_id', user.id)
-    }
-    return { goals, movements, localOnly: false }
-  } catch {
-    return { goals, movements, localOnly: true }
-  }
+export async function addMovement(user: User, movimento: GoalMovement, state: GoalsState): Promise<GoalsState> {
+  return saveMovement(user, movimento, state)
 }
 
-/** Apaga um objetivo e os seus movimentos (pendente se o servidor não responder). */
-export async function deleteGoal(
-  user: User,
-  id: string,
-  state: GoalsState,
-): Promise<GoalsState> {
-  const goals = state.goals.filter((g) => g.id !== id)
-  const movements = state.movements.filter((m) => m.goal_id !== id)
-  writeLocal(user.id, { goals, movements })
-  try {
+export async function saveMovement(user: User, movimento: GoalMovement, state: GoalsState): Promise<GoalsState> {
+  const mFinal = { ...movimento, updated_at: new Date().toISOString() }
+  const data: LocalData = {
+    goals: state.goals,
+    movements: [...state.movements.filter((m) => m.id !== mFinal.id), mFinal],
+    phases: state.phases,
+    photos: state.photos,
+  }
+  return persist(user, data, async () => {
+    let ok = await pushMovement(user, mFinal)
+    const goal = withConcluido(data).goals.find((g) => g.id === mFinal.goal_id)
+    if (goal) ok = (await pushGoal(user, goal)) && ok
+    return ok
+  }, state)
+}
+
+export async function deleteMovement(user: User, id: string, state: GoalsState): Promise<GoalsState> {
+  const data: LocalData = { ...state, movements: state.movements.filter((m) => m.id !== id) }
+  return persist(user, data, async () => {
+    const { error } = await supabase.from('goal_movements').delete().eq('id', id).eq('user_id', user.id)
+    if (error) {
+      const tomb = readTombstones(user.id)
+      writeTombstones(user.id, { ...tomb, movements: [...tomb.movements, id] })
+      return false
+    }
+    return true
+  }, state)
+}
+
+export async function savePhase(user: User, phase: GoalPhase, state: GoalsState): Promise<GoalsState> {
+  const pFinal = { ...phase, updated_at: new Date().toISOString() }
+  const data: LocalData = {
+    goals: state.goals,
+    movements: state.movements,
+    phases: [...state.phases.filter((p) => p.id !== pFinal.id), pFinal],
+    photos: state.photos,
+  }
+  return persist(user, data, async (sp) => {
+    const { error } = await supabase.from('goal_phases').upsert(phaseToRow(user.id, pFinal), { onConflict: 'id' })
+    if (error) {
+      sp.value = true
+      return true // fica local até a tabela existir; o resto continua no servidor
+    }
+    const goal = withConcluido(data).goals.find((g) => g.id === pFinal.goal_id)
+    if (goal) await pushGoal(user, goal)
+    return true
+  }, state)
+}
+
+export async function deletePhase(user: User, id: string, state: GoalsState): Promise<GoalsState> {
+  const data: LocalData = { ...state, phases: state.phases.filter((p) => p.id !== id) }
+  return persist(user, data, async (sp) => {
+    const { error } = await supabase.from('goal_phases').delete().eq('id', id).eq('user_id', user.id)
+    if (error) {
+      sp.value = true
+      const tomb = readTombstones(user.id)
+      writeTombstones(user.id, { ...tomb, phases: [...tomb.phases, id] })
+    }
+    return true
+  }, state)
+}
+
+export async function addPhoto(user: User, photo: GoalPhoto, state: GoalsState): Promise<GoalsState> {
+  const data: LocalData = { ...state, photos: [...state.photos, photo] }
+  return persist(user, data, async (sp) => {
+    const { error } = await supabase.from('goal_photos').upsert(photoToRow(user.id, photo), { onConflict: 'id' })
+    if (error) sp.value = true
+    return true
+  }, state)
+}
+
+export async function deletePhoto(user: User, id: string, state: GoalsState): Promise<GoalsState> {
+  const data: LocalData = { ...state, photos: state.photos.filter((p) => p.id !== id) }
+  return persist(user, data, async (sp) => {
+    const { error } = await supabase.from('goal_photos').delete().eq('id', id).eq('user_id', user.id)
+    if (error) {
+      sp.value = true
+      const tomb = readTombstones(user.id)
+      writeTombstones(user.id, { ...tomb, photos: [...tomb.photos, id] })
+    }
+    return true
+  }, state)
+}
+
+export async function deleteGoal(user: User, id: string, state: GoalsState): Promise<GoalsState> {
+  const data: LocalData = {
+    goals: state.goals.filter((g) => g.id !== id),
+    movements: state.movements.filter((m) => m.goal_id !== id),
+    phases: state.phases.filter((p) => p.goal_id !== id),
+    photos: state.photos.filter((p) => p.goal_id !== id),
+  }
+  return persist(user, data, async () => {
     const { error } = await supabase.from('goals').delete().eq('id', id).eq('user_id', user.id)
     if (error) {
-      writeTombstones(user.id, [...readTombstones(user.id), id])
-      return { goals, movements, localOnly: true }
+      const tomb = readTombstones(user.id)
+      writeTombstones(user.id, { ...tomb, goals: [...tomb.goals, id] })
+      return false
     }
-    return { goals, movements, localOnly: false }
-  } catch {
-    writeTombstones(user.id, [...readTombstones(user.id), id])
-    return { goals, movements, localOnly: true }
-  }
+    return true
+  }, state)
 }
 
 export function novoMovimento(
   goalId: string,
   valorCents: number,
   nota: string,
+  tipo: MovementTipo = valorCents >= 0 ? 'deposito' : 'levantamento',
+  autor = '',
 ): GoalMovement {
+  const now = new Date().toISOString()
   return {
-    id: novoId(),
-    goal_id: goalId,
-    valor_cents: valorCents,
-    nota: nota.trim(),
-    created_at: new Date().toISOString(),
+    id: novoId(), goal_id: goalId, valor_cents: valorCents, nota: nota.trim(),
+    created_at: now, tipo, autor, updated_at: now,
   }
+}
+
+export function novaFase(goalId: string, titulo: string, ordem: number): GoalPhase {
+  const now = new Date().toISOString()
+  return {
+    id: novoId(), goal_id: goalId, titulo, descricao: '', estado: 'por_iniciar',
+    prazo: null, valor_cents: null, ordem, created_at: now, updated_at: now,
+  }
+}
+
+export function novoObjetivo(parcial: Partial<Goal> & { nome: string }): Goal {
+  const now = new Date().toISOString()
+  return normalizeGoal({
+    id: novoId(), created_at: now, updated_at: now,
+    data_inicio: now.slice(0, 10), ...parcial,
+  })
 }

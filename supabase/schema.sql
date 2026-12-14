@@ -250,3 +250,137 @@ create policy "own goal movements delete"
   on public.goal_movements for delete
   to authenticated
   using (auth.uid() = user_id);
+
+-- ============================================================
+-- Objetivos v2 (gestor completo): detalhes, fases e fotos
+-- Executar uma vez no painel: SQL Editor → colar → Run.
+-- Depois expor as tabelas novas na Data API (Integrations →
+-- Data API → Exposed tables: goal_phases e goal_photos;
+-- goals e goal_movements já estavam expostas).
+-- Compatível com os objetivos existentes: colunas novas com
+-- defaults. Enquanto não for executado/exposto, a app guarda
+-- os detalhes novos só no dispositivo (fallback local honesto),
+-- continua a gravar os valores principais nas colunas antigas
+-- e sincroniza tudo na entrada seguinte a esta execução.
+-- ============================================================
+
+alter table public.goals
+  add column if not exists categoria text not null default 'Outros',
+  add column if not exists tipo text not null default 'financeiro'
+    check (tipo in ('financeiro', 'etapas', 'pessoal')),
+  add column if not exists prioridade text not null default 'media'
+    check (prioridade in ('baixa', 'media', 'alta')),
+  add column if not exists descricao text not null default '',
+  add column if not exists notas text not null default '',
+  add column if not exists conta text not null default '',
+  add column if not exists data_inicio date,
+  add column if not exists foto_base64 text,
+  add column if not exists estado text not null default 'ativo'
+    check (estado in ('ativo', 'pausado', 'arquivado')),
+  add column if not exists lembrete_dias integer,
+  add column if not exists recorrencia text not null default 'nenhuma'
+    check (recorrencia in ('nenhuma', 'mensal', 'anual'));
+
+-- Objetivo pessoal pode não ter meta financeira (valor 0).
+alter table public.goals drop constraint if exists goals_valor_alvo_cents_check;
+alter table public.goals
+  add constraint goals_valor_alvo_cents_check check (valor_alvo_cents >= 0);
+
+alter table public.goal_movements
+  add column if not exists tipo text not null default 'deposito'
+    check (tipo in ('deposito', 'levantamento', 'gasto', 'ajuste')),
+  add column if not exists autor text not null default '',
+  add column if not exists updated_at timestamptz not null default now();
+
+-- Classifica os movimentos antigos pelo sinal/nota (uma vez).
+update public.goal_movements
+set tipo = case
+  when nota in ('Ajuste manual', 'Valor inicial') then 'ajuste'
+  when valor_cents >= 0 then 'deposito'
+  else 'levantamento'
+end
+where tipo = 'deposito' and (valor_cents < 0 or nota in ('Ajuste manual', 'Valor inicial'));
+
+create table if not exists public.goal_phases (
+  id uuid primary key,
+  goal_id uuid not null references public.goals (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  titulo text not null default '',
+  descricao text not null default '',
+  estado text not null default 'por_iniciar'
+    check (estado in ('por_iniciar', 'em_progresso', 'concluida')),
+  prazo date,
+  valor_cents bigint check (valor_cents is null or valor_cents >= 0),
+  ordem integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists goal_phases_user_goal_idx
+  on public.goal_phases (user_id, goal_id, ordem);
+
+alter table public.goal_phases enable row level security;
+
+drop policy if exists "own goal phases select" on public.goal_phases;
+create policy "own goal phases select"
+  on public.goal_phases for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+drop policy if exists "own goal phases insert" on public.goal_phases;
+create policy "own goal phases insert"
+  on public.goal_phases for insert
+  to authenticated
+  with check (auth.uid() = user_id);
+
+drop policy if exists "own goal phases update" on public.goal_phases;
+create policy "own goal phases update"
+  on public.goal_phases for update
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "own goal phases delete" on public.goal_phases;
+create policy "own goal phases delete"
+  on public.goal_phases for delete
+  to authenticated
+  using (auth.uid() = user_id);
+
+create table if not exists public.goal_photos (
+  id uuid primary key,
+  goal_id uuid not null references public.goals (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  foto_base64 text not null,
+  nota text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists goal_photos_user_goal_idx
+  on public.goal_photos (user_id, goal_id, created_at);
+
+alter table public.goal_photos enable row level security;
+
+drop policy if exists "own goal photos select" on public.goal_photos;
+create policy "own goal photos select"
+  on public.goal_photos for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+drop policy if exists "own goal photos insert" on public.goal_photos;
+create policy "own goal photos insert"
+  on public.goal_photos for insert
+  to authenticated
+  with check (auth.uid() = user_id);
+
+drop policy if exists "own goal photos update" on public.goal_photos;
+create policy "own goal photos update"
+  on public.goal_photos for update
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "own goal photos delete" on public.goal_photos;
+create policy "own goal photos delete"
+  on public.goal_photos for delete
+  to authenticated
+  using (auth.uid() = user_id);
