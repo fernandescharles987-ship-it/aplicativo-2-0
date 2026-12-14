@@ -147,14 +147,14 @@ export const GOAL_ICONS: { chave: string; nome: string }[] = [
 ]
 
 export const GOAL_CORES: { nome: string; valor: string }[] = [
-  { nome: 'Azul-marinho', valor: '#0f4c9c' },
-  { nome: 'Verde', valor: '#067647' },
-  { nome: 'Turquesa', valor: '#0e7490' },
-  { nome: 'Violeta', valor: '#6941c6' },
-  { nome: 'Rosa', valor: '#c11574' },
-  { nome: 'Âmbar', valor: '#b54708' },
-  { nome: 'Vermelho', valor: '#b42318' },
-  { nome: 'Cinzento', valor: '#475467' },
+  { nome: 'Âmbar', valor: '#d9a441' },
+  { nome: 'Verde', valor: '#3e9b74' },
+  { nome: 'Azul', valor: '#6b93c9' },
+  { nome: 'Terracota', valor: '#c96f4a' },
+  { nome: 'Turquesa', valor: '#4aa3a2' },
+  { nome: 'Rosa', valor: '#c97b9b' },
+  { nome: 'Violeta', valor: '#8a7bc9' },
+  { nome: 'Cinzento', valor: '#8a9199' },
 ]
 
 const eur = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' })

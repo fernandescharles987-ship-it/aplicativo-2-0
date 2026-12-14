@@ -2,53 +2,6 @@ import { FormEvent, useState } from 'react'
 import { resetPassword, signIn, signInWithGoogle, signUp } from '../lib/supabase'
 import { BrandMark, Spinner, Wordmark } from '../components/Loading'
 
-/**
- * Ilustração própria «Norte»: céu noturno com a estrela de referência,
- * rota tracejada a subir até ela e horizonte em arcos concêntricos.
- * Sem valores inventados — só direção e progresso.
- */
-function AuthIllustration() {
-  return (
-    <svg className="auth-art" viewBox="0 0 390 240" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">
-      <defs>
-        <radialGradient id="norte-glow" cx="50%" cy="0%" r="85%">
-          <stop offset="0%" stopColor="#16402f" />
-          <stop offset="55%" stopColor="#0a1410" />
-          <stop offset="100%" stopColor="#070a09" />
-        </radialGradient>
-        <linearGradient id="norte-route" x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0%" stopColor="#2ee6a8" stopOpacity=".15" />
-          <stop offset="100%" stopColor="#2ee6a8" />
-        </linearGradient>
-      </defs>
-      <rect width="390" height="240" fill="url(#norte-glow)" />
-      {[
-        [42, 38, 1.6], [96, 22, 1.1], [150, 52, 1.3], [238, 30, 1.1], [322, 46, 1.6],
-        [356, 96, 1.1], [30, 104, 1.1], [282, 84, 1.2], [196, 18, 1], [120, 92, 1],
-      ].map(([x, y, r], i) => (
-        <circle key={i} cx={x} cy={y} r={r} fill="#eafff5" opacity=".55" />
-      ))}
-      {[150, 205, 262, 322].map((r) => (
-        <circle key={r} cx="195" cy="330" r={r} fill="none" stroke="#2ee6a8" strokeOpacity=".13" />
-      ))}
-      <path
-        d="M52 214 C110 196 128 168 168 148 C205 130 222 108 252 78"
-        fill="none" stroke="url(#norte-route)" strokeWidth="2.5"
-        strokeLinecap="round" strokeDasharray="1 7"
-      />
-      <circle cx="52" cy="214" r="4" fill="#070a09" stroke="#2ee6a8" strokeWidth="2" />
-      <g transform="translate(252 58)">
-        <circle r="30" fill="#2ee6a8" opacity=".12" />
-        <circle r="17" fill="#2ee6a8" opacity=".14" />
-        <path d="M0-19c.8 8.6 2.6 12.9 6.6 16.4C2.6 1 1.6 5.6.8 13.5L0 19l-.8-5.5C-1.6 5.6-2.6 1-6.6-2.6-2.6-6.1-.8-10.4 0-19Z" fill="#f4f7f2" />
-        <path d="M0-19c.8 8.6 2.6 12.9 6.6 16.4H-6.6C-2.6-6.1-.8-10.4 0-19Z" fill="#2ee6a8" />
-        <path d="M-19 0c8.6-.8 12.9-2.6 16.4-6.6C1-2.6 5.6-1.6 13.5-.8L19 0l-5.5.8C5.6 1.6 1 2.6-2.6 6.6-6.1 2.6-10.4.8-19 0Z" fill="#f4f7f2" fillOpacity=".85" />
-        <circle r="2" fill="#0a0f0d" />
-      </g>
-    </svg>
-  )
-}
-
 /** «G» multicolor em SVG para o botão Google. */
 function GoogleG() {
   return (
@@ -111,7 +64,6 @@ export default function LoginPage() {
 
   return (
     <section className="auth-screen" aria-label={mode === 'up' ? 'Criar conta' : 'Iniciar sessão'}>
-      <AuthIllustration />
       <div className="auth-body">
         {view === 'form' && (
           <button type="button" className="auth-back" aria-label="Voltar"
@@ -123,7 +75,12 @@ export default function LoginPage() {
           <span className="auth-brand-mark"><BrandMark size={24} /></span>
           <Wordmark />
         </div>
-        <p className="auth-tagline">O teu dinheiro, com rumo</p>
+        {view === 'choices' && (
+          <>
+            <h1 className="auth-title">Iniciar sessão</h1>
+            <p className="auth-subtitle">Continua com a tua conta.</p>
+          </>
+        )}
 
         {view === 'choices' ? (
           <div className="auth-choices">
@@ -135,7 +92,7 @@ export default function LoginPage() {
             </button>
             <button type="button" className="auth-btn auth-btn-ghost" disabled={googleBusy}
               onClick={() => { setMode('in'); setView('form') }}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
                 strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-10 6L2 7" />
               </svg>

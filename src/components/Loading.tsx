@@ -46,28 +46,28 @@ export function WaitingOverlay({ text }: { text: string }) {
 }
 
 /**
- * Marca «Norte»: estrela de quatro pontas — o ponto de referência
- * para onde o dinheiro aponta. Desenhada por nós; usada no login,
- * splash, menu e favicon. Ponta norte em menta luminosa, resto em
- * branco quente, centro vazado.
+ * Marca: um «f» desenhado por nós num quadrado âmbar de cantos
+ * arredondados. Simples e reconhecível em tamanho pequeno; usada
+ * no login, splash, menu e favicon.
  */
 export function BrandMark({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-      <path d="M12 2.2c.55 5.1 1.7 7.6 4.1 9.8-2.4 2.2-3.55 4.7-4.1 9.8-.55-5.1-1.7-7.6-4.1-9.8 2.4-2.2 3.55-4.7 4.1-9.8Z" fill="#f4f7f2" />
-      <path d="M12 2.2c.55 5.1 1.7 7.6 4.1 9.8H7.9c2.4-2.2 3.55-4.7 4.1-9.8Z" fill="#2ee6a8" />
-      <path d="M2.2 12c5.1-.55 7.6-1.7 9.8-4.1 2.2 2.4 4.7 3.55 9.8 4.1-5.1.55-7.6 1.7-9.8 4.1C9.8 13.7 7.3 12.55 2.2 12Z" fill="#f4f7f2" fillOpacity=".82" />
-      <circle cx="12" cy="12" r="1.35" fill="#0a0f0d" />
+      <rect width="24" height="24" rx="6" fill="#d9a441" />
+      <path
+        d="M15.9 5.1c-2.9 0-4.7 1.9-4.7 4.9v1.5H8.5v3.1h2.7v6.3h3.5v-6.3h2.8l.5-3.1h-3.3V10c0-1 .6-1.6 1.7-1.6h1.7V5.3c-.6-.1-1.4-.2-2.2-.2Z"
+        fill="#111417"
+      />
     </svg>
   )
 }
 
 /** Nome do produto na tipografia da marca. */
 export function Wordmark({ className = 'wordmark' }: { className?: string }) {
-  return <strong className={className}>Finanças Pessoais<span className="wordmark-dot" aria-hidden="true">.</span></strong>
+  return <strong className={className}>Finanças Pessoais<span className="wordmark-dot">.</span></strong>
 }
 
-/** Compatibilidade com chamadas antigas; usa a marca atual. */
+/** Compatibilidade: a marca antiga foi substituída pelo «f». */
 export function WalletIcon({ size = 22 }: { size?: number }) {
   return <BrandMark size={size} />
 }

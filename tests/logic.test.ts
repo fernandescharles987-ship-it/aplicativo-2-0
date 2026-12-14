@@ -98,24 +98,4 @@ check('feriados fixos e móveis', () => {
 })
 
 
-/* Pesquisa global */
-import { normalizeSearch, searchScore, rankSearch } from '../src/lib/search'
-check('pesquisa ignora acentos e maiúsculas', () => {
-  assert.equal(normalizeSearch('  Escola de Condução '), 'escola de conducao')
-  assert.ok(searchScore('conducao', 'Escola de condução') > 0)
-  assert.equal(searchScore('xyz', 'Escola de condução'), -1)
-})
-check('pesquisa ordena prefixo acima de contém', () => {
-  const r = rankSearch('carro', [
-    { item: 'comprar um carro', fields: ['comprar um carro'] },
-    { item: 'carro novo', fields: ['carro novo'] },
-    { item: 'viagem', fields: ['viagem'] },
-  ])
-  assert.deepEqual(r, ['carro novo', 'comprar um carro'])
-})
-check('pesquisa com vários termos exige todos', () => {
-  assert.ok(searchScore('escola conducao', 'Escola de condução') > 0)
-  assert.equal(searchScore('escola carro', 'Escola de condução'), -1)
-})
-
 console.log(`\n${passed} testes passaram.`)

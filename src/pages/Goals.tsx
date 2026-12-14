@@ -294,14 +294,14 @@ export default function GoalsPage({ user, onOpenMenu }: Props) {
           <button type="button" className="gcal-icon-btn" aria-label="Voltar aos objetivos"
             onClick={() => setSelectedId(null)}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m14.5 5.5-6.5 6.5 6.5 6.5" />
             </svg>
           </button>
         ) : (
           <button type="button" className="gcal-icon-btn" aria-label="Abrir o menu" onClick={onOpenMenu}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M4 7h16M4 12h16M4 17h16" />
             </svg>
           </button>
@@ -510,17 +510,12 @@ export default function GoalsPage({ user, onOpenMenu }: Props) {
 
           {state.goals.length === 0 ? (
             <section className="goals-empty">
-              <svg className="goals-empty-art" viewBox="0 0 180 110" aria-hidden="true" focusable="false">
-                <rect x="18" y="14" width="144" height="82" rx="16" fill="#101613" stroke="rgba(255,255,255,.14)" />
-                <circle cx="58" cy="55" r="25" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="9" />
-                <path d="M58 30a25 25 0 0 1 22 14" fill="none" stroke="#2ee6a8" strokeWidth="9" strokeLinecap="round" />
-                <path d="M58 44c.4 4.4 1.3 6.6 3.4 8.4-2.1 1.8-3 4-3.4 8.4-.4-4.4-1.3-6.6-3.4-8.4 2.1-1.8 3-4 3.4-8.4Z" fill="#f4f7f2" />
-                <path d="M58 44c.4 4.4 1.3 6.6 3.4 8.4h-6.8c2.1-1.8 3-4 3.4-8.4Z" fill="#2ee6a8" />
-                <rect x="98" y="34" width="42" height="8" rx="4" fill="#f4f7f2" />
-                <rect x="98" y="50" width="30" height="6" rx="3" fill="#5b6f64" />
-                <rect x="98" y="68" width="46" height="7" rx="3.5" fill="rgba(255,255,255,.13)" />
-                <rect x="98" y="68" width="31" height="7" rx="3.5" fill="#2ee6a8" />
-              </svg>
+              <span className="goals-empty-icon" aria-hidden="true">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" fill="currentColor" />
+                </svg>
+              </span>
               <h2>Ainda não tens objetivos</h2>
               <p>Cria o primeiro — juntar dinheiro, tirar a carta, fazer um curso — e planeia as etapas até lá.</p>
               <button type="button" className="goals-primary-btn" onClick={() => setEditor({ goal: null })}>
@@ -1957,7 +1952,7 @@ function NotesTab({
 function IconWrap({ size, children }: { size: number; children: ReactNode }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       {children}
     </svg>
   )

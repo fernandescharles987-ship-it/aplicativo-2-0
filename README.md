@@ -269,80 +269,26 @@ Calendar, sessão) não são dados da conta e ficam locais.
   nome. Para repor: publicar o código dessa branch (build
   `build:pages` + push `main` e `gh-pages` a partir dela) —
   funcionalidades e dados não mudam, é só visual.
-- **«Azulejo»** (4.ª direção, 2026-12-14, liberdade total de
-  cor): branco azulado com grelha de azulejos, azul cobalto e
-  tinta azul profunda, mostarda nos destaques e verde-azulado
-  no progresso; Bricolage Grotesque nos títulos e números;
-  losango de mosaico como marca; cartões brancos com sombra
-  suave azul e filete de mosaico. Substituída pela identidade
-  profissional; continua recuperável no histórico da `main`
-  (commit `d3c234b`).
-- **Profissional** (5.ª direção, 2026-12-14, pedido de
-  Fernandes: «um profissional, como se fosse um site de
-  grandes empresas»): design system sóbrio e rigoroso —
-  neutros frios calibrados, azul-marinho de marca e verde
-  apenas funcional; tipografia do sistema com hierarquia
-  clara e números tabulares; grelha de 4pt, bordas finas,
-  sombras suaves, estados hover/focus/press/disabled e
-  contraste AA; marca própria de três colunas ascendentes.
-  Rejeitada por Fernandes («esforçaste muito pouco») e
-  substituída pela «Norte». Versão própria, sem copiar marca
-  nem layout de terceiros.
-- **«Norte»** (6.ª direção, 2026-12-14, atual na `main`,
-  versão 2.0.0): noite profunda verde-quase-preta, menta
-  luminosa como cor de rumo, branco quente, vidro escuro com
-  fio de luz; marca própria em estrela de quatro pontas e
-  assinatura «O teu dinheiro, com rumo». As duas camadas de
-  CSS antigas foram removidas e substituídas por um só
-  sistema. Produto: Início como centro de comando (hero com
-  total guardado, estado de sincronização, próximo
-  compromisso, ações rápidas, linha do tempo de hoje),
-  pesquisa global (objetivos, eventos e ações), boas-vindas
-  guiadas de primeira utilização, barra de abas flutuante em
-  vidro, transições entre ecrãs e micro-interações com mola
-  suave. Favoritos 1/2 intocados; dados, funcionalidades e
-  regras de sincronização intactos.
-
-## Produto profissional (2026-12-14)
-
-> Nota: a estrutura abaixo mantém-se; o visual e a experiência
-> foram refeitos na direção «Norte» (versão 2.0.0), com centro de
-> comando, pesquisa global e boas-vindas guiadas.
-
-Fernandes clarificou que «100% profissional» não é só design:
-liberdade total para elevar o site a produto de grande empresa.
-O que entrou nesta passagem (versão 1.0.0):
-
-- **Estrutura**: barra de abas fixa (Início, Calendário,
-  Objetivos, Definições) + menu lateral completo; áreas futuras
-  (Relatórios, Contas, Transações, Cartões) marcadas «Em breve»,
-  sem fingir funcionalidades.
-- **Início útil**: saudação, próximos eventos (app + Google
-  Calendar ligado), feriado próximo, objetivos em destaque com
-  progresso, totais, alerta de objetivos em risco e estado de
-  sincronização. Skeletons no carregamento, erro com nova
-  tentativa, atualização automática.
-- **Definições organizadas**: conta/perfil, estado de
-  sincronização, alterar palavra-passe, terminar sessões noutros
-  dispositivos, ligação Google Calendar (desligar), exportar
-  todos os dados em JSON, Privacidade, Termos, Ajuda/FAQ
-  pesquisável e Sobre/versão. Notificações e objetivos
-  partilhados honestamente «em breve».
-- **Feedback e confiança**: toasts, diálogos de confirmação
-  acessíveis, faixa offline, ecrã de recuperação em caso de erro
-  inesperado, páginas de Privacidade/Termos honestas.
-- **Performance**: abas pesadas carregam a pedido
-  (code-splitting); arranque ~132 kB JS + ~15 kB CSS (gzip).
-- **PWA instalável**: manifest, ícones e service worker
-  conservador (rede primeiro na navegação; nunca prende código
-  antigo — a deteção de versão nova continua a mandar).
-- **Qualidade**: `npm test` corre 14 testes da lógica crítica
-  (regras de sincronização, euros pt-PT, reservado vs gasto,
-  simulador, feriados). Acessibilidade: alvos ≥44px, foco
-  visível, skip link, `prefers-reduced-motion`, contraste AA.
-
-Funcionalidades, dados e regras oficiais de sincronização
-intactos; Favoritos 1/2 intocados.
+- **«Azulejo»** (4.ª direção, 2026-12-14): branco azulado,
+  azul cobalto e mostarda; losango de mosaico como marca.
+  Recuperável no histórico da `main` (commit `d3c234b`).
+- **Atual (2026-12-14, última refação pedida por Fernandes)**:
+  estrutura reposta tal como estava aprovada antes das passagens
+  «profissionais» — login, primeiros dados, home em branco com
+  menu lateral (Início, Calendário e Objetivos clicáveis;
+  Relatórios, Contas, Transações, Cartões e Definições visíveis
+  mas sem aba), perfil editável, Calendário e Objetivos. Foram
+  removidos os ecrãs acrescentados sem autorização (Definições
+  funcionais, barra de abas, centro de comando, pesquisa global,
+  boas-vindas guiadas, Ajuda/FAQ, Privacidade/Termos, Sobre,
+  toasts e PWA). Visual novo, contido: escuro neutro,
+  superfícies planas, hairlines, botões principais brancos e um
+  só acento âmbar (progresso, ligações, estados ativos); marca
+  «f» desenhada por nós; tipografia do sistema com números
+  tabulares; um só ficheiro de estilos, sem camadas de
+  identidade empilhadas. Âmbito daqui para a frente: só visual e
+  estruturação do que já existe, passo a passo, sem ecrãs novos
+  sem pedido expresso de Fernandes.
 
 ## Próximos passos
 
