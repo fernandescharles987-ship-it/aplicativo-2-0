@@ -140,6 +140,59 @@ export default function GoalsPage({ user, onOpenMenu }: Props) {
     return () => { active = false }
   }, [user])
 
+  // Sincronização multi-dispositivo sem botão: com a aba aberta, busca
+  // do servidor de 30 em 30 segundos e ao voltar à página/recuperar
+  // internet, refletindo criações/edições/eliminações feitas noutro
+  // dispositivo (a mesma conta em dois telefones). Não mexe enquanto
+  // se está a guardar ou com o editor aberto, e só troca o estado se
+  // algo mudou mesmo (sem piscar a página).
+  const savingRef = useRef('')
+  savingRef.current = saving
+  const editorRef = useRef(editor)
+  editorRef.current = editor
+  const stateRef = useRef(state)
+  stateRef.current = state
+  useEffect(() => {
+    let active = true
+    let inFlight = false
+    const assinatura = (s: GoalsState) =>
+      [
+        s.goals.map((g) => `${g.id}:${g.updated_at}:${g.concluido}`).join(','),
+        s.movements.map((m) => `${m.id}:${m.updated_at}:${m.valor_cents}`).join(','),
+        s.phases.map((p) => `${p.id}:${p.updated_at}:${p.estado}`).join(','),
+        s.photos.map((p) => p.id).join(','),
+        String(s.localOnly),
+        String(s.schemaPending),
+      ].join('|')
+    const sincronizar = () => {
+      if (!active || inFlight || savingRef.current || editorRef.current) return
+      if (document.visibilityState !== 'visible') return
+      inFlight = true
+      fetchGoals(user)
+        .then((loaded) => {
+          if (!active || savingRef.current || editorRef.current) return
+          const atual = stateRef.current
+          if (!atual || assinatura(atual) !== assinatura(loaded)) setState(loaded)
+        })
+        .catch(() => { /* mantém o que está; tenta no próximo ciclo */ })
+        .finally(() => { inFlight = false })
+    }
+    const id = window.setInterval(sincronizar, 30_000)
+    const aoVoltar = () => sincronizar()
+    document.addEventListener('visibilitychange', aoVoltar)
+    window.addEventListener('focus', aoVoltar)
+    window.addEventListener('pageshow', aoVoltar)
+    window.addEventListener('online', aoVoltar)
+    return () => {
+      active = false
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', aoVoltar)
+      window.removeEventListener('focus', aoVoltar)
+      window.removeEventListener('pageshow', aoVoltar)
+      window.removeEventListener('online', aoVoltar)
+    }
+  }, [user])
+
   async function persistir(
     texto: string,
     acao: (atual: GoalsState) => Promise<GoalsState>,

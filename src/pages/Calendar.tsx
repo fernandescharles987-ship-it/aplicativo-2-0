@@ -208,6 +208,50 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
     }
   }, [user])
 
+  // Sincronização multi-dispositivo dos eventos da app, sem botão:
+  // de 30 em 30 segundos e ao voltar à página/recuperar internet,
+  // reflete criações/edições/eliminações feitas noutro dispositivo
+  // com a mesma conta. Não mexe com o editor aberto nem a guardar,
+  // e só troca o estado se algo mudou mesmo.
+  const editorRef = useRef(editor)
+  editorRef.current = editor
+  const busyRef = useRef(busyText)
+  busyRef.current = busyText
+  const eventsRef = useRef(events)
+  eventsRef.current = events
+  useEffect(() => {
+    let active = true
+    let inFlight = false
+    const assinatura = (evs: CalEvent[]) =>
+      evs.map((e) => `${e.id}:${e.updated_at ?? ''}:${e.titulo}:${e.data_inicio}:${e.concluida}`).join(',')
+    const sincronizar = () => {
+      if (!active || inFlight || editorRef.current || busyRef.current) return
+      if (document.visibilityState !== 'visible') return
+      inFlight = true
+      fetchEvents(user)
+        .then(({ events: evs, localOnly: local }) => {
+          if (!active || editorRef.current || busyRef.current) return
+          if (assinatura(eventsRef.current) !== assinatura(evs)) setEvents(evs)
+          setLocalOnly(local)
+        })
+        .catch(() => { /* mantém o que está; tenta no próximo ciclo */ })
+        .finally(() => { inFlight = false })
+    }
+    const id = window.setInterval(sincronizar, 30_000)
+    document.addEventListener('visibilitychange', sincronizar)
+    window.addEventListener('focus', sincronizar)
+    window.addEventListener('pageshow', sincronizar)
+    window.addEventListener('online', sincronizar)
+    return () => {
+      active = false
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', sincronizar)
+      window.removeEventListener('focus', sincronizar)
+      window.removeEventListener('pageshow', sincronizar)
+      window.removeEventListener('online', sincronizar)
+    }
+  }, [user])
+
   useEffect(() => {
     try {
       window.localStorage.setItem(FILTROS_KEY, JSON.stringify(filtros))
