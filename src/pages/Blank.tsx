@@ -5,6 +5,7 @@ import type { ProfileData } from '../lib/profile'
 import { Spinner, WaitingOverlay, waitMinimum } from '../components/Loading'
 import ProfileSetupPage from './ProfileSetup'
 import CalendarPage from './Calendar'
+import GoalsPage from './Goals'
 
 interface Props {
   user: User
@@ -12,7 +13,7 @@ interface Props {
   onProfileChange: (profile: ProfileData) => void
 }
 
-type View = 'home' | 'profile' | 'calendar'
+type View = 'home' | 'profile' | 'calendar' | 'goals'
 
 interface MenuItem {
   label: string
@@ -22,7 +23,7 @@ interface MenuItem {
 /**
  * Opções visíveis no menu, como na referência. Por agora ainda não têm
  * aba/página: ficam presentes mas não clicáveis. «Início» navega para a
- * página em branco atual, «Calendário» abre a página do mês e o perfil
+ * página em branco atual, «Calendário» e «Objetivos» abrem as suas abas e o perfil
  * no topo abre a página de perfil. Depois alteramos, passo a passo.
  */
 const MENU_ITEMS: MenuItem[] = [
@@ -30,13 +31,12 @@ const MENU_ITEMS: MenuItem[] = [
   { label: 'Contas', icon: <IconWallet /> },
   { label: 'Transações', icon: <IconSwap /> },
   { label: 'Cartões', icon: <IconCard /> },
-  { label: 'Objetivos', icon: <IconTarget /> },
 ]
 
 /**
  * Página em branco após o login (o «home» por agora), com botão de menu.
  * O menu lateral mostra o perfil clicável no topo, as opções do
- * aplicativo (ainda sem aba, exceto Início e Calendário) e «Sair» no fundo.
+ * aplicativo (ainda sem aba, exceto Início, Calendário e Objetivos) e «Sair» no fundo.
  */
 export default function BlankPage({ user, profile, onProfileChange }: Props) {
   const [view, setView] = useState<View>('home')
@@ -44,6 +44,7 @@ export default function BlankPage({ user, profile, onProfileChange }: Props) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [openingCalendar, setOpeningCalendar] = useState(false)
+  const [openingGoals, setOpeningGoals] = useState(false)
   const [error, setError] = useState('')
   const closeTimer = useRef<number | null>(null)
 
@@ -91,6 +92,15 @@ export default function BlankPage({ user, profile, onProfileChange }: Props) {
     setOpeningCalendar(false)
   }
 
+  async function goGoals() {
+    closeMenu()
+    if (view === 'goals') return
+    setOpeningGoals(true)
+    await waitMinimum(Date.now())
+    setView('goals')
+    setOpeningGoals(false)
+  }
+
   useEffect(() => {
     if (!menuMounted) return
     function onKey(e: KeyboardEvent) {
@@ -134,7 +144,7 @@ export default function BlankPage({ user, profile, onProfileChange }: Props) {
 
   return (
     <div className="blank-page">
-      {view !== 'calendar' && (
+      {view !== 'calendar' && view !== 'goals' && (
       <button
         type="button"
         className="menu-button"
@@ -154,6 +164,8 @@ export default function BlankPage({ user, profile, onProfileChange }: Props) {
           {error}
         </p>
       )}
+
+      {view === 'goals' && <GoalsPage user={user} onOpenMenu={openMenu} />}
 
       {view === 'calendar' && (
         <CalendarPage
@@ -231,6 +243,18 @@ export default function BlankPage({ user, profile, onProfileChange }: Props) {
                 <Chevron />
               </button>
 
+              <button
+                type="button"
+                className={`drawer-item${view === 'goals' ? ' drawer-item-active' : ''}`}
+                aria-current={view === 'goals' ? 'page' : undefined}
+                disabled={signingOut || openingGoals}
+                onClick={goGoals}
+              >
+                <span className="drawer-item-icon"><IconTarget /></span>
+                <span className="drawer-item-label">Objetivos</span>
+                <Chevron />
+              </button>
+
               {MENU_ITEMS.map((item) => (
                 <div
                   key={item.label}
@@ -278,6 +302,7 @@ export default function BlankPage({ user, profile, onProfileChange }: Props) {
       )}
 
       {openingCalendar && <WaitingOverlay text="A abrir o calendário…" />}
+      {openingGoals && <WaitingOverlay text="A abrir os objetivos…" />}
       {signingOut && <WaitingOverlay text="A sair…" />}
     </div>
   )

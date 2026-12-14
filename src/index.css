@@ -624,3 +624,131 @@ div.gcal-card{cursor:pointer}
   font-weight:700;text-decoration:none;
 }
 .gcal-sheet-row .gcal-google-mark{margin-right:8px;vertical-align:-6px}
+
+/* ===== Aba Objetivos ===== */
+.goals-page{
+  min-height:100dvh;background:var(--bg);color:var(--text);display:flex;flex-direction:column;
+  padding-top:env(safe-area-inset-top);overflow-x:hidden;
+}
+.goals-header{
+  display:flex;align-items:center;gap:4px;padding:8px 10px;flex:0 0 auto;
+  background:linear-gradient(180deg,#1e1745,#17122e);border-bottom:1px solid rgba(255,255,255,.06);
+}
+.goals-header h1{font-size:1.28rem;font-weight:550;margin:0;padding:6px 8px;letter-spacing:-.01em}
+.goals-main{
+  flex:1;width:100%;max-width:560px;margin:0 auto;
+  padding:16px 16px calc(112px + env(safe-area-inset-bottom));
+}
+.goals-main .gcal-local-note{border-radius:13px;margin-bottom:14px}
+.goals-notice{
+  background:rgba(34,199,154,.16);border:1px solid rgba(34,199,154,.5);color:#c9f5e4;
+  border-radius:13px;padding:12px 14px;margin:0 0 14px;font-size:.94rem;
+}
+.goals-summary{
+  background:linear-gradient(135deg,#4c1d95,#2a1b5e 60%,var(--surface));
+  border:1px solid rgba(167,139,250,.35);border-radius:22px;padding:20px;
+  display:flex;flex-direction:column;gap:3px;
+  box-shadow:0 16px 38px rgba(76,29,149,.4);
+}
+.goals-summary-label{color:var(--violet-light);font-size:.86rem;font-weight:650}
+.goals-summary-value{font-size:2rem;letter-spacing:-.02em;line-height:1.15}
+.goals-summary-sub{color:#d9d2f2;font-size:.92rem}
+.goals-summary-percent{color:var(--violet-light);font-size:.86rem;font-weight:650;margin-top:2px}
+.goals-progress{
+  display:block;height:9px;border-radius:999px;background:rgba(255,255,255,.14);
+  overflow:hidden;margin:10px 0 2px;
+}
+.goals-progress>span{
+  display:block;height:100%;border-radius:999px;min-width:0;
+  background:linear-gradient(90deg,#a855f7,#8b5cf6);
+  transition:width .35s ease;
+}
+.goals-progress-large{height:12px}
+.goals-empty{
+  margin-top:18px;background:var(--surface);border:1px dashed rgba(167,139,250,.45);
+  border-radius:22px;padding:30px 22px;text-align:center;
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+}
+.goals-empty-icon{
+  width:68px;height:68px;border-radius:50%;color:var(--violet-light);
+  background:rgba(139,92,246,.2);display:flex;align-items:center;justify-content:center;
+}
+.goals-empty h2{margin:6px 0 0;font-size:1.18rem}
+.goals-empty p{margin:0;color:var(--muted);font-size:.94rem;line-height:1.45}
+.goals-primary-btn{
+  min-height:52px;border:0;border-radius:14px;cursor:pointer;padding:13px 26px;margin-top:12px;
+  background:linear-gradient(135deg,#a855f7,#6d28d9);color:#fff;font-weight:700;font-size:1rem;
+  box-shadow:0 12px 28px rgba(124,58,237,.45);
+}
+.goals-primary-btn:active{transform:scale(.98)}
+.goals-primary-btn:disabled{opacity:.65;cursor:wait}
+.goals-list{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-direction:column;gap:12px}
+.goal-card{
+  width:100%;display:flex;gap:14px;align-items:flex-start;text-align:left;cursor:pointer;
+  background:var(--surface);border:1px solid rgba(167,139,250,.2);border-radius:20px;
+  padding:17px;color:var(--text);
+}
+.goal-card:active{background:var(--surface-2)}
+.goal-card-done{border-color:rgba(34,199,154,.55)}
+.goal-icon{
+  flex:0 0 auto;width:52px;height:52px;border-radius:16px;
+  display:flex;align-items:center;justify-content:center;
+}
+.goal-icon-large{width:62px;height:62px;border-radius:19px}
+.goal-card-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.goal-card-top{display:flex;align-items:center;gap:10px;min-width:0}
+.goal-card-top strong{flex:1;min-width:0;font-size:1.05rem;overflow-wrap:anywhere}
+.goal-percent{color:var(--violet-light);font-weight:750;flex:0 0 auto}
+.goal-badge-done{
+  flex:0 0 auto;background:rgba(34,199,154,.2);color:#7ee8c3;border-radius:999px;
+  padding:4px 10px;font-size:.8rem;font-weight:750;
+}
+.goal-amounts{color:#d9d2f2;font-size:.95rem}
+.goal-amounts strong{color:#fff}
+.goal-meta{color:var(--muted);font-size:.88rem;margin:4px 0 0}
+.goals-sheet-title{font-size:1.35rem;margin:4px 0 8px}
+.goals-field{display:flex;flex-direction:column;gap:7px;margin-top:16px;min-width:0}
+.goals-field>span{color:#d9d2f2;font-size:.92rem;font-weight:600}
+.goals-field input{
+  width:100%;max-width:100%;min-width:0;min-height:52px;border:1px solid rgba(255,255,255,.14);
+  border-radius:13px;padding:12px 14px;background:#221a42;color:var(--text);
+  color-scheme:dark;font-size:1rem;
+}
+.goals-field input::placeholder{color:#8d84ad}
+.goals-field input:focus{outline:none;border-color:#a78bfa}
+.goals-field input[type="date"]{appearance:none;-webkit-appearance:none}
+.goals-choices{display:flex;gap:9px;flex-wrap:wrap}
+.goals-icon-choice{
+  width:50px;height:50px;border-radius:15px;cursor:pointer;
+  border:1px solid rgba(255,255,255,.16);background:#221a42;color:#d9d2f2;
+  display:flex;align-items:center;justify-content:center;padding:0;
+}
+.goals-icon-choice:active{transform:scale(.96)}
+.goals-choice-active{background:rgba(139,92,246,.26)}
+.goals-edit-btn{
+  min-height:44px;border:1px solid rgba(167,139,250,.5);border-radius:999px;cursor:pointer;
+  background:transparent;color:var(--violet-light);padding:9px 20px;font-weight:700;font-size:.95rem;
+}
+.goals-edit-btn:disabled{opacity:.65;cursor:wait}
+.goal-detail-head{display:flex;align-items:center;gap:14px;margin-top:6px;min-width:0}
+.goal-detail-head h2{margin:0;font-size:1.4rem;overflow-wrap:anywhere}
+.goal-detail-head p{margin:3px 0 0;color:var(--muted);font-size:.92rem}
+.goal-detail-amounts{font-size:1.08rem;color:#d9d2f2;margin:18px 0 4px}
+.goal-detail-amounts strong{font-size:1.5rem;color:#fff;letter-spacing:-.01em}
+.goals-movement-btn{width:100%;margin-top:20px}
+.goals-history-title{font-size:1.05rem;margin:26px 0 8px}
+.goals-history{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.goals-history li{
+  display:flex;align-items:center;gap:12px;padding:12px 2px;
+  border-bottom:1px solid rgba(255,255,255,.07);min-width:0;
+}
+.goals-history-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.goals-history-text strong{font-weight:600;overflow-wrap:anywhere}
+.goals-history-text small{color:var(--muted);font-size:.82rem}
+.goals-history-in{color:#7ee8c3;flex:0 0 auto}
+.goals-history-out{color:#f2a7c3;flex:0 0 auto}
+
+@media (prefers-reduced-motion:reduce){
+  .goals-progress>span{transition:none}
+  .goals-primary-btn:active,.goals-icon-choice:active{transform:none}
+}

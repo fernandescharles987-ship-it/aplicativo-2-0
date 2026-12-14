@@ -139,3 +139,114 @@ alter table public.calendar_events
 create index if not exists calendar_events_user_google_idx
   on public.calendar_events (user_id, google_event_id)
   where google_event_id is not null;
+
+-- ============================================================
+-- Objetivos (aba Objetivos): metas de poupança + movimentos
+-- Executar uma vez no painel: SQL Editor → colar → Run.
+-- Depois expor as tabelas na Data API (Integrations → Data API
+-- → Exposed tables: goals e goal_movements).
+-- Enquanto não for executado/exposto, a app guarda os objetivos
+-- só no dispositivo (fallback local) e sincroniza na entrada
+-- seguinte. Valores em cêntimos; movimentos com sinal
+-- (positivo = depósito, negativo = levantamento).
+-- ============================================================
+
+create table if not exists public.goals (
+  id uuid primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  nome text not null default '',
+  valor_alvo_cents bigint not null check (valor_alvo_cents > 0),
+  data_alvo date,
+  icone text not null default 'alvo',
+  cor text not null default '#8b5cf6',
+  concluido boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists goals_user_idx
+  on public.goals (user_id, created_at);
+
+alter table public.goals enable row level security;
+
+-- Cada utilizador só vê e altera os seus próprios objetivos.
+drop policy if exists "own goals select" on public.goals;
+create policy "own goals select"
+  on public.goals for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+drop policy if exists "own goals insert" on public.goals;
+create policy "own goals insert"
+  on public.goals for insert
+  to authenticated
+  with check (auth.uid() = user_id);
+
+drop policy if exists "own goals update" on public.goals;
+create policy "own goals update"
+  on public.goals for update
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "own goals delete" on public.goals;
+create policy "own goals delete"
+  on public.goals for delete
+  to authenticated
+  using (auth.uid() = user_id);
+
+-- updated_at automático
+create or replace function public.goals_touch_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists goals_touch_updated_at on public.goals;
+create trigger goals_touch_updated_at
+  before update on public.goals
+  for each row execute function public.goals_touch_updated_at();
+
+create table if not exists public.goal_movements (
+  id uuid primary key,
+  goal_id uuid not null references public.goals (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  valor_cents bigint not null check (valor_cents <> 0),
+  nota text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists goal_movements_user_goal_idx
+  on public.goal_movements (user_id, goal_id, created_at);
+
+alter table public.goal_movements enable row level security;
+
+-- Cada utilizador só vê e altera os seus próprios movimentos.
+drop policy if exists "own goal movements select" on public.goal_movements;
+create policy "own goal movements select"
+  on public.goal_movements for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+drop policy if exists "own goal movements insert" on public.goal_movements;
+create policy "own goal movements insert"
+  on public.goal_movements for insert
+  to authenticated
+  with check (auth.uid() = user_id);
+
+drop policy if exists "own goal movements update" on public.goal_movements;
+create policy "own goal movements update"
+  on public.goal_movements for update
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "own goal movements delete" on public.goal_movements;
+create policy "own goal movements delete"
+  on public.goal_movements for delete
+  to authenticated
+  using (auth.uid() = user_id);

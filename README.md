@@ -66,6 +66,15 @@ npm run preview   # http://localhost:4174
   abaixo). Eventos criados/editados/apagados na app com
   «Guardar também no Google Calendar» aparecem, mudam e
   desaparecem também no Google (`google_event_id` por evento).
+- **Aba Objetivos**: metas de poupança com nome, ícone/cor,
+  valor alvo e data alvo opcional, barra de progresso, falta
+  quanto, depósitos/levantamentos com nota e histórico por
+  objetivo; resumo do total guardado/alvos. Tabelas `goals` e
+  `goal_movements` no Supabase novo (valores em cêntimos, RLS
+  por utilizador; SQL em `supabase/schema.sql` — executar e
+  expor na Data API). Enquanto as tabelas não existirem/
+  estiverem expostas, guarda só no dispositivo e sincroniza
+  na entrada seguinte. Começa vazio, sem dados inventados.
 - Login Google via Supabase OAuth: botão ligado, mas o
   fornecedor ainda não está configurado no painel do projeto
   novo. É separado da ligação ao Google Calendar.
