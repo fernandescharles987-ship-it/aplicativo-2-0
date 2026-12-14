@@ -3,17 +3,19 @@ import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import { fetchProfile, initialProfile, type ProfileData } from './lib/profile'
 import LoginPage from './pages/Login'
-import BlankPage from './pages/Blank'
+import AppShell from './pages/AppShell'
 import ProfileSetupPage from './pages/ProfileSetup'
 import ResetPasswordPage from './pages/ResetPassword'
 import { SplashScreen, waitMinimum } from './components/Loading'
+import { ToastProvider } from './components/Feedback'
+import ErrorBoundary from './components/ErrorBoundary'
 
 type ProfileState =
   | { status: 'loading' }
   | { status: 'needed'; initial: ProfileData }
   | { status: 'complete'; profile: ProfileData }
 
-export default function App() {
+function AppInner() {
   const [session, setSession] = useState<Session | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [recovery, setRecovery] = useState(() => window.location.hash.includes('type=recovery'))
@@ -150,7 +152,7 @@ export default function App() {
     )
   }
   return (
-    <BlankPage
+    <AppShell
       user={user}
       profile={profile.profile}
       profileAviso={profileAviso}
@@ -159,5 +161,15 @@ export default function App() {
         setProfile({ status: 'complete', profile: saved })
       }}
     />
+  )
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <ToastProvider>
+        <AppInner />
+      </ToastProvider>
+    </ErrorBoundary>
   )
 }

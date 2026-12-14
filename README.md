@@ -288,6 +288,43 @@ Calendar, sessão) não são dados da conta e ficam locais.
   É a identidade atual na `main`. Versão própria, sem copiar
   marca nem layout de terceiros.
 
+## Produto profissional (2026-12-14)
+
+Fernandes clarificou que «100% profissional» não é só design:
+liberdade total para elevar o site a produto de grande empresa.
+O que entrou nesta passagem (versão 1.0.0):
+
+- **Estrutura**: barra de abas fixa (Início, Calendário,
+  Objetivos, Definições) + menu lateral completo; áreas futuras
+  (Relatórios, Contas, Transações, Cartões) marcadas «Em breve»,
+  sem fingir funcionalidades.
+- **Início útil**: saudação, próximos eventos (app + Google
+  Calendar ligado), feriado próximo, objetivos em destaque com
+  progresso, totais, alerta de objetivos em risco e estado de
+  sincronização. Skeletons no carregamento, erro com nova
+  tentativa, atualização automática.
+- **Definições organizadas**: conta/perfil, estado de
+  sincronização, alterar palavra-passe, terminar sessões noutros
+  dispositivos, ligação Google Calendar (desligar), exportar
+  todos os dados em JSON, Privacidade, Termos, Ajuda/FAQ
+  pesquisável e Sobre/versão. Notificações e objetivos
+  partilhados honestamente «em breve».
+- **Feedback e confiança**: toasts, diálogos de confirmação
+  acessíveis, faixa offline, ecrã de recuperação em caso de erro
+  inesperado, páginas de Privacidade/Termos honestas.
+- **Performance**: abas pesadas carregam a pedido
+  (code-splitting); arranque ~132 kB JS + ~15 kB CSS (gzip).
+- **PWA instalável**: manifest, ícones e service worker
+  conservador (rede primeiro na navegação; nunca prende código
+  antigo — a deteção de versão nova continua a mandar).
+- **Qualidade**: `npm test` corre 11 testes da lógica crítica
+  (regras de sincronização, euros pt-PT, reservado vs gasto,
+  simulador, feriados). Acessibilidade: alvos ≥44px, foco
+  visível, skip link, `prefers-reduced-motion`, contraste AA.
+
+Funcionalidades, dados e regras oficiais de sincronização
+intactos; Favoritos 1/2 intocados.
+
 ## Próximos passos
 
 1. Testar no iPhone: editar no Google Calendar do telefone e
