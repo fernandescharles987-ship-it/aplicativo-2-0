@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { signOut } from '../lib/supabase'
-import { Spinner, WaitingOverlay } from '../components/Loading'
+import { Spinner, WaitingOverlay, waitMinimum } from '../components/Loading'
 
 /**
  * Página em branco após o login.
@@ -14,7 +14,11 @@ export default function BlankPage() {
   async function handleSignOut() {
     setError('')
     setSigningOut(true)
+    const startedAt = Date.now()
     try {
+      // Véu «A sair…» visível um mínimo antes de terminar a sessão
+      // (depois disso o App volta logo ao login).
+      await waitMinimum(startedAt)
       await signOut()
       // O App deteta a sessão terminada e volta ao login.
     } catch (err) {

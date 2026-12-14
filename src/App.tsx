@@ -6,7 +6,7 @@ import LoginPage from './pages/Login'
 import BlankPage from './pages/Blank'
 import ProfileSetupPage from './pages/ProfileSetup'
 import ResetPasswordPage from './pages/ResetPassword'
-import { SplashScreen } from './components/Loading'
+import { SplashScreen, waitMinimum } from './components/Loading'
 
 type ProfileState =
   | { status: 'loading' }
@@ -64,13 +64,18 @@ export default function App() {
     profileUserRef.current = user.id
     let active = true
     setProfile({ status: 'loading' })
+    const startedAt = Date.now()
     fetchProfile(user)
-      .then(({ profile: existing }) => {
+      .then(async ({ profile: existing }) => {
+        // «A preparar a tua conta…» fica visível um mínimo, mesmo que
+        // a verificação do perfil responda de imediato.
+        await waitMinimum(startedAt)
         if (!active) return
         if (existing?.perfil_completo) setProfile({ status: 'complete' })
         else setProfile({ status: 'needed', initial: initialProfile(user, existing) })
       })
-      .catch(() => {
+      .catch(async () => {
+        await waitMinimum(startedAt)
         if (!active) return
         setProfile({ status: 'needed', initial: initialProfile(user, null) })
       })

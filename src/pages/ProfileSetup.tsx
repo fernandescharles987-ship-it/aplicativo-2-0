@@ -1,7 +1,8 @@
 import { ChangeEvent, FormEvent, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { saveProfile, type Genero, type ProfileData } from '../lib/profile'
-import { Spinner, WaitingOverlay, WalletIcon } from '../components/Loading'
+import { signOut } from '../lib/supabase'
+import { Spinner, WaitingOverlay, waitMinimum, WalletIcon } from '../components/Loading'
 
 const MAX_FOTO_BYTES = 200 * 1024
 
@@ -43,6 +44,7 @@ export default function ProfileSetupPage({ user, initial, onDone }: Props) {
   const [foto, setFoto] = useState<string | null>(initial.foto_base64 ?? initial.foto_url)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
   const [fotoBusy, setFotoBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -80,6 +82,7 @@ export default function ProfileSetupPage({ user, initial, onDone }: Props) {
     if (!genero) { setError('Seleciona o género.'); return }
 
     setBusy(true)
+    const startedAt = Date.now()
     try {
       await saveProfile(user, {
         nome: nome.trim(),
@@ -89,21 +92,48 @@ export default function ProfileSetupPage({ user, initial, onDone }: Props) {
         foto_base64: foto && foto.startsWith('data:') ? foto : null,
         perfil_completo: true,
       })
+      // Véu «A guardar o teu perfil…» visível um mínimo.
+      await waitMinimum(startedAt)
       onDone()
     } catch {
+      await waitMinimum(startedAt)
       setError('Não foi possível guardar o perfil. Tenta outra vez.')
       setBusy(false)
+    }
+  }
+
+  async function handleSignOut() {
+    setError('')
+    setSigningOut(true)
+    const startedAt = Date.now()
+    try {
+      // Véu «A sair…» visível um mínimo antes de terminar a sessão
+      // (depois disso o App volta logo ao login).
+      await waitMinimum(startedAt)
+      await signOut()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível sair. Tenta outra vez.')
+      setSigningOut(false)
     }
   }
 
   return (
     <section className="auth-screen" aria-label="Criar o teu perfil">
       <div className="auth-body profile-body">
+        <button
+          type="button"
+          className="profile-signout"
+          disabled={busy || signingOut}
+          onClick={handleSignOut}
+        >
+          {signingOut ? <Spinner label="A sair…" /> : null}
+          {signingOut ? 'A sair…' : 'Sair'}
+        </button>
         <div className="auth-brand">
           <span className="auth-brand-mark"><WalletIcon size={22} /></span>
           <strong>Finanças Pessoais</strong>
         </div>
-        <form className="auth-form" onSubmit={submit} aria-busy={busy}>
+        <form className="auth-form" onSubmit={submit} aria-busy={busy || signingOut}>
           <h2>Cria o teu perfil</h2>
           <p className="profile-intro">Só desta vez: os teus primeiros dados.</p>
 
@@ -112,7 +142,7 @@ export default function ProfileSetupPage({ user, initial, onDone }: Props) {
               type="button"
               className="profile-photo-btn"
               aria-label={foto ? 'Mudar a foto de perfil' : 'Adicionar foto de perfil'}
-              disabled={busy || fotoBusy}
+              disabled={busy || signingOut || fotoBusy}
               onClick={() => fileRef.current?.click()}
             >
               {fotoBusy ? (
@@ -145,7 +175,7 @@ export default function ProfileSetupPage({ user, initial, onDone }: Props) {
             id="profile-name"
             className="input"
             value={nome}
-            disabled={busy}
+            disabled={busy || signingOut}
             onChange={(e) => setNome(e.target.value)}
             autoComplete="name"
             placeholder="O teu nome"
@@ -158,7 +188,7 @@ export default function ProfileSetupPage({ user, initial, onDone }: Props) {
             type="date"
             value={dataNascimento}
             max={hoje}
-            disabled={busy}
+            disabled={busy || signingOut}
             onChange={(e) => setDataNascimento(e.target.value)}
             autoComplete="bday"
           />
@@ -168,7 +198,7 @@ export default function ProfileSetupPage({ user, initial, onDone }: Props) {
             id="profile-gender"
             className="input profile-select"
             value={genero}
-            disabled={busy}
+            disabled={busy || signingOut}
             onChange={(e) => setGenero(e.target.value as Genero | '')}
           >
             <option value="" disabled>Seleciona…</option>
@@ -179,13 +209,14 @@ export default function ProfileSetupPage({ user, initial, onDone }: Props) {
           </select>
 
           {error && <p className="error" role="alert">{error}</p>}
-          <button className="auth-btn auth-btn-primary" disabled={busy || fotoBusy}>
+          <button className="auth-btn auth-btn-primary" disabled={busy || signingOut || fotoBusy}>
             {busy && <Spinner label="A guardar…" />}
             {busy ? 'A guardar…' : 'Guardar e continuar'}
           </button>
         </form>
       </div>
       {busy && <WaitingOverlay text="A guardar o teu perfil…" />}
+      {signingOut && <WaitingOverlay text="A sair…" />}
     </section>
   )
 }

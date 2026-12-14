@@ -2,6 +2,21 @@ export function Spinner({ label }: { label: string }) {
   return <span className="spinner" role="status" aria-label={label} />
 }
 
+/** Duração mínima visível dos ecrãs/véus de espera (ms). */
+export const MIN_WAIT_MS = 700
+
+/**
+ * Garante que um efeito de espera fica visível pelo menos `minimumMs`
+ * desde `startedAt` (Date.now()), sem atrasar além disso: se o trabalho
+ * real demorar mais, não acrescenta espera nenhuma. As animações em si
+ * respeitam prefers-reduced-motion no CSS.
+ */
+export function waitMinimum(startedAt: number, minimumMs: number = MIN_WAIT_MS): Promise<void> {
+  const remaining = minimumMs - (Date.now() - startedAt)
+  if (remaining <= 0) return Promise.resolve()
+  return new Promise((resolve) => setTimeout(resolve, remaining))
+}
+
 /**
  * Ecrã de espera com a marca — usado ao abrir a app, ao passar do login
  * para dentro e enquanto dados carregam. Nunca página branca vazia

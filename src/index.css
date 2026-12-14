@@ -42,11 +42,11 @@ button,input{font:inherit}
 .auth-btn-primary{background:linear-gradient(135deg,#2b63e7,#1743b8);color:#fff;box-shadow:0 12px 28px rgba(23,67,184,.4);margin-top:18px}
 .auth-alt{text-align:center;color:rgba(255,255,255,.72);margin:16px 0 0;font-size:.94rem}
 .auth-alt button{border:0;background:transparent;color:#fff;font-weight:700;cursor:pointer;min-height:44px;padding:8px 2px;font-size:.94rem}
-.auth-form{display:grid}
+.auth-form{display:grid;grid-template-columns:minmax(0,1fr)}
 .auth-form h2{text-align:center;font-size:1.18rem;margin:0 0 8px}
 .auth-form label{color:rgba(255,255,255,.78);font-size:.9rem;margin:12px 0 6px}
 .auth-form .input{
-  width:100%;min-height:52px;padding:12px 14px;
+  width:100%;max-width:100%;min-width:0;min-height:52px;padding:12px 14px;
   background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:13px;
 }
 .auth-form .input::placeholder{color:rgba(255,255,255,.45)}
@@ -140,7 +140,21 @@ button,input{font:inherit}
 .profile-photo-label{color:#7be3b0;font-size:.9rem;font-weight:600}
 .profile-select{appearance:none;-webkit-appearance:none}
 .profile-select option{color:#17202b}
-.auth-form input[type="date"].input{color-scheme:dark}
+/* iOS: o input de data tem largura intrínseca que ultrapassa o ecrã;
+   forçar a caber na coluna com as margens, sem scroll horizontal. */
+.auth-form input[type="date"].input{
+  color-scheme:dark;appearance:none;-webkit-appearance:none;
+  width:100%;max-width:100%;min-width:0;
+}
+.auth-form input[type="date"].input::-webkit-date-and-time-value{text-align:left}
+.profile-signout{
+  position:absolute;top:calc(14px + env(safe-area-inset-top));right:16px;z-index:2;
+  min-height:44px;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:9px 16px;cursor:pointer;
+  background:rgba(255,255,255,.1);color:rgba(255,255,255,.85);font-weight:600;font-size:.92rem;
+  display:inline-flex;align-items:center;gap:8px;
+}
+.profile-signout:active{background:rgba(255,255,255,.18)}
+.profile-signout:disabled{opacity:.65;cursor:wait}
 .visually-hidden{
   position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;
 }
