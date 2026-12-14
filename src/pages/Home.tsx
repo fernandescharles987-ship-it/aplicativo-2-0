@@ -14,7 +14,7 @@ import {
   type GoalsState,
 } from '../lib/goals'
 import { getStoredGoogleToken, fetchGoogleEvents, wasGoogleConnected } from '../lib/googleCalendar'
-import { IconCalendar, IconChevron, IconMenu, IconSync, IconTarget } from '../components/Icons'
+import { IconArrowUpRight, IconCalendar, IconChevron, IconMenu, IconPlus, IconSearch, IconSync, IconTarget } from '../components/Icons'
 import { Spinner } from '../components/Loading'
 
 interface Props {
@@ -22,6 +22,7 @@ interface Props {
   profile: ProfileData
   onOpenMenu: () => void
   onNavigate: (view: 'calendar' | 'goals' | 'settings') => void
+  onSearch: () => void
   profileAviso?: string
 }
 
@@ -53,7 +54,7 @@ function quando(ev: CalEvent, agora: Date): string {
   return `${dia} · ${fmtHora.format(inicio)}–${fmtHora.format(new Date(ev.data_fim))}`
 }
 
-export default function HomePage({ user, profile, onOpenMenu, onNavigate, profileAviso }: Props) {
+export default function HomePage({ user, profile, onOpenMenu, onNavigate, onSearch, profileAviso }: Props) {
   const [data, setData] = useState<HomeData | null>(null)
   const [error, setError] = useState('')
   const [refreshing, setRefreshing] = useState(false)
@@ -148,6 +149,18 @@ export default function HomePage({ user, profile, onOpenMenu, onNavigate, profil
     }
   }, [data])
 
+  const hoje = useMemo(
+    () =>
+      proximos.filter(
+        (ev) => new Date(ev.data_inicio).toDateString() === agora.toDateString(),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [proximos],
+  )
+  const totalAlvo = objetivos.totalGuardado + objetivos.totalFalta
+  const pctGeral = totalAlvo > 0 ? Math.round((objetivos.totalGuardado / totalAlvo) * 100) : 0
+  const proximo = proximos[0]
+
   return (
     <main className="home">
       <header className="home-header">
@@ -161,6 +174,9 @@ export default function HomePage({ user, profile, onOpenMenu, onNavigate, profil
             {primeiroNome ? `, ${primeiroNome}` : ''}
           </h1>
         </div>
+        <button type="button" className="icon-btn" aria-label="Pesquisar" onClick={onSearch}>
+          <IconSearch size={20} />
+        </button>
         <button
           type="button"
           className="icon-btn"
@@ -202,6 +218,88 @@ export default function HomePage({ user, profile, onOpenMenu, onNavigate, profil
 
       {data && (
         <>
+          <section className="hero" aria-label="Resumo do teu dinheiro">
+            <div className="hero-top">
+              <span className="hero-eyebrow">Guardado para objetivos</span>
+              <span className={`sync-pill${data.localOnly ? ' sync-pill-warn' : ''}`}>
+                <span className="sync-dot" aria-hidden="true" />
+                {data.localOnly ? 'A aguardar servidor' : 'Sincronizado'}
+              </span>
+            </div>
+            <p className="hero-value">{formatEur(objetivos.totalGuardado)}</p>
+            <p className="hero-sub">
+              {objetivos.ativos.length === 0
+                ? 'Cria o primeiro objetivo e começa a apontar para norte.'
+                : `${pctGeral}% do caminho · faltam ${formatEur(objetivos.totalFalta)} em ${objetivos.ativos.length} ${objetivos.ativos.length === 1 ? 'objetivo ativo' : 'objetivos ativos'}`}
+            </p>
+            <span
+              className="hero-progress"
+              role="progressbar"
+              aria-valuenow={pctGeral}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Progresso geral dos objetivos"
+            >
+              <span style={{ width: `${Math.min(100, pctGeral)}%` }} />
+            </span>
+            {proximo && (
+              <button type="button" className="hero-next" onClick={() => onNavigate('calendar')}>
+                <span>
+                  <small>A seguir</small>
+                  <strong>{proximo.titulo}</strong>
+                </span>
+                <span className="hero-next-when">
+                  {quando(proximo, agora)} <IconArrowUpRight size={15} />
+                </span>
+              </button>
+            )}
+          </section>
+
+          <nav className="quick-actions" aria-label="Ações rápidas">
+            <button type="button" onClick={() => onNavigate('goals')}>
+              <span className="quick-icon"><IconPlus size={20} /></span>
+              Novo objetivo
+            </button>
+            <button type="button" onClick={() => onNavigate('calendar')}>
+              <span className="quick-icon"><IconCalendar size={20} /></span>
+              Novo evento
+            </button>
+            <button type="button" onClick={onSearch}>
+              <span className="quick-icon"><IconSearch size={20} /></span>
+              Pesquisar
+            </button>
+            <button type="button" onClick={() => onNavigate('settings')}>
+              <span className="quick-icon"><IconTarget size={20} /></span>
+              Ver progresso
+            </button>
+          </nav>
+
+          {hoje.length > 0 && (
+            <section className="home-card" aria-labelledby="home-hoje">
+              <div className="home-card-head">
+                <h2 id="home-hoje">Hoje</h2>
+                <span className="home-count">{hoje.length} {hoje.length === 1 ? 'compromisso' : 'compromissos'}</span>
+              </div>
+              <ul className="timeline">
+                {hoje.map((ev) => (
+                  <li key={`hoje-${ev.origem ?? 'app'}-${ev.id}`}>
+                    <button type="button" className="timeline-row" onClick={() => onNavigate('calendar')}>
+                      <span className="timeline-time">
+                        {ev.todo_dia || ev.tipo === 'aniversario' ? 'Dia' : fmtHora.format(new Date(ev.data_inicio))}
+                      </span>
+                      <span className="timeline-dot" style={{ background: ev.cor }} aria-hidden="true" />
+                      <span className="home-row-main">
+                        <strong>{ev.titulo}</strong>
+                        <small>{quando(ev, agora)}{ev.origem === 'google' ? ' · Google Calendar' : ''}</small>
+                      </span>
+                      <IconChevron size={16} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           <section className="home-card" aria-labelledby="home-proximos">
             <div className="home-card-head">
               <h2 id="home-proximos">

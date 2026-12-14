@@ -126,3 +126,35 @@ export const IconInfo = ({ size }: { size?: number }) => (
     <circle cx="12" cy="8" r="1" fill="currentColor" stroke="none" />
   </Icon>
 )
+export const IconSearch = ({ size }: { size?: number }) => (
+  <Icon size={size}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20.5 20.5-4.6-4.6" />
+  </Icon>
+)
+export const IconPlus = ({ size }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+)
+export const IconArrowUpRight = ({ size = 16 }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="M7 17 17 7M9 7h8v8" />
+  </Icon>
+)
+export const IconCheck = ({ size = 16 }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="m4.5 12.5 5 5 10-11" />
+  </Icon>
+)
+export const IconClock = ({ size }: { size?: number }) => (
+  <Icon size={size}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3.5 2" />
+  </Icon>
+)
+export const IconSpark = ({ size }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="M12 3c.7 4.8 2.4 6.9 7 8-4.6 1.1-6.3 3.2-7 8-.7-4.8-2.4-6.9-7-8 4.6-1.1 6.3-3.2 7-8Z" />
+  </Icon>
+)

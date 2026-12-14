@@ -19,6 +19,8 @@ import {
   IconWallet,
 } from '../components/Icons'
 import HomePage from './Home'
+import GlobalSearch from '../components/GlobalSearch'
+import Onboarding from '../components/Onboarding'
 import ProfileSetupPage from './ProfileSetup'
 
 // Abas pesadas carregam a pedido: o arranque fica leve no telemóvel.
@@ -75,6 +77,23 @@ export default function AppShell({ user, profile, onProfileChange, profileAviso 
   const [menuMounted, setMenuMounted] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [onboarding, setOnboarding] = useState(() => {
+    try {
+      return !window.localStorage.getItem(`norte-onboarding-${user.id}`)
+    } catch {
+      return false
+    }
+  })
+
+  function finishOnboarding() {
+    try {
+      window.localStorage.setItem(`norte-onboarding-${user.id}`, '1')
+    } catch {
+      /* dispositivo sem armazenamento: mostra outra vez, sem partir nada */
+    }
+    setOnboarding(false)
+  }
   const [error, setError] = useState('')
   const closeTimer = useRef<number | null>(null)
   const drawerCloseRef = useRef<HTMLButtonElement | null>(null)
@@ -178,7 +197,7 @@ export default function AppShell({ user, profile, onProfileChange, profileAviso 
         </p>
       )}
 
-      <div id="conteudo" className="shell-content">
+      <div id="conteudo" className="shell-content" key={view}>
         {view === 'home' && (
           <HomePage
             user={user}
@@ -186,6 +205,7 @@ export default function AppShell({ user, profile, onProfileChange, profileAviso 
             profileAviso={profileAviso}
             onOpenMenu={openMenu}
             onNavigate={(v) => navigate(v)}
+            onSearch={() => setSearchOpen(true)}
           />
         )}
         <Suspense fallback={<PageSkeleton label="A abrir…" />}>
@@ -358,6 +378,22 @@ export default function AppShell({ user, profile, onProfileChange, profileAviso 
         </div>
       )}
 
+      {searchOpen && (
+        <GlobalSearch
+          user={user}
+          onClose={() => setSearchOpen(false)}
+          onNavigate={(v) => navigate(v)}
+        />
+      )}
+      {onboarding && !searchOpen && (
+        <Onboarding
+          onDone={finishOnboarding}
+          onCreateGoal={() => {
+            finishOnboarding()
+            navigate('goals')
+          }}
+        />
+      )}
       {signingOut && <WaitingOverlay text="A sair…" />}
     </div>
   )

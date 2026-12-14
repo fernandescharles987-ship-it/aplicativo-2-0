@@ -3,42 +3,48 @@ import { resetPassword, signIn, signInWithGoogle, signUp } from '../lib/supabase
 import { BrandMark, Spinner, Wordmark } from '../components/Loading'
 
 /**
- * Ilustração própria profissional: painel financeiro abstrato, sem
- * valores inventados — gráfico, progresso e linhas de interface na
- * mesma grelha sóbria do produto.
+ * Ilustração própria «Norte»: céu noturno com a estrela de referência,
+ * rota tracejada a subir até ela e horizonte em arcos concêntricos.
+ * Sem valores inventados — só direção e progresso.
  */
 function AuthIllustration() {
   return (
     <svg className="auth-art" viewBox="0 0 390 240" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">
-      <rect width="390" height="240" fill="#f5f7fa" />
-      {[48, 96, 144, 192].map((y) => (
-        <path key={y} d={`M0 ${y}H390`} stroke="#d9e1ec" strokeOpacity=".55" />
+      <defs>
+        <radialGradient id="norte-glow" cx="50%" cy="0%" r="85%">
+          <stop offset="0%" stopColor="#16402f" />
+          <stop offset="55%" stopColor="#0a1410" />
+          <stop offset="100%" stopColor="#070a09" />
+        </radialGradient>
+        <linearGradient id="norte-route" x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0%" stopColor="#2ee6a8" stopOpacity=".15" />
+          <stop offset="100%" stopColor="#2ee6a8" />
+        </linearGradient>
+      </defs>
+      <rect width="390" height="240" fill="url(#norte-glow)" />
+      {[
+        [42, 38, 1.6], [96, 22, 1.1], [150, 52, 1.3], [238, 30, 1.1], [322, 46, 1.6],
+        [356, 96, 1.1], [30, 104, 1.1], [282, 84, 1.2], [196, 18, 1], [120, 92, 1],
+      ].map(([x, y, r], i) => (
+        <circle key={i} cx={x} cy={y} r={r} fill="#eafff5" opacity=".55" />
       ))}
-      {[65, 130, 195, 260, 325].map((x) => (
-        <path key={x} d={`M${x} 0V240`} stroke="#d9e1ec" strokeOpacity=".38" />
+      {[150, 205, 262, 322].map((r) => (
+        <circle key={r} cx="195" cy="330" r={r} fill="none" stroke="#2ee6a8" strokeOpacity=".13" />
       ))}
-      <rect x="58" y="38" width="274" height="172" rx="18" fill="#101828" opacity=".08" transform="translate(0 8)" />
-      <rect x="58" y="34" width="274" height="172" rx="18" fill="#ffffff" stroke="#d9e1ec" />
-      <rect x="78" y="54" width="30" height="30" rx="8" fill="#0a2e5c" />
-      <rect x="84" y="70" width="4" height="8" rx="1" fill="#ffffff" fillOpacity=".7" />
-      <rect x="90" y="66" width="4" height="12" rx="1" fill="#ffffff" fillOpacity=".9" />
-      <rect x="96" y="61" width="4" height="17" rx="1" fill="#32d583" />
-      <rect x="120" y="58" width="82" height="9" rx="4.5" fill="#17233b" />
-      <rect x="120" y="73" width="56" height="7" rx="3.5" fill="#cbd5e1" />
-      <rect x="282" y="58" width="30" height="18" rx="9" fill="#e6f4ea" />
-      <circle cx="291" cy="67" r="3" fill="#067647" />
-      <rect x="297" y="64.5" width="9" height="5" rx="2.5" fill="#067647" />
-      <path d="M82 174H228" stroke="#e4eaf2" />
-      <path d="M82 148H228M82 122H228" stroke="#eef2f6" />
-      <path d="M84 166 C112 148 126 156 148 136 C168 118 184 128 206 104 L224 88 L224 174 L84 174 Z" fill="#0f4c9c" fillOpacity=".08" />
-      <path d="M84 166 C112 148 126 156 148 136 C168 118 184 128 206 104 L224 88" fill="none" stroke="#0f4c9c" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="224" cy="88" r="5" fill="#ffffff" stroke="#067647" strokeWidth="3" />
-      <rect x="246" y="104" width="66" height="7" rx="3.5" fill="#cbd5e1" />
-      <rect x="246" y="119" width="44" height="10" rx="5" fill="#17233b" />
-      <rect x="246" y="144" width="66" height="8" rx="4" fill="#e4eaf2" />
-      <rect x="246" y="144" width="46" height="8" rx="4" fill="#067647" />
-      <rect x="246" y="164" width="52" height="7" rx="3.5" fill="#cbd5e1" />
-      <rect x="82" y="188" width="230" height="1" fill="#e4eaf2" />
+      <path
+        d="M52 214 C110 196 128 168 168 148 C205 130 222 108 252 78"
+        fill="none" stroke="url(#norte-route)" strokeWidth="2.5"
+        strokeLinecap="round" strokeDasharray="1 7"
+      />
+      <circle cx="52" cy="214" r="4" fill="#070a09" stroke="#2ee6a8" strokeWidth="2" />
+      <g transform="translate(252 58)">
+        <circle r="30" fill="#2ee6a8" opacity=".12" />
+        <circle r="17" fill="#2ee6a8" opacity=".14" />
+        <path d="M0-19c.8 8.6 2.6 12.9 6.6 16.4C2.6 1 1.6 5.6.8 13.5L0 19l-.8-5.5C-1.6 5.6-2.6 1-6.6-2.6-2.6-6.1-.8-10.4 0-19Z" fill="#f4f7f2" />
+        <path d="M0-19c.8 8.6 2.6 12.9 6.6 16.4H-6.6C-2.6-6.1-.8-10.4 0-19Z" fill="#2ee6a8" />
+        <path d="M-19 0c8.6-.8 12.9-2.6 16.4-6.6C1-2.6 5.6-1.6 13.5-.8L19 0l-5.5.8C5.6 1.6 1 2.6-2.6 6.6-6.1 2.6-10.4.8-19 0Z" fill="#f4f7f2" fillOpacity=".85" />
+        <circle r="2" fill="#0a0f0d" />
+      </g>
     </svg>
   )
 }
@@ -117,7 +123,7 @@ export default function LoginPage() {
           <span className="auth-brand-mark"><BrandMark size={24} /></span>
           <Wordmark />
         </div>
-        <p className="auth-tagline">Clareza para o teu dinheiro</p>
+        <p className="auth-tagline">O teu dinheiro, com rumo</p>
 
         {view === 'choices' ? (
           <div className="auth-choices">

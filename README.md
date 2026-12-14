@@ -285,10 +285,29 @@ Calendar, sessão) não são dados da conta e ficam locais.
   clara e números tabulares; grelha de 4pt, bordas finas,
   sombras suaves, estados hover/focus/press/disabled e
   contraste AA; marca própria de três colunas ascendentes.
-  É a identidade atual na `main`. Versão própria, sem copiar
-  marca nem layout de terceiros.
+  Rejeitada por Fernandes («esforçaste muito pouco») e
+  substituída pela «Norte». Versão própria, sem copiar marca
+  nem layout de terceiros.
+- **«Norte»** (6.ª direção, 2026-12-14, atual na `main`,
+  versão 2.0.0): noite profunda verde-quase-preta, menta
+  luminosa como cor de rumo, branco quente, vidro escuro com
+  fio de luz; marca própria em estrela de quatro pontas e
+  assinatura «O teu dinheiro, com rumo». As duas camadas de
+  CSS antigas foram removidas e substituídas por um só
+  sistema. Produto: Início como centro de comando (hero com
+  total guardado, estado de sincronização, próximo
+  compromisso, ações rápidas, linha do tempo de hoje),
+  pesquisa global (objetivos, eventos e ações), boas-vindas
+  guiadas de primeira utilização, barra de abas flutuante em
+  vidro, transições entre ecrãs e micro-interações com mola
+  suave. Favoritos 1/2 intocados; dados, funcionalidades e
+  regras de sincronização intactos.
 
 ## Produto profissional (2026-12-14)
+
+> Nota: a estrutura abaixo mantém-se; o visual e a experiência
+> foram refeitos na direção «Norte» (versão 2.0.0), com centro de
+> comando, pesquisa global e boas-vindas guiadas.
 
 Fernandes clarificou que «100% profissional» não é só design:
 liberdade total para elevar o site a produto de grande empresa.
@@ -317,7 +336,7 @@ O que entrou nesta passagem (versão 1.0.0):
 - **PWA instalável**: manifest, ícones e service worker
   conservador (rede primeiro na navegação; nunca prende código
   antigo — a deteção de versão nova continua a mandar).
-- **Qualidade**: `npm test` corre 11 testes da lógica crítica
+- **Qualidade**: `npm test` corre 14 testes da lógica crítica
   (regras de sincronização, euros pt-PT, reservado vs gasto,
   simulador, feriados). Acessibilidade: alvos ≥44px, foco
   visível, skip link, `prefers-reduced-motion`, contraste AA.

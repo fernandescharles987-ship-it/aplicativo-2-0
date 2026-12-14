@@ -511,14 +511,15 @@ export default function GoalsPage({ user, onOpenMenu }: Props) {
           {state.goals.length === 0 ? (
             <section className="goals-empty">
               <svg className="goals-empty-art" viewBox="0 0 180 110" aria-hidden="true" focusable="false">
-                <rect x="18" y="14" width="144" height="82" rx="14" fill="#ffffff" stroke="#d9e1ec" />
-                <circle cx="58" cy="55" r="25" fill="none" stroke="#d9e1ec" strokeWidth="9" />
-                <path d="M58 30a25 25 0 0 1 22 14" fill="none" stroke="#067647" strokeWidth="9" strokeLinecap="round" />
-                <circle cx="58" cy="55" r="5" fill="#0f4c9c" />
-                <rect x="98" y="34" width="42" height="8" rx="4" fill="#17233b" />
-                <rect x="98" y="50" width="30" height="6" rx="3" fill="#cbd5e1" />
-                <rect x="98" y="68" width="46" height="7" rx="3.5" fill="#e4eaf2" />
-                <rect x="98" y="68" width="31" height="7" rx="3.5" fill="#0f4c9c" />
+                <rect x="18" y="14" width="144" height="82" rx="16" fill="#101613" stroke="rgba(255,255,255,.14)" />
+                <circle cx="58" cy="55" r="25" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="9" />
+                <path d="M58 30a25 25 0 0 1 22 14" fill="none" stroke="#2ee6a8" strokeWidth="9" strokeLinecap="round" />
+                <path d="M58 44c.4 4.4 1.3 6.6 3.4 8.4-2.1 1.8-3 4-3.4 8.4-.4-4.4-1.3-6.6-3.4-8.4 2.1-1.8 3-4 3.4-8.4Z" fill="#f4f7f2" />
+                <path d="M58 44c.4 4.4 1.3 6.6 3.4 8.4h-6.8c2.1-1.8 3-4 3.4-8.4Z" fill="#2ee6a8" />
+                <rect x="98" y="34" width="42" height="8" rx="4" fill="#f4f7f2" />
+                <rect x="98" y="50" width="30" height="6" rx="3" fill="#5b6f64" />
+                <rect x="98" y="68" width="46" height="7" rx="3.5" fill="rgba(255,255,255,.13)" />
+                <rect x="98" y="68" width="31" height="7" rx="3.5" fill="#2ee6a8" />
               </svg>
               <h2>Ainda não tens objetivos</h2>
               <p>Cria o primeiro — juntar dinheiro, tirar a carta, fazer um curso — e planeia as etapas até lá.</p>
