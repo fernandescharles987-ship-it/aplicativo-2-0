@@ -242,3 +242,39 @@ button,input{font:inherit}
 .profile-back:active{background:rgba(255,255,255,.18)}
 .profile-back:disabled{opacity:.65;cursor:wait}
 .auth-form .profile-email-input{opacity:.72}
+
+/* Página de calendário (aberta a partir do menu) */
+.calendar-page{
+  width:100%;max-width:560px;margin:0 auto;
+  padding:calc(76px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+}
+.calendar-title{font-size:1.5rem;letter-spacing:-.02em;margin:0 4px 16px}
+.calendar-card{
+  background:#fff;border:1px solid #e5e7eb;border-radius:22px;
+  box-shadow:0 10px 30px rgba(23,32,43,.07);padding:16px 14px 14px;
+}
+.calendar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.calendar-month{font-size:1.12rem;margin:0;text-align:center;flex:1;min-width:0}
+.calendar-nav{
+  width:44px;height:44px;flex:0 0 auto;border:1px solid #e5e7eb;border-radius:50%;cursor:pointer;
+  background:#fff;color:#374151;display:flex;align-items:center;justify-content:center;
+}
+.calendar-nav:active{background:#fde8ec;color:#e11d48}
+.calendar-weekdays,.calendar-grid{
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;
+}
+.calendar-weekdays span{
+  text-align:center;color:#8a94a6;font-size:.8rem;font-weight:650;padding:6px 0;
+}
+.calendar-day{
+  aspect-ratio:1;display:flex;align-items:center;justify-content:center;
+  border-radius:50%;font-size:.98rem;color:#17202b;min-width:0;
+}
+.calendar-day-outside{color:#c3cad6}
+.calendar-day-today{background:#e11d48;color:#fff;font-weight:750;box-shadow:0 6px 16px rgba(225,29,72,.35)}
+.calendar-today-btn{
+  display:block;margin:14px auto 2px;min-height:44px;border:0;border-radius:999px;cursor:pointer;
+  background:#fde8ec;color:#be123c;font-weight:700;padding:10px 20px;
+}
+.calendar-today-btn:active{background:#fbd3dc}
+.calendar-note{color:#8a94a6;font-size:.92rem;text-align:center;margin:16px 8px 0}

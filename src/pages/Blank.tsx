@@ -4,6 +4,7 @@ import { signOut } from '../lib/supabase'
 import type { ProfileData } from '../lib/profile'
 import { Spinner, WaitingOverlay, waitMinimum } from '../components/Loading'
 import ProfileSetupPage from './ProfileSetup'
+import CalendarPage from './Calendar'
 
 interface Props {
   user: User
@@ -11,7 +12,7 @@ interface Props {
   onProfileChange: (profile: ProfileData) => void
 }
 
-type View = 'home' | 'profile'
+type View = 'home' | 'profile' | 'calendar'
 
 interface MenuItem {
   label: string
@@ -20,9 +21,9 @@ interface MenuItem {
 
 /**
  * Opções visíveis no menu, como na referência. Por agora ainda não têm
- * aba/página: ficam presentes mas não clicáveis. Só «Início» navega
- * (para a página em branco atual) e o perfil no topo abre a página
- * de perfil. Depois alteramos, passo a passo.
+ * aba/página: ficam presentes mas não clicáveis. «Início» navega para a
+ * página em branco atual, «Calendário» abre a página do mês e o perfil
+ * no topo abre a página de perfil. Depois alteramos, passo a passo.
  */
 const MENU_ITEMS: MenuItem[] = [
   { label: 'Relatórios', icon: <IconChart /> },
@@ -35,13 +36,14 @@ const MENU_ITEMS: MenuItem[] = [
 /**
  * Página em branco após o login (o «home» por agora), com botão de menu.
  * O menu lateral mostra o perfil clicável no topo, as opções do
- * aplicativo (ainda sem aba, exceto Início) e «Sair» no fundo.
+ * aplicativo (ainda sem aba, exceto Início e Calendário) e «Sair» no fundo.
  */
 export default function BlankPage({ user, profile, onProfileChange }: Props) {
   const [view, setView] = useState<View>('home')
   const [menuMounted, setMenuMounted] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  const [openingCalendar, setOpeningCalendar] = useState(false)
   const [error, setError] = useState('')
   const closeTimer = useRef<number | null>(null)
 
@@ -77,6 +79,16 @@ export default function BlankPage({ user, profile, onProfileChange }: Props) {
   function goProfile() {
     setView('profile')
     closeMenu()
+  }
+
+  async function goCalendar() {
+    closeMenu()
+    if (view === 'calendar') return
+    setOpeningCalendar(true)
+    // Efeito de espera visível ao abrir a página, como nas outras transições.
+    await waitMinimum(Date.now())
+    setView('calendar')
+    setOpeningCalendar(false)
   }
 
   useEffect(() => {
@@ -141,6 +153,8 @@ export default function BlankPage({ user, profile, onProfileChange }: Props) {
         </p>
       )}
 
+      {view === 'calendar' && <CalendarPage />}
+
       {menuMounted && (
         <div className={`drawer-root${menuOpen ? ' drawer-open' : ''}`}>
           <button
@@ -186,13 +200,25 @@ export default function BlankPage({ user, profile, onProfileChange }: Props) {
             <nav className="drawer-nav" aria-label="Menu do aplicativo">
               <button
                 type="button"
-                className="drawer-item drawer-item-active"
-                aria-current="page"
+                className={`drawer-item${view === 'home' ? ' drawer-item-active' : ''}`}
+                aria-current={view === 'home' ? 'page' : undefined}
                 disabled={signingOut}
                 onClick={goHome}
               >
                 <span className="drawer-item-icon"><IconHome /></span>
                 <span className="drawer-item-label">Início</span>
+                <Chevron />
+              </button>
+
+              <button
+                type="button"
+                className={`drawer-item${view === 'calendar' ? ' drawer-item-active' : ''}`}
+                aria-current={view === 'calendar' ? 'page' : undefined}
+                disabled={signingOut || openingCalendar}
+                onClick={goCalendar}
+              >
+                <span className="drawer-item-icon"><IconCalendar /></span>
+                <span className="drawer-item-label">Calendário</span>
                 <Chevron />
               </button>
 
@@ -242,6 +268,7 @@ export default function BlankPage({ user, profile, onProfileChange }: Props) {
         </div>
       )}
 
+      {openingCalendar && <WaitingOverlay text="A abrir o calendário…" />}
       {signingOut && <WaitingOverlay text="A sair…" />}
     </div>
   )
@@ -272,6 +299,19 @@ function IconHome() {
       <path d="m3 10.5 9-7.5 9 7.5" />
       <path d="M5 9.5V21h14V9.5" />
       <path d="M9.5 21v-6h5v6" />
+    </Icon>
+  )
+}
+
+function IconCalendar() {
+  return (
+    <Icon>
+      <rect x="3" y="5" width="18" height="16" rx="2.5" />
+      <path d="M3 10h18" />
+      <path d="M8 3v4M16 3v4" />
+      <circle cx="8.5" cy="14.5" r="1" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="14.5" r="1" fill="currentColor" stroke="none" />
+      <circle cx="15.5" cy="14.5" r="1" fill="currentColor" stroke="none" />
     </Icon>
   )
 }
