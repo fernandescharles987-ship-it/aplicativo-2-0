@@ -1496,8 +1496,8 @@ function CalendarMenu({
     { id: 'mes', label: 'Mês', icon: '▩' },
   ]
   const calendarios: { key: keyof Filtros; label: string; cor: string }[] = [
-    { key: 'meu', label: 'O meu calendário', cor: '#14624e' },
-    { key: 'tarefas', label: 'Tarefas', cor: '#14624e' },
+    { key: 'meu', label: 'O meu calendário', cor: '#1c4fb4' },
+    { key: 'tarefas', label: 'Tarefas', cor: '#0d7a68' },
     { key: 'aniversarios', label: 'Aniversários', cor: '#7fc97f' },
     { key: 'feriados', label: 'Feriados', cor: COR_FERIADO },
     { key: 'google', label: 'Google Calendar', cor: COR_GOOGLE },

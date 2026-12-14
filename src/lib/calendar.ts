@@ -48,9 +48,9 @@ export const CORES: { nome: string; valor: string }[] = [
 ]
 
 export const COR_PADRAO: Record<CalTipo, string> = {
-  evento: '#7fc97f',
-  tarefa: '#7fc97f',
-  aniversario: '#7fc97f',
+  evento: '#b9d2f7',
+  tarefa: '#a8e0d2',
+  aniversario: '#f6d492',
 }
 
 export const COR_FERIADO = '#5fb8a6'

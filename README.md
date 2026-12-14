@@ -259,11 +259,23 @@ Calendar, sessão) não são dados da conta e ficam locais.
   código dessa branch (build `build:pages` + push `main` e
   `gh-pages` a partir dela) — funcionalidades e dados não
   mudam, é só visual.
-- **«Caderno»** (3.ª direção, 2026-12-14, liberdade total de
-  cor): papel creme pautado, tinta verde-petróleo, lacre coral
-  e verde-garrafa; Newsreader editorial nos títulos e números;
-  folha pautada com selo como marca; cartões-folha com borda
-  de tinta e sombra dura. É a identidade atual na `main`.
+- **Favorito 2 — «Caderno»** (escolhido por Fernandes em
+  2026-12-14): papel creme pautado, tinta verde-petróleo, lacre
+  coral e verde-garrafa; Newsreader editorial nos títulos e
+  números; folha pautada com selo como marca; cartões-folha com
+  borda de tinta e sombra dura. Guardado na branch
+  **`favorito-2-caderno`** no GitHub (a partir do commit
+  `908ec44` da `main`) e também em branch local com o mesmo
+  nome. Para repor: publicar o código dessa branch (build
+  `build:pages` + push `main` e `gh-pages` a partir dela) —
+  funcionalidades e dados não mudam, é só visual.
+- **«Azulejo»** (4.ª direção, 2026-12-14, liberdade total de
+  cor): branco azulado com grelha de azulejos, azul cobalto e
+  tinta azul profunda, mostarda nos destaques e verde-azulado
+  no progresso; Bricolage Grotesque nos títulos e números;
+  losango de mosaico como marca; cartões brancos com sombra
+  suave azul e filete de mosaico. É a identidade atual na
+  `main`.
 
 ## Próximos passos
 

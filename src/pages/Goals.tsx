@@ -511,19 +511,22 @@ export default function GoalsPage({ user, onOpenMenu }: Props) {
           {state.goals.length === 0 ? (
             <section className="goals-empty">
               <svg className="goals-empty-art" viewBox="0 0 180 110" aria-hidden="true" focusable="false">
-                <g transform="rotate(-3 90 55)">
-                  <rect x="48" y="14" width="88" height="84" rx="5" fill="#17352e" transform="translate(5 5)" />
-                  <rect x="48" y="14" width="88" height="84" rx="5" fill="#fffdf6" stroke="#17352e" strokeWidth="2" />
-                  <line x1="62" y1="14" x2="62" y2="98" stroke="#c94f26" strokeOpacity=".55" strokeWidth="1.5" />
-                  <g stroke="#17352e" strokeOpacity=".16">
-                    <line x1="48" x2="136" y1="34" y2="34" /><line x1="48" x2="136" y1="52" y2="52" />
-                    <line x1="48" x2="136" y1="70" y2="70" /><line x1="48" x2="136" y1="88" y2="88" />
-                  </g>
-                  <path d="M70 84 L88 68 L100 75 L120 54" fill="none" stroke="#14624e"
-                    strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
-                  <circle cx="122" cy="52" r="11" fill="#c94f26" stroke="#17352e" strokeWidth="1.8" />
-                  <text x="122" y="57.5" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#fffdf6">€</text>
-                </g>
+                {[0, 1].map((r) => [0, 1, 2, 3].map((c) => {
+                  const x = 22 + c * 36
+                  const y = 14 + r * 36
+                  const alt = (r + c) % 2 === 0
+                  return (
+                    <g key={`${r}-${c}`}>
+                      <rect x={x} y={y} width="31" height="31" rx="6"
+                        fill={alt ? '#ffffff' : '#dbe7f5'} stroke="#1c4fb4" strokeOpacity=".4" />
+                      <path d={`M${x + 15.5} ${y + 7} L${x + 24} ${y + 15.5} L${x + 15.5} ${y + 24} L${x + 7} ${y + 15.5} Z`}
+                        fill="none" stroke="#1c4fb4" strokeOpacity=".55" strokeWidth="1.6" strokeLinejoin="round" />
+                      <circle cx={x + 15.5} cy={y + 15.5} r="2.2" fill={alt ? '#f2b33d' : '#1c4fb4'} />
+                    </g>
+                  )
+                }))}
+                <circle cx="146" cy="88" r="13" fill="#f2b33d" stroke="#10275e" strokeWidth="1.8" />
+                <text x="146" y="93.5" textAnchor="middle" fontSize="14" fontWeight="800" fill="#10275e">€</text>
               </svg>
               <h2>Ainda não tens objetivos</h2>
               <p>Cria o primeiro — juntar dinheiro, tirar a carta, fazer um curso — e planeia as etapas até lá.</p>

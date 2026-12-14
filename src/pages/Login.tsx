@@ -3,55 +3,46 @@ import { resetPassword, signIn, signInWithGoogle, signUp } from '../lib/supabase
 import { BrandMark, Spinner, Wordmark } from '../components/Loading'
 
 /**
- * Ilustração própria da marca «caderno»: uma folha pautada de livro
- * de contas sobre o papel creme — margem de lacre, linhas de tinta,
- * gráfico a subir e o selo. A mesma assinatura do logótipo.
+ * Ilustração própria da marca «azulejo»: painel de mosaico em azul
+ * cobalto e branco, losangos, onda e moeda mostarda — o dinheiro
+ * montado peça a peça. A mesma assinatura do logótipo.
  */
 function AuthIllustration() {
+  const tiles = []
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 7; c++) {
+      const x = 28 + c * 48
+      const y = 18 + r * 48
+      const alt = (r + c) % 2 === 0
+      tiles.push(
+        <g key={`${r}-${c}`}>
+          <rect x={x} y={y} width="42" height="42" rx="7"
+            fill={alt ? '#ffffff' : '#dbe7f5'} stroke="#1c4fb4" strokeOpacity=".35" />
+          <path d={`M${x + 21} ${y + 9} L${x + 33} ${y + 21} L${x + 21} ${y + 33} L${x + 9} ${y + 21} Z`}
+            fill="none" stroke="#1c4fb4" strokeOpacity={alt ? '.55' : '.3'} strokeWidth="1.8" strokeLinejoin="round" />
+          <circle cx={x + 21} cy={y + 21} r="2.6" fill={alt ? '#f2b33d' : '#1c4fb4'} fillOpacity={alt ? '1' : '.45'} />
+        </g>,
+      )
+    }
+  }
   return (
     <svg className="auth-art" viewBox="0 0 390 240" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">
-      <rect width="390" height="240" fill="#f4eee1" />
-      {/* Pauta do papel de fundo */}
-      <g stroke="#17352e" strokeOpacity=".07">
-        {Array.from({ length: 9 }, (_, i) => (
-          <line key={i} x1="0" x2="390" y1={28 + i * 28} y2={28 + i * 28} />
-        ))}
-      </g>
-      {/* Folha do caderno, ligeiramente rodada, sombra dura */}
-      <g transform="rotate(-3 195 118)">
-        <rect x="108" y="26" width="190" height="196" rx="6" fill="#17352e" opacity=".9" transform="translate(7 7)" />
-        <rect x="108" y="26" width="190" height="196" rx="6" fill="#fffdf6" stroke="#17352e" strokeWidth="2" />
-        {/* Margem de lacre */}
-        <line x1="134" y1="26" x2="134" y2="222" stroke="#c94f26" strokeOpacity=".55" strokeWidth="1.6" />
-        {/* Pauta da folha */}
-        <g stroke="#17352e" strokeOpacity=".16">
-          {Array.from({ length: 6 }, (_, i) => (
-            <line key={i} x1="108" x2="298" y1={58 + i * 27} y2={58 + i * 27} />
-          ))}
-        </g>
-        {/* Apontamentos: linhas de tinta */}
-        <g stroke="#17352e" strokeWidth="5" strokeLinecap="round" strokeOpacity=".82">
-          <line x1="146" y1="50" x2="238" y2="50" />
-          <line x1="146" y1="77" x2="268" y2="77" strokeOpacity=".45" />
-          <line x1="146" y1="104" x2="220" y2="104" strokeOpacity=".45" />
-        </g>
-        {/* Gráfico a subir, desenhado a tinta */}
-        <path d="M146 196 L182 172 L208 182 L244 146 L276 128" fill="none"
-          stroke="#14624e" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-        <g fill="#14624e">
-          <circle cx="146" cy="196" r="4.4" /><circle cx="182" cy="172" r="4.4" />
-          <circle cx="208" cy="182" r="4.4" /><circle cx="244" cy="146" r="4.4" />
-        </g>
-        {/* Selo de lacre com € */}
-        <circle cx="276" cy="128" r="17" fill="#c94f26" stroke="#17352e" strokeWidth="2" />
-        <text x="276" y="135" textAnchor="middle" fontSize="19" fontWeight="700" fill="#fffdf6">€</text>
-      </g>
-      {/* Lápis discreto */}
-      <g transform="rotate(24 330 196)">
-        <rect x="322" y="150" width="13" height="72" rx="3" fill="#14624e" stroke="#17352e" strokeWidth="1.6" />
-        <path d="M322 222h13l-6.5 14z" fill="#ece3d0" stroke="#17352e" strokeWidth="1.6" strokeLinejoin="round" />
-        <path d="M326.5 231h4l-2 5z" fill="#17352e" />
-        <rect x="322" y="150" width="13" height="10" fill="#c94f26" />
+      <rect width="390" height="240" fill="#e9f0f8" />
+      {tiles}
+      {/* Painel central com onda a subir e moeda */}
+      <g>
+        <rect x="118" y="52" width="154" height="128" rx="16" fill="#10275e" opacity=".16" transform="translate(0 7)" />
+        <rect x="118" y="52" width="154" height="128" rx="16" fill="#ffffff" stroke="#1c4fb4" strokeWidth="2.2" />
+        <path d="M118 68a16 16 0 0 1 16-16h122a16 16 0 0 1 16 16v10H118Z" fill="#1c4fb4" />
+        <circle cx="136" cy="65" r="3.4" fill="#f2b33d" />
+        <circle cx="150" cy="65" r="3.4" fill="#ffffff" fillOpacity=".75" />
+        <circle cx="164" cy="65" r="3.4" fill="#ffffff" fillOpacity=".45" />
+        <path d="M134 158 C158 132, 172 148, 192 124 C208 105, 222 112, 240 96" fill="none"
+          stroke="#0d7a68" strokeWidth="5" strokeLinecap="round" />
+        <path d="M134 168 C160 150, 178 160, 198 140 C216 122, 230 128, 248 114" fill="none"
+          stroke="#1c4fb4" strokeOpacity=".35" strokeWidth="4" strokeLinecap="round" />
+        <circle cx="244" cy="94" r="17" fill="#f2b33d" stroke="#10275e" strokeWidth="2" />
+        <text x="244" y="101" textAnchor="middle" fontSize="19" fontWeight="800" fill="#10275e">€</text>
       </g>
     </svg>
   )
@@ -131,7 +122,7 @@ export default function LoginPage() {
           <span className="auth-brand-mark"><BrandMark size={24} /></span>
           <Wordmark />
         </div>
-        <p className="auth-tagline">O teu dinheiro, bem apontado</p>
+        <p className="auth-tagline">O teu dinheiro, peça a peça</p>
 
         {view === 'choices' ? (
           <div className="auth-choices">
