@@ -51,19 +51,107 @@ npm run preview   # http://localhost:4174
   (SQL em `supabase/schema.sql`, RLS por utilizador); enquanto o
   SQL não for executado no painel, guarda só no dispositivo e
   sincroniza na entrada seguinte à execução.
-- Depois do perfil: **página em branco com botão de menu**
-  (hambúrguer no canto superior esquerdo). O menu lateral
-  deslizante mostra apenas o perfil (foto, nome e email) e
-  «Sair» no fundo — sem botões de navegação por enquanto.
-  Estamos a criar do zero — ainda não há secções; sem sessão
-  volta ao login.
-- Google: botão ligado via Supabase OAuth, mas o fornecedor
-  ainda não está configurado no painel do projeto novo.
+- Depois do perfil: **página em branco com botão de menu**.
+  O menu lateral mostra o perfil clicável («O teu perfil»,
+  editável), Início e Calendário clicáveis e os restantes
+  itens visíveis ainda sem aba; «Sair» no fundo.
+- **Aba Calendário** estilo referência: vistas Agenda, Dia,
+  3 dias, Semana e Mês, criar Evento/Tarefa/Aniversário,
+  feriados de Portugal, tabela `calendar_events` no Supabase
+  novo (RLS por utilizador, exposta na Data API).
+- **Google Calendar** (código pronto, falta o Client ID — ver
+  secção abaixo): cada utilizador liga o **seu** Google
+  Calendar; os eventos dele aparecem nas vistas (marca
+  «Google», só leitura) e eventos criados na app podem ser
+  guardados também no Google (`google_event_id` por evento).
+- Login Google via Supabase OAuth: botão ligado, mas o
+  fornecedor ainda não está configurado no painel do projeto
+  novo. É separado da ligação ao Google Calendar.
+
+## Google Calendar (multiutilizador)
+
+Desenho: **qualquer pessoa que inicie sessão pode ligar o seu
+próprio Google Calendar** — não há conta nenhuma embutida.
+Google Identity Services no navegador (OAuth 2.0 token client,
+scope `https://www.googleapis.com/auth/calendar.events`), cada
+utilizador escolhe a sua conta Google no consentimento, o
+token fica só na sessão do dispositivo dele (chaveado pelo id
+do utilizador da app, expira em ~1 hora, renovação silenciosa
+quando possível) e nunca vai para o Supabase nem para o
+código. Os eventos Google de cada um só aparecem para si; o
+`google_event_id` guardado em `calendar_events` é do evento do
+próprio utilizador (RLS). Desligar revoga o token no Google.
+
+Enquanto o Client ID não estiver configurado, a barra no topo
+do Calendário mostra honestamente «Ligação Google por
+configurar» e nada é fingido.
+
+### Configuração no Google Cloud (uma vez)
+
+Projeto Google Cloud existente: `financas-517612`.
+
+1. **Ativar a API**: APIs & Services → Library → «Google
+   Calendar API» → Enable.
+2. **Consentimento**: APIs & Services → OAuth consent screen.
+   Tipo External; nome da app, email de suporte e de contacto.
+   Em modo **Testing** (atual), só os emails em «Test users»
+   conseguem ligar — acrescentar cada conta que for testar
+   (ex.: a do Fernandes). Acrescentar o scope
+   `.../auth/calendar.events` aos scopes declarados.
+3. **Credencial Web**: APIs & Services → Credentials → Create
+   credentials → OAuth client ID → Web application (sugerido:
+   nome «Aplicativo 2.0 Calendar», dedicado — não mexer no
+   cliente «Financas Supabase» do login). Em **Authorized
+   JavaScript origins** pôr exatamente:
+   - `https://fernandescharles987-ship-it.github.io`
+   - `http://localhost:5174` (para desenvolvimento)
+   Não é preciso redirect URI para este fluxo (token client).
+4. **Client ID na app**: copiar o Client ID (público, termina
+   em `.apps.googleusercontent.com`) e pô-lo em
+   `VITE_GOOGLE_CLIENT_ID` no `.env` local (ver `.env.example`)
+   **ou** em `FALLBACK_GOOGLE_CLIENT_ID` em
+   `src/lib/googleCalendar.ts`. Depois recompilar e publicar
+   (`npm run build:pages` + push `main`/`gh-pages`). **Nunca**
+   pôr o Client Secret no código, no `.env` versionado nem no
+   repositório — este fluxo não precisa dele.
+5. **Supabase**: executar o bloco `google_event_id` de
+   `supabase/schema.sql` no SQL Editor do projeto
+   `financas-2-0` (a tabela já está exposta na Data API).
+   Enquanto não for executado, a app guarda o id só no
+   dispositivo e continua a funcionar.
+
+### Abrir a outras pessoas (publicar/verificar o consentimento)
+
+A limitação «só utilizadores de teste» é só do consentimento
+em modo Testing (máx. 100 test users). O código já é
+multiutilizador; para qualquer pessoa poder ligar:
+
+1. OAuth consent screen → **Publish app** (passar a
+   Production).
+2. O scope `calendar.events` é **sensível**: a Google pode
+   exigir **verificação** do consentimento antes de o acesso
+   ficar aberto sem avisos — página inicial pública, política
+   de privacidade pública, domínio verificado no Search
+   Console, justificação do scope e vídeo de demonstração do
+   fluxo. Sem verificação, utilizadores fora dos test users
+   veem o ecrã de «app não verificada» e há limites.
+   (`calendar.readonly` também é sensível — trocar para só
+   leitura não evita a verificação, e perderíamos criar
+   eventos no Google.)
+3. Com o consentimento publicado/verificado, qualquer
+   utilizador da app liga o seu Google Calendar sem passos
+   extra — incluindo quem entrar com «Continuar com Google»:
+   o login e o acesso ao calendário são consentimentos
+   separados, por isso a pessoa autoriza o calendário na
+   primeira vez que tocar em «Ligar Google Calendar».
 
 ## Próximos passos
 
-1. Configurar no painel Supabase: Google OAuth, Site URL e
-   Redirect URLs (morada de teste + localhost:5174); decidir
-   confirmação de email (ativa de momento).
-2. Construir o programa a partir da página em branco, passo a passo.
-3. Quando estiver pronto, decidir se substitui o site principal.
+1. Configuração do Google Calendar acima (API, origem, Client
+   ID) e SQL do `google_event_id`; testar ligar/criar/apagar.
+2. Configurar no painel Supabase: Google OAuth (login), Site
+   URL e Redirect URLs (morada de teste + localhost:5174);
+   religar a confirmação de email antes de abrir a outras
+   pessoas.
+3. Construir o resto do programa passo a passo; quando
+   estiver pronto, decidir se substitui o site principal.

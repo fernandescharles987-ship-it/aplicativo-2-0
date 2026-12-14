@@ -580,3 +580,36 @@ div.gcal-card{cursor:pointer}
   .gcal-drawer,.gcal-sheet{animation:none}
   .gcal-fab:active,.gcal-create-menu button:active,.gcal-sheet-save:active{transform:none}
 }
+
+/* Ligação ao Google Calendar (barra + marcas) */
+.gcal-google-bar{
+  display:flex;align-items:center;gap:10px;padding:9px 14px;flex:0 0 auto;
+  background:#1e1f24;border-bottom:1px solid rgba(255,255,255,.06);min-width:0;
+}
+.gcal-google-bar .spinner{width:20px;height:20px;flex:0 0 20px;color:#f9ab00}
+.gcal-google-mark{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  width:24px;height:24px;border-radius:50%;background:#f9ab00;color:#3c2a00;
+  font-size:.8rem;font-weight:800;
+}
+.gcal-google-text{flex:1;min-width:0;font-size:.9rem;color:#c9ccd1;overflow-wrap:anywhere}
+.gcal-google-btn{
+  min-height:44px;border:1px solid rgba(255,255,255,.22);border-radius:999px;cursor:pointer;
+  background:transparent;color:#e8eaed;padding:9px 16px;font-size:.9rem;font-weight:600;flex:0 0 auto;
+}
+.gcal-google-btn:active{background:rgba(255,255,255,.1)}
+.gcal-google-btn-main{background:#f9ab00;border-color:#f9ab00;color:#3c2a00}
+.gcal-google-error{
+  margin:0;padding:9px 16px;background:rgba(229,72,77,.16);color:#ffd9da;
+  font-size:.86rem;flex:0 0 auto;overflow-wrap:anywhere;
+}
+.gcal-google-chip{
+  display:inline-flex;align-items:center;gap:7px;font-size:.88rem;font-weight:650;color:#f9ab00;
+}
+.gcal-google-title{font-size:1.4rem;font-weight:600;margin:4px 0 10px;overflow-wrap:anywhere}
+.gcal-google-open{
+  display:inline-flex;align-items:center;min-height:48px;margin-top:18px;
+  border-radius:999px;padding:12px 22px;background:#f9ab00;color:#3c2a00;
+  font-weight:700;text-decoration:none;
+}
+.gcal-sheet-row .gcal-google-mark{margin-right:8px;vertical-align:-6px}

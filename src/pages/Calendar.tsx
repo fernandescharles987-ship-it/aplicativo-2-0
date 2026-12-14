@@ -15,6 +15,18 @@ import {
   type CalTipo,
 } from '../lib/calendar'
 import { Spinner, WaitingOverlay, waitMinimum } from '../components/Loading'
+import {
+  COR_GOOGLE,
+  connectGoogleCalendar,
+  createGoogleEvent,
+  deleteGoogleEvent,
+  disconnectGoogleCalendar,
+  fetchGoogleEvents,
+  getStoredGoogleToken,
+  googleConfigured,
+  updateGoogleEvent,
+  wasGoogleConnected,
+} from '../lib/googleCalendar'
 
 const MESES = [
   'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
@@ -35,6 +47,7 @@ interface Filtros {
   tarefas: boolean
   aniversarios: boolean
   feriados: boolean
+  google: boolean
 }
 
 type Item =
@@ -86,11 +99,11 @@ const FILTROS_KEY = 'aplicativo-2-0:calendario-filtros'
 function lerFiltros(): Filtros {
   try {
     const raw = window.localStorage.getItem(FILTROS_KEY)
-    if (raw) return { meu: true, tarefas: true, aniversarios: true, feriados: true, ...JSON.parse(raw) }
+    if (raw) return { meu: true, tarefas: true, aniversarios: true, feriados: true, google: true, ...JSON.parse(raw) }
   } catch {
     /* ignora */
   }
-  return { meu: true, tarefas: true, aniversarios: true, feriados: true }
+  return { meu: true, tarefas: true, aniversarios: true, feriados: true, google: true }
 }
 
 /**
@@ -114,6 +127,14 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
   const [editor, setEditor] = useState<{ ev: CalEvent; isNew: boolean } | null>(null)
   const [busyText, setBusyText] = useState('')
   const [slideDir, setSlideDir] = useState(0)
+  // Google Calendar do próprio utilizador (multiutilizador: token e
+  // eventos são só dele; ver src/lib/googleCalendar.ts).
+  const [googleEvents, setGoogleEvents] = useState<CalEvent[]>([])
+  const [googleLigado, setGoogleLigado] = useState(false)
+  const [googleBusy, setGoogleBusy] = useState('')
+  const [googleErro, setGoogleErro] = useState('')
+  const [googleDetail, setGoogleDetail] = useState<CalEvent | null>(null)
+  const googleRangeRef = useRef<{ min: number; max: number } | null>(null)
   const touchX = useRef<number | null>(null)
   const chipsRef = useRef<HTMLDivElement>(null)
 
@@ -138,17 +159,106 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
     }
   }, [filtros])
 
+  async function carregarGoogle(token: string, centro: Date) {
+    const min = somarDias(inicioDia(centro), -90)
+    const max = somarDias(inicioDia(centro), 370)
+    googleRangeRef.current = { min: min.getTime(), max: max.getTime() }
+    const evs = await fetchGoogleEvents(user.id, token, min, max)
+    setGoogleEvents(evs)
+  }
+
+  async function ligarGoogle(interativo: boolean) {
+    if (!googleConfigured) return
+    setGoogleBusy(interativo ? 'A ligar ao Google Calendar…' : 'A carregar eventos do Google…')
+    setGoogleErro('')
+    const startedAt = Date.now()
+    try {
+      const token =
+        getStoredGoogleToken(user.id) ?? (await connectGoogleCalendar(user.id, interativo))
+      setGoogleLigado(true)
+      await carregarGoogle(token, cursor)
+    } catch (err) {
+      setGoogleLigado(false)
+      setGoogleEvents([])
+      // Renovação silenciosa falhada não é erro para mostrar a vermelho:
+      // a pessoa liga outra vez quando quiser.
+      if (interativo) {
+        setGoogleErro(err instanceof Error ? err.message : 'Não foi possível ligar ao Google.')
+      }
+    } finally {
+      await waitMinimum(startedAt, 450)
+      setGoogleBusy('')
+    }
+  }
+
+  async function desligarGoogle() {
+    setGoogleBusy('A desligar o Google Calendar…')
+    const startedAt = Date.now()
+    await disconnectGoogleCalendar(user.id)
+    setGoogleLigado(false)
+    setGoogleEvents([])
+    setGoogleErro('')
+    googleRangeRef.current = null
+    await waitMinimum(startedAt, 450)
+    setGoogleBusy('')
+  }
+
+  // Ao abrir: se este utilizador já ligou o Google neste dispositivo,
+  // retoma a ligação (token da sessão ou renovação silenciosa).
+  useEffect(() => {
+    if (!googleConfigured) return
+    if (getStoredGoogleToken(user.id) || wasGoogleConnected(user.id)) {
+      void ligarGoogle(false)
+    }
+    // Só na montagem/troca de utilizador.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user.id])
+
+  // Navegar para longe do intervalo carregado: buscar mais eventos Google.
+  useEffect(() => {
+    if (!googleLigado) return
+    const range = googleRangeRef.current
+    const c = cursor.getTime()
+    if (range && c > range.min + 30 * 86400000 && c < range.max - 120 * 86400000) return
+    const token = getStoredGoogleToken(user.id)
+    if (!token) return
+    let active = true
+    setGoogleBusy('A carregar eventos do Google…')
+    carregarGoogle(token, cursor)
+      .catch((err) => {
+        if (!active) return
+        setGoogleErro(err instanceof Error ? err.message : 'Não foi possível carregar os eventos do Google.')
+      })
+      .finally(() => {
+        if (active) setGoogleBusy('')
+      })
+    return () => {
+      active = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cursor, googleLigado, user.id])
+
   const foto = profile.foto_base64 ?? profile.foto_url
   const nome = profile.nome.trim() || (user.email ?? '').split('@')[0] || 'A tua conta'
   const iniciais = nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('')
 
-  const visiveis = useMemo(
-    () =>
-      events.filter((ev) =>
-        ev.tipo === 'evento' ? filtros.meu : ev.tipo === 'tarefa' ? filtros.tarefas : filtros.aniversarios,
-      ),
-    [events, filtros],
-  )
+  const visiveis = useMemo(() => {
+    const daApp = events.filter((ev) =>
+      ev.tipo === 'evento' ? filtros.meu : ev.tipo === 'tarefa' ? filtros.tarefas : filtros.aniversarios,
+    )
+    if (!filtros.google || googleEvents.length === 0) return daApp
+    // Eventos da app já sincronizados não aparecem duas vezes.
+    const sincronizados = new Set(
+      events.map((ev) => ev.google_event_id).filter((id): id is string => Boolean(id)),
+    )
+    const doGoogle = googleEvents.filter((ev) => !sincronizados.has(ev.google_event_id ?? ''))
+    return [...daApp, ...doGoogle].sort((a, b) => a.data_inicio.localeCompare(b.data_inicio))
+  }, [events, googleEvents, filtros])
+
+  function abrirEvento(ev: CalEvent) {
+    if (ev.origem === 'google') setGoogleDetail(ev)
+    else setEditor({ ev, isNew: false })
+  }
 
   function itemsDoDia(dia: Date): Item[] {
     const items: Item[] = []
@@ -199,14 +309,50 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
         cor: COR_PADRAO[tipo],
         notificacao_minutos: tipo === 'aniversario' ? 0 : 30,
         concluida: false,
+        google_event_id: null,
+        origem: 'app',
       },
     })
   }
 
-  async function guardar(ev: CalEvent) {
+  async function guardar(ev: CalEvent, sincronizarGoogle: boolean) {
     setBusyText('A guardar…')
+    setGoogleErro('')
     const startedAt = Date.now()
-    const res = await saveEvent(user, ev, events)
+    let finalEv = ev
+    const token = googleLigado ? getStoredGoogleToken(user.id) : null
+    const podeGoogle = sincronizarGoogle && ev.tipo !== 'tarefa'
+    if (podeGoogle && token) {
+      try {
+        if (ev.google_event_id) {
+          await updateGoogleEvent(user.id, token, ev.google_event_id, ev)
+        } else {
+          const googleId = await createGoogleEvent(user.id, token, ev)
+          finalEv = { ...ev, google_event_id: googleId }
+        }
+      } catch (err) {
+        setGoogleErro(
+          `Guardado na app, mas não no Google Calendar: ${err instanceof Error ? err.message : 'erro desconhecido.'}`,
+        )
+      }
+    } else if (podeGoogle && !token) {
+      setGoogleErro('Guardado na app. Para guardar também no Google, liga o Google Calendar outra vez.')
+    } else if (!sincronizarGoogle && ev.google_event_id && token) {
+      // Desligar a sincronização apaga a cópia no Google (avisado no editor).
+      try {
+        await deleteGoogleEvent(user.id, token, ev.google_event_id)
+        finalEv = { ...ev, google_event_id: null }
+      } catch (err) {
+        setGoogleErro(
+          `Guardado na app, mas a cópia no Google não foi apagada: ${err instanceof Error ? err.message : 'erro desconhecido.'}`,
+        )
+      }
+    }
+    const res = await saveEvent(user, finalEv, events)
+    if (token && googleLigado) {
+      // Refrescar os eventos Google (dedup e alterações acabadas de fazer).
+      carregarGoogle(token, cursor).catch(() => undefined)
+    }
     await waitMinimum(startedAt, 450)
     setEvents(res.events)
     setLocalOnly(res.localOnly)
@@ -216,8 +362,25 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
 
   async function apagar(id: string) {
     setBusyText('A apagar…')
+    setGoogleErro('')
     const startedAt = Date.now()
+    const alvo = events.find((ev) => ev.id === id)
+    const token = googleLigado ? getStoredGoogleToken(user.id) : null
+    if (alvo?.google_event_id) {
+      if (token) {
+        try {
+          await deleteGoogleEvent(user.id, token, alvo.google_event_id)
+        } catch (err) {
+          setGoogleErro(
+            `Apagado na app, mas não no Google Calendar: ${err instanceof Error ? err.message : 'erro desconhecido.'}`,
+          )
+        }
+      } else {
+        setGoogleErro('Apagado na app. A cópia no Google Calendar continua lá (o Google não está ligado).')
+      }
+    }
     const res = await deleteEvent(user, id, events)
+    if (token && googleLigado) carregarGoogle(token, cursor).catch(() => undefined)
     await waitMinimum(startedAt, 450)
     setEvents(res.events)
     setLocalOnly(res.localOnly)
@@ -336,6 +499,48 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
         </p>
       )}
 
+      <div className="gcal-google-bar">
+        {!googleConfigured ? (
+          <>
+            <span className="gcal-google-mark" aria-hidden="true">G</span>
+            <span className="gcal-google-text">Ligação Google por configurar</span>
+          </>
+        ) : googleBusy ? (
+          <>
+            <Spinner label={googleBusy} />
+            <span className="gcal-google-text" role="status">{googleBusy}</span>
+          </>
+        ) : googleLigado ? (
+          <>
+            <span className="gcal-google-mark" aria-hidden="true">G</span>
+            <span className="gcal-google-text">O teu Google Calendar está ligado</span>
+            <button type="button" className="gcal-google-btn" onClick={() => void ligarGoogle(false)}>
+              Atualizar
+            </button>
+            <button type="button" className="gcal-google-btn" onClick={() => void desligarGoogle()}>
+              Desligar
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="gcal-google-mark" aria-hidden="true">G</span>
+            <span className="gcal-google-text">Vê os teus eventos do Google aqui</span>
+            <button
+              type="button"
+              className="gcal-google-btn gcal-google-btn-main"
+              onClick={() => void ligarGoogle(true)}
+            >
+              Ligar Google Calendar
+            </button>
+          </>
+        )}
+      </div>
+      {googleErro && (
+        <p className="gcal-google-error" role="alert">
+          {googleErro}
+        </p>
+      )}
+
       {loading ? (
         <div className="gcal-loading" role="status">
           <Spinner label="A carregar o calendário…" />
@@ -351,7 +556,7 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
                 key={item.kind === 'evento' ? item.ev.id : `f-${item.data}-${i}`}
                 item={item}
                 mostrarData
-                onOpen={(ev) => setEditor({ ev, isNew: false })}
+                onOpen={abrirEvento}
                 onToggle={alternarConcluida}
               />
             ))
@@ -386,7 +591,7 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
             slideDir={slideDir}
             itemsDoDia={itemsDoDia}
             onDay={abrirDia}
-            onEvent={(ev) => setEditor({ ev, isNew: false })}
+            onEvent={abrirEvento}
             onSwipe={mudarMes}
             touchX={touchX}
           />
@@ -396,7 +601,7 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
           cursor={cursor}
           hoje={hoje}
           itemsDoDia={itemsDoDia}
-          onOpen={(ev) => setEditor({ ev, isNew: false })}
+          onOpen={abrirEvento}
           onToggle={alternarConcluida}
         />
       ) : (
@@ -405,7 +610,7 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
           cursor={cursor}
           hoje={hoje}
           itemsDoDia={itemsDoDia}
-          onOpen={(ev) => setEditor({ ev, isNew: false })}
+          onOpen={abrirEvento}
           onToggle={alternarConcluida}
           onSlot={(dia) => novoEvento('evento', dia)}
           onMudar={(delta) => setCursor((c) => somarDias(c, delta))}
@@ -455,10 +660,16 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
         <EventEditor
           initial={editor.ev}
           isNew={editor.isNew}
+          googleConfigurado={googleConfigured}
+          googleLigado={googleLigado}
           onClose={() => setEditor(null)}
           onSave={guardar}
           onDelete={editor.isNew ? undefined : () => apagar(editor.ev.id)}
         />
+      )}
+
+      {googleDetail && (
+        <GoogleEventSheet ev={googleDetail} onClose={() => setGoogleDetail(null)} />
       )}
 
       {busyText && <WaitingOverlay text={busyText} />}
@@ -542,7 +753,13 @@ function MonthGrid({
                         onEvent(item.ev)
                       }}
                     >
-                      {item.ev.tipo === 'tarefa' ? '✓ ' : item.ev.tipo === 'aniversario' ? '🎂 ' : ''}
+                      {item.ev.origem === 'google'
+                        ? 'G · '
+                        : item.ev.tipo === 'tarefa'
+                          ? '✓ '
+                          : item.ev.tipo === 'aniversario'
+                            ? '🎂 '
+                            : ''}
                       {item.ev.titulo}
                     </button>
                   ),
@@ -668,6 +885,7 @@ function ItemCard({
         <span>
           {mostrarData ? `${ini.getDate()} de ${MESES[ini.getMonth()]} · ` : ''}
           {quando}
+          {ev.origem === 'google' ? ' · Google' : ev.google_event_id ? ' · Google ✓' : ''}
           {ev.detalhes ? ` · ${ev.detalhes}` : ''}
         </span>
       </span>
@@ -738,7 +956,7 @@ function DaysView({
                     style={{ background: item.ev.cor }}
                     onClick={() => onOpen(item.ev)}
                   >
-                    {item.ev.tipo === 'aniversario' ? '🎂 ' : ''}{item.ev.titulo}
+                    {item.ev.origem === 'google' ? 'G · ' : item.ev.tipo === 'aniversario' ? '🎂 ' : ''}{item.ev.titulo}
                   </button>
                 ),
               )}
@@ -804,8 +1022,11 @@ function DaysView({
                         onOpen(ev)
                       }}
                     >
-                      <strong>{ev.tipo === 'tarefa' ? '✓ ' : ''}{ev.titulo}</strong>
-                      <span>{horaFmt(ev.data_inicio)}–{horaFmt(ev.data_fim)}</span>
+                      <strong>{ev.origem === 'google' ? 'G · ' : ev.tipo === 'tarefa' ? '✓ ' : ''}{ev.titulo}</strong>
+                      <span>
+                        {horaFmt(ev.data_inicio)}–{horaFmt(ev.data_fim)}
+                        {ev.origem === 'google' ? ' · Google' : ''}
+                      </span>
                     </button>
                   )
                 })}
@@ -845,6 +1066,7 @@ function CalendarMenu({
     { key: 'tarefas', label: 'Tarefas', cor: '#7aa5f8' },
     { key: 'aniversarios', label: 'Aniversários', cor: '#7fc97f' },
     { key: 'feriados', label: 'Feriados', cor: COR_FERIADO },
+    { key: 'google', label: 'Google Calendar', cor: COR_GOOGLE },
   ]
   return (
     <div className="gcal-drawer-root">
@@ -900,12 +1122,14 @@ function deInputs(data: string, hora: string): Date {
 }
 
 function EventEditor({
-  initial, isNew, onClose, onSave, onDelete,
+  initial, isNew, googleConfigurado, googleLigado, onClose, onSave, onDelete,
 }: {
   initial: CalEvent
   isNew: boolean
+  googleConfigurado: boolean
+  googleLigado: boolean
   onClose: () => void
-  onSave: (ev: CalEvent) => void
+  onSave: (ev: CalEvent, sincronizarGoogle: boolean) => void
   onDelete?: () => void
 }) {
   const [tipo, setTipo] = useState<CalTipo>(initial.tipo)
@@ -923,6 +1147,11 @@ function EventEditor({
   const [concluida, setConcluida] = useState(initial.concluida)
   const [erro, setErro] = useState('')
   const [confirmarApagar, setConfirmarApagar] = useState(false)
+  // Novo evento com Google ligado: guardar também lá, por omissão.
+  // Evento já sincronizado: manter a sincronização, por omissão.
+  const [sincronizarGoogle, setSincronizarGoogle] = useState(
+    isNew ? googleLigado : Boolean(initial.google_event_id),
+  )
 
   function mudarTipo(novo: CalTipo) {
     setTipo(novo)
@@ -958,8 +1187,9 @@ function EventEditor({
         return
       }
     }
-    onSave({
-      ...initial,
+    onSave(
+      {
+        ...initial,
       tipo,
       titulo: titulo.trim(),
       detalhes: detalhes.trim(),
@@ -968,8 +1198,10 @@ function EventEditor({
       todo_dia: tipo === 'aniversario' ? true : todoDia,
       cor,
       notificacao_minutos: notif === '' ? null : Number(notif),
-      concluida: tipo === 'tarefa' ? concluida : false,
-    })
+        concluida: tipo === 'tarefa' ? concluida : false,
+      },
+      sincronizarGoogle && tipo !== 'tarefa',
+    )
   }
 
   const tabs: { id: CalTipo; label: string }[] = [
@@ -1110,6 +1342,40 @@ function EventEditor({
           </label>
         )}
 
+        {tipo !== 'tarefa' && (
+          <>
+            <label className="gcal-sheet-row gcal-sheet-toggle">
+              <span>
+                <span className="gcal-google-mark" aria-hidden="true">G</span> Guardar também no
+                Google Calendar
+              </span>
+              <input
+                type="checkbox"
+                checked={sincronizarGoogle && googleLigado}
+                disabled={!googleLigado}
+                onChange={(e) => setSincronizarGoogle(e.target.checked)}
+                aria-label="Guardar também no Google Calendar"
+              />
+            </label>
+            {!googleConfigurado ? (
+              <p className="gcal-sheet-hint">Ligação Google por configurar.</p>
+            ) : !googleLigado ? (
+              <p className="gcal-sheet-hint">
+                Liga o teu Google Calendar no topo do calendário para guardares também lá.
+              </p>
+            ) : initial.google_event_id && !sincronizarGoogle ? (
+              <p className="gcal-sheet-hint">
+                Ao guardar, a cópia deste evento no Google Calendar é apagada.
+              </p>
+            ) : null}
+          </>
+        )}
+        {tipo === 'tarefa' && googleLigado && (
+          <p className="gcal-sheet-hint">
+            As tarefas ficam só na app — o Google Calendar não tem tarefas (isso é o Google Tasks).
+          </p>
+        )}
+
         {onDelete && (
           confirmarApagar ? (
             <div className="gcal-sheet-delete-confirm">
@@ -1122,6 +1388,46 @@ function EventEditor({
               🗑 Apagar {tipo === 'aniversario' ? 'aniversário' : tipo}
             </button>
           )
+        )}
+      </div>
+    </div>
+  )
+}
+
+
+/* ================= Evento do Google (só leitura) ================= */
+
+function GoogleEventSheet({ ev, onClose }: { ev: CalEvent; onClose: () => void }) {
+  const ini = new Date(ev.data_inicio)
+  const quando = ev.todo_dia
+    ? `${dataLonga(ini)} · Todo o dia`
+    : `${dataLonga(ini)} · ${horaFmt(ev.data_inicio)}–${horaFmt(ev.data_fim)}`
+  return (
+    <div className="gcal-sheet-root" role="dialog" aria-modal="true" aria-label="Evento do Google Calendar">
+      <div className="gcal-sheet">
+        <div className="gcal-sheet-head">
+          <button type="button" className="gcal-sheet-close" aria-label="Fechar" onClick={onClose}>✕</button>
+          <span className="gcal-sheet-grip" aria-hidden="true" />
+          <span className="gcal-google-chip">
+            <span className="gcal-google-mark" aria-hidden="true">G</span> Google
+          </span>
+        </div>
+        <h2 className="gcal-google-title">{ev.titulo}</h2>
+        <p className="gcal-sheet-hint">🕐 {quando}</p>
+        {ev.detalhes && <p className="gcal-sheet-hint">📝 {ev.detalhes}</p>}
+        <p className="gcal-sheet-hint">
+          Evento do teu Google Calendar — aqui é só leitura por agora. Para editar ou apagar,
+          usa o Google Calendar.
+        </p>
+        {ev.html_link && (
+          <a
+            className="gcal-google-open"
+            href={ev.html_link}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Abrir no Google Calendar
+          </a>
         )}
       </div>
     </div>

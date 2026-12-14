@@ -73,6 +73,7 @@ create table if not exists public.calendar_events (
   cor text not null default '#7aa5f8',
   notificacao_minutos integer,
   concluida boolean not null default false,
+  google_event_id text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -123,3 +124,18 @@ drop trigger if exists calendar_events_touch_updated_at on public.calendar_event
 create trigger calendar_events_touch_updated_at
   before update on public.calendar_events
   for each row execute function public.calendar_events_touch_updated_at();
+
+-- ============================================================
+-- Google Calendar: id da cópia sincronizada no Google Calendar
+-- do PRÓPRIO utilizador (cada um liga a sua conta Google).
+-- Executar uma vez no painel: SQL Editor → colar → Run.
+-- Enquanto não for executado, a app guarda o google_event_id só
+-- no dispositivo e continua a funcionar (fallback honesto).
+-- ============================================================
+
+alter table public.calendar_events
+  add column if not exists google_event_id text;
+
+create index if not exists calendar_events_user_google_idx
+  on public.calendar_events (user_id, google_event_id)
+  where google_event_id is not null;

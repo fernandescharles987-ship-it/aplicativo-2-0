@@ -17,6 +17,12 @@ export interface CalEvent {
   /** Minutos antes do início; null = sem notificação. */
   notificacao_minutos: number | null
   concluida: boolean
+  /** Id da cópia sincronizada no Google Calendar do próprio utilizador. */
+  google_event_id?: string | null
+  /** 'google' = veio do Google Calendar (só leitura); omisso = da app. */
+  origem?: 'app' | 'google'
+  /** Link para abrir no Google Calendar (só eventos de origem Google). */
+  html_link?: string | null
 }
 
 export interface Feriado {
@@ -180,11 +186,20 @@ function rowToEvent(row: Record<string, unknown>): CalEvent {
         ? null
         : Number(row.notificacao_minutos),
     concluida: Boolean(row.concluida),
+    google_event_id:
+      row.google_event_id === null || row.google_event_id === undefined
+        ? null
+        : String(row.google_event_id),
+    origem: 'app',
   }
 }
 
-function eventToRow(userId: string, ev: CalEvent): Record<string, unknown> {
-  return {
+function eventToRow(
+  userId: string,
+  ev: CalEvent,
+  comGoogleId = true,
+): Record<string, unknown> {
+  const row: Record<string, unknown> = {
     id: ev.id,
     user_id: userId,
     tipo: ev.tipo,
@@ -197,6 +212,14 @@ function eventToRow(userId: string, ev: CalEvent): Record<string, unknown> {
     notificacao_minutos: ev.notificacao_minutos,
     concluida: ev.concluida,
   }
+  // Enquanto a coluna google_event_id não existir no Supabase, grava-se
+  // sem ela (o id fica só no dispositivo) em vez de falhar tudo.
+  if (comGoogleId) row.google_event_id = ev.google_event_id ?? null
+  return row
+}
+
+function faltaColunaGoogle(error: { message?: string } | null): boolean {
+  return Boolean(error?.message && /google_event_id/i.test(error.message))
 }
 
 export interface EventsLookup {
@@ -214,19 +237,55 @@ export async function fetchEvents(user: User): Promise<EventsLookup> {
   const local = readLocal(user.id)
   const tombstones = readTombstones(user.id)
   try {
-    const { data, error } = await supabase
+    const colunas =
+      'id, tipo, titulo, detalhes, data_inicio, data_fim, todo_dia, cor, notificacao_minutos, concluida'
+    const primeira = await supabase
       .from('calendar_events')
-      .select(
-        'id, tipo, titulo, detalhes, data_inicio, data_fim, todo_dia, cor, notificacao_minutos, concluida',
-      )
+      .select(`${colunas}, google_event_id`)
       .eq('user_id', user.id)
       .order('data_inicio', { ascending: true })
+    let data = primeira.data as Record<string, unknown>[] | null
+    let error = primeira.error
+    if (faltaColunaGoogle(error)) {
+      // Coluna google_event_id ainda por criar: lê sem ela e junta os
+      // ids guardados neste dispositivo, para não duplicar com o Google.
+      const retry = await supabase
+        .from('calendar_events')
+        .select(colunas)
+        .eq('user_id', user.id)
+        .order('data_inicio', { ascending: true })
+      data = retry.data as Record<string, unknown>[] | null
+      error = retry.error
+      if (data) {
+        const idsLocais = new Map(local.map((e) => [e.id, e.google_event_id ?? null]))
+        data = data.map((row) => ({
+          ...row,
+          google_event_id: idsLocais.get(String(row.id)) ?? null,
+        }))
+      }
+    }
     if (error || !data) {
       return { events: ordenar(local.filter((e) => !tombstones.includes(e.id))), localOnly: true }
     }
 
-    const server = (data as Record<string, unknown>[]).map(rowToEvent)
+    const server = data.map(rowToEvent)
     const serverIds = new Set(server.map((e) => e.id))
+
+    // google_event_id guardado só neste dispositivo (antes de a coluna
+    // existir): junta ao evento do servidor e grava-o lá quando der.
+    const idsLocais = new Map(local.map((e) => [e.id, e.google_event_id ?? null]))
+    const porGravar: CalEvent[] = []
+    for (const ev of server) {
+      if (!ev.google_event_id && idsLocais.get(ev.id)) {
+        ev.google_event_id = idsLocais.get(ev.id)
+        porGravar.push(ev)
+      }
+    }
+    if (porGravar.length > 0) {
+      await supabase
+        .from('calendar_events')
+        .upsert(porGravar.map((e) => eventToRow(user.id, e)), { onConflict: 'id' })
+    }
 
     // Apagamentos feitos offline: aplicar agora no servidor.
     const pendingDeletes = tombstones.filter((id) => serverIds.has(id))
@@ -238,9 +297,14 @@ export async function fetchEvents(user: User): Promise<EventsLookup> {
     // Eventos só locais (criados antes da tabela existir): sincronizar.
     const onlyLocal = local.filter((e) => !serverIds.has(e.id) && !tombstones.includes(e.id))
     if (onlyLocal.length > 0) {
-      await supabase
+      const { error: upsertError } = await supabase
         .from('calendar_events')
         .upsert(onlyLocal.map((e) => eventToRow(user.id, e)), { onConflict: 'id' })
+      if (faltaColunaGoogle(upsertError)) {
+        await supabase
+          .from('calendar_events')
+          .upsert(onlyLocal.map((e) => eventToRow(user.id, e, false)), { onConflict: 'id' })
+      }
     }
 
     const merged = ordenar([
@@ -263,9 +327,15 @@ export async function saveEvent(
   const next = ordenar([...current.filter((e) => e.id !== ev.id), ev])
   writeLocal(user.id, next)
   try {
-    const { error } = await supabase
+    let { error } = await supabase
       .from('calendar_events')
       .upsert(eventToRow(user.id, ev), { onConflict: 'id' })
+    if (faltaColunaGoogle(error)) {
+      const retry = await supabase
+        .from('calendar_events')
+        .upsert(eventToRow(user.id, ev, false), { onConflict: 'id' })
+      error = retry.error
+    }
     return { events: next, localOnly: Boolean(error) }
   } catch {
     return { events: next, localOnly: true }
