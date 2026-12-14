@@ -51,9 +51,12 @@ npm run preview   # http://localhost:4174
   (SQL em `supabase/schema.sql`, RLS por utilizador); enquanto o
   SQL não for executado no painel, guarda só no dispositivo e
   sincroniza na entrada seguinte à execução.
-- Depois do perfil: **só uma página em branco**, com um botão
-  discreto «Sair» num canto. Estamos a criar do zero — ainda não
-  há programa nem secções; sem sessão volta ao login.
+- Depois do perfil: **página em branco com botão de menu**
+  (hambúrguer no canto superior esquerdo). O menu lateral
+  deslizante mostra foto, nome e email da conta e só os itens que
+  já existem: «Início» (ativo), «Definições» (em breve, sem
+  página) e «Sair» no fundo. Estamos a criar do zero — ainda não
+  há secções; sem sessão volta ao login.
 - Google: botão ligado via Supabase OAuth, mas o fornecedor
   ainda não está configurado no painel do projeto novo.
 

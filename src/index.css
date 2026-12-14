@@ -92,21 +92,79 @@ button,input{font:inherit}
 @keyframes splash-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.07);opacity:.85}}
 @keyframes splash-slide{0%{transform:translateX(-110%)}100%{transform:translateX(340%)}}
 
-/* ===== Página em branco após o login (criar do zero; só «Sair» discreto) ===== */
+/* ===== Página em branco após o login (criar do zero) + botão de menu ===== */
 .blank-page{
   min-height:100dvh;background:#fff;color:#17202b;position:relative;
 }
-.blank-signout{
-  position:absolute;top:calc(14px + env(safe-area-inset-top));right:16px;
-  min-height:44px;border:1px solid #e5e7eb;border-radius:999px;padding:9px 16px;cursor:pointer;
-  background:#fff;color:#6b7280;font-weight:600;font-size:.92rem;
-  display:inline-flex;align-items:center;gap:8px;
+.menu-button{
+  position:absolute;top:calc(14px + env(safe-area-inset-top));left:16px;
+  width:44px;height:44px;border:1px solid #e5e7eb;border-radius:50%;cursor:pointer;
+  background:#fff;color:#374151;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 4px 14px rgba(23,32,43,.08);
 }
-.blank-signout:active{background:#f3f4f6}
-.blank-signout:disabled{opacity:.65;cursor:wait}
+.menu-button:active{background:#f3f4f6}
 .blank-error{
-  position:absolute;top:calc(66px + env(safe-area-inset-top));right:16px;max-width:min(320px,calc(100vw - 32px));
+  position:absolute;top:calc(66px + env(safe-area-inset-top));left:16px;max-width:min(320px,calc(100vw - 32px));
   background:#fdecec;border:1px solid #f3b8ba;color:#8c1d22;border-radius:13px;padding:12px 14px;margin:0;font-size:.94rem;
+}
+
+/* ===== Menu lateral (drawer) estilo a referência, versão própria ===== */
+.drawer-root{position:fixed;inset:0;z-index:40}
+.drawer-backdrop{
+  position:absolute;inset:0;border:0;padding:0;cursor:pointer;
+  background:rgba(15,23,42,.45);opacity:0;transition:opacity .28s ease;
+}
+.drawer{
+  position:absolute;top:0;left:0;bottom:0;width:min(82vw,320px);
+  background:#fff;color:#17202b;display:flex;flex-direction:column;
+  padding:calc(18px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom));
+  border-radius:0 24px 24px 0;box-shadow:16px 0 44px rgba(15,23,42,.22);
+  transform:translateX(-105%);transition:transform .28s ease;
+  overflow-y:auto;overscroll-behavior:contain;
+}
+.drawer-open .drawer-backdrop{opacity:1}
+.drawer-open .drawer{transform:translateX(0)}
+.drawer-close{
+  align-self:flex-start;width:44px;height:44px;border:0;border-radius:50%;cursor:pointer;
+  background:transparent;color:#e11d48;display:flex;align-items:center;justify-content:center;
+  margin:-6px 0 6px -10px;
+}
+.drawer-close:active{background:#fde8ec}
+.drawer-close:disabled{opacity:.65;cursor:wait}
+.drawer-profile{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;margin:4px 0 26px}
+.drawer-avatar{
+  width:84px;height:84px;border-radius:50%;object-fit:cover;display:block;margin-bottom:10px;
+  box-shadow:0 8px 22px rgba(23,32,43,.16);
+}
+.drawer-avatar-initials{
+  display:flex;align-items:center;justify-content:center;color:#fff;
+  font-size:1.7rem;font-weight:700;letter-spacing:.02em;
+  background:linear-gradient(135deg,#2b63e7,#1743b8);
+}
+.drawer-name{font-size:1.14rem;letter-spacing:-.01em;overflow-wrap:anywhere}
+.drawer-email{color:#8a94a6;font-size:.9rem;overflow-wrap:anywhere}
+.drawer-nav{display:flex;flex-direction:column;gap:4px;flex:1}
+.drawer-spacer{flex:1;min-height:28px}
+.drawer-item{
+  width:100%;min-height:54px;border:0;border-radius:14px;cursor:pointer;text-align:left;
+  background:transparent;color:#374151;font-size:1rem;font-weight:550;
+  display:flex;align-items:center;gap:14px;padding:12px 14px;
+}
+.drawer-item:active{background:#f3f4f6}
+.drawer-item:disabled{opacity:.65;cursor:wait}
+.drawer-item-icon{display:inline-flex;flex:0 0 auto;color:#9aa3b2}
+.drawer-item-label{flex:1;min-width:0}
+.drawer-chevron{flex:0 0 auto;color:#c3cad6}
+.drawer-item-active{background:#fde8ec;color:#17202b;font-weight:650}
+.drawer-item-active .drawer-item-icon{color:#e11d48}
+.drawer-item-active .drawer-chevron{color:#e11d48}
+.drawer-item-signout{color:#374151}
+.drawer-note{
+  margin:2px 14px 8px;color:#8a94a6;font-size:.9rem;
+}
+
+@media (prefers-reduced-motion:reduce){
+  .drawer,.drawer-backdrop{transition:none}
 }
 
 @media (prefers-reduced-motion:reduce){

@@ -11,7 +11,7 @@ import { SplashScreen, waitMinimum } from './components/Loading'
 type ProfileState =
   | { status: 'loading' }
   | { status: 'needed'; initial: ProfileData }
-  | { status: 'complete' }
+  | { status: 'complete'; profile: ProfileData }
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -71,7 +71,7 @@ export default function App() {
         // a verificação do perfil responda de imediato.
         await waitMinimum(startedAt)
         if (!active) return
-        if (existing?.perfil_completo) setProfile({ status: 'complete' })
+        if (existing?.perfil_completo) setProfile({ status: 'complete', profile: existing })
         else setProfile({ status: 'needed', initial: initialProfile(user, existing) })
       })
       .catch(async () => {
@@ -93,9 +93,9 @@ export default function App() {
       <ProfileSetupPage
         user={user}
         initial={profile.initial}
-        onDone={() => setProfile({ status: 'complete' })}
+        onDone={(saved) => setProfile({ status: 'complete', profile: saved })}
       />
     )
   }
-  return <BlankPage />
+  return <BlankPage user={user} profile={profile.profile} />
 }
