@@ -46,20 +46,17 @@ export function WaitingOverlay({ text }: { text: string }) {
 }
 
 /**
- * Marca própria «órbita»: um núcleo luminoso com um anel orbital
- * inclinado e um satélite — o dinheiro do utilizador no centro,
- * os objetivos a girar à volta dele. Desenhada por nós, usada no
- * login, splash, menu e favicon.
+ * Marca própria «caderno»: uma folha pautada com a dobra no canto
+ * e um selo de lacre — o dinheiro bem apontado, como num livro de
+ * contas. Desenhada por nós, usada no login, splash, menu e favicon.
  */
 export function BrandMark({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-      <circle cx="12" cy="12" r="7.6" stroke="#fff" strokeOpacity=".32" strokeWidth="1.1"
-        strokeDasharray="1.6 2.6" strokeLinecap="round" />
-      <ellipse cx="12" cy="12" rx="10.4" ry="4.1" transform="rotate(-24 12 12)"
-        stroke="#fff" strokeWidth="1.7" />
-      <circle cx="12" cy="12" r="3.1" fill="#fff" />
-      <circle cx="20.6" cy="7.4" r="1.8" fill="#c4b5fd" />
+      <path d="M6 3h8.2L19 7.8V21H6z" stroke="#f4eee1" strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="M14.2 3v4.8H19" stroke="#f4eee1" strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="M8.6 11h6.8M8.6 14.4h6.8M8.6 17.8h3.6" stroke="#f4eee1" strokeWidth="1.7" strokeLinecap="round" />
+      <circle cx="17.6" cy="17.6" r="3.1" fill="#c94f26" stroke="#17352e" strokeWidth="1.2" />
     </svg>
   )
 }
@@ -69,7 +66,7 @@ export function Wordmark({ className = 'wordmark' }: { className?: string }) {
   return <strong className={className}>Finanças Pessoais</strong>
 }
 
-/** Compatibilidade: a marca antiga (carteira) foi substituída pela órbita. */
+/** Compatibilidade: a marca antiga foi substituída pela folha do caderno. */
 export function WalletIcon({ size = 22 }: { size?: number }) {
   return <BrandMark size={size} />
 }

@@ -511,16 +511,19 @@ export default function GoalsPage({ user, onOpenMenu }: Props) {
           {state.goals.length === 0 ? (
             <section className="goals-empty">
               <svg className="goals-empty-art" viewBox="0 0 180 110" aria-hidden="true" focusable="false">
-                <g fill="none" stroke="#a78bfa">
-                  <circle cx="90" cy="55" r="20" strokeOpacity=".55" strokeWidth="1.2" />
-                  <circle cx="90" cy="55" r="34" strokeOpacity=".35" strokeWidth="1.1" strokeDasharray="2 5" strokeLinecap="round" />
-                  <circle cx="90" cy="55" r="49" strokeOpacity=".2" strokeWidth="1" />
+                <g transform="rotate(-3 90 55)">
+                  <rect x="48" y="14" width="88" height="84" rx="5" fill="#17352e" transform="translate(5 5)" />
+                  <rect x="48" y="14" width="88" height="84" rx="5" fill="#fffdf6" stroke="#17352e" strokeWidth="2" />
+                  <line x1="62" y1="14" x2="62" y2="98" stroke="#c94f26" strokeOpacity=".55" strokeWidth="1.5" />
+                  <g stroke="#17352e" strokeOpacity=".16">
+                    <line x1="48" x2="136" y1="34" y2="34" /><line x1="48" x2="136" y1="52" y2="52" />
+                    <line x1="48" x2="136" y1="70" y2="70" /><line x1="48" x2="136" y1="88" y2="88" />
+                  </g>
+                  <path d="M70 84 L88 68 L100 75 L120 54" fill="none" stroke="#14624e"
+                    strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+                  <circle cx="122" cy="52" r="11" fill="#c94f26" stroke="#17352e" strokeWidth="1.8" />
+                  <text x="122" y="57.5" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#fffdf6">€</text>
                 </g>
-                <ellipse cx="90" cy="55" rx="72" ry="25" transform="rotate(-16 90 55)"
-                  fill="none" stroke="#e9d5ff" strokeOpacity=".6" strokeWidth="1.4" />
-                <circle cx="90" cy="55" r="7" fill="#fff" />
-                <circle cx="154" cy="36" r="4" fill="#c4b5fd" />
-                <circle cx="38" cy="70" r="2.8" fill="#a5b4fc" />
               </svg>
               <h2>Ainda não tens objetivos</h2>
               <p>Cria o primeiro — juntar dinheiro, tirar a carta, fazer um curso — e planeia as etapas até lá.</p>

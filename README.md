@@ -248,6 +248,23 @@ confirmadas e condicionais) e as bibliotecas de cada área
 dispositivo (filtros do calendário, ligação/token do Google
 Calendar, sessão) não são dados da conta e ficam locais.
 
+## Identidades visuais e favoritos
+
+- **Favorito 1 — «Órbita»** (escolhido por Fernandes em
+  2026-12-14): núcleo luminoso com anel orbital e satélite,
+  Space Grotesk, vidro escuro sobre roxo profundo, formas
+  redondas/em pílula. Guardado na branch **`favorito-1-orbita`**
+  no GitHub (a partir do commit `ebf027d` da `main`) e também
+  em branch local com o mesmo nome. Para repor: publicar o
+  código dessa branch (build `build:pages` + push `main` e
+  `gh-pages` a partir dela) — funcionalidades e dados não
+  mudam, é só visual.
+- **«Caderno»** (3.ª direção, 2026-12-14, liberdade total de
+  cor): papel creme pautado, tinta verde-petróleo, lacre coral
+  e verde-garrafa; Newsreader editorial nos títulos e números;
+  folha pautada com selo como marca; cartões-folha com borda
+  de tinta e sombra dura. É a identidade atual na `main`.
+
 ## Próximos passos
 
 1. Testar no iPhone: editar no Google Calendar do telefone e

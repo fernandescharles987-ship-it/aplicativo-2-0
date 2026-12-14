@@ -3,61 +3,56 @@ import { resetPassword, signIn, signInWithGoogle, signUp } from '../lib/supabase
 import { BrandMark, Spinner, Wordmark } from '../components/Loading'
 
 /**
- * Ilustração própria da marca «órbita»: núcleo luminoso, anéis
- * concêntricos e órbitas inclinadas com satélites sobre o roxo
- * profundo — a mesma assinatura do logótipo.
+ * Ilustração própria da marca «caderno»: uma folha pautada de livro
+ * de contas sobre o papel creme — margem de lacre, linhas de tinta,
+ * gráfico a subir e o selo. A mesma assinatura do logótipo.
  */
 function AuthIllustration() {
   return (
     <svg className="auth-art" viewBox="0 0 390 240" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id="authSky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#2a1460" />
-          <stop offset="55%" stopColor="#170f38" />
-          <stop offset="100%" stopColor="#0d0a1a" />
-        </linearGradient>
-        <radialGradient id="authCore" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="35%" stopColor="#c4b5fd" />
-          <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="authHalo" cx="50%" cy="42%" r="55%">
-          <stop offset="0%" stopColor="#a855f7" stopOpacity=".5" />
-          <stop offset="100%" stopColor="#a855f7" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <rect width="390" height="240" fill="url(#authSky)" />
-      <rect width="390" height="240" fill="url(#authHalo)" />
-      {/* Anéis concêntricos à volta do núcleo */}
-      <g fill="none" stroke="#a78bfa">
-        <circle cx="195" cy="104" r="34" strokeOpacity=".5" strokeWidth="1.2" />
-        <circle cx="195" cy="104" r="58" strokeOpacity=".34" strokeWidth="1.1" strokeDasharray="2 5" strokeLinecap="round" />
-        <circle cx="195" cy="104" r="86" strokeOpacity=".22" strokeWidth="1" />
-        <circle cx="195" cy="104" r="118" strokeOpacity=".13" strokeWidth="1" strokeDasharray="2 6" strokeLinecap="round" />
-        <circle cx="195" cy="104" r="152" strokeOpacity=".07" strokeWidth="1" />
+      <rect width="390" height="240" fill="#f4eee1" />
+      {/* Pauta do papel de fundo */}
+      <g stroke="#17352e" strokeOpacity=".07">
+        {Array.from({ length: 9 }, (_, i) => (
+          <line key={i} x1="0" x2="390" y1={28 + i * 28} y2={28 + i * 28} />
+        ))}
       </g>
-      {/* Órbitas inclinadas */}
-      <g fill="none" stroke="#e9d5ff">
-        <ellipse cx="195" cy="104" rx="128" ry="44" transform="rotate(-18 195 104)" strokeOpacity=".55" strokeWidth="1.4" />
-        <ellipse cx="195" cy="104" rx="96" ry="30" transform="rotate(14 195 104)" strokeOpacity=".3" strokeWidth="1.1" />
+      {/* Folha do caderno, ligeiramente rodada, sombra dura */}
+      <g transform="rotate(-3 195 118)">
+        <rect x="108" y="26" width="190" height="196" rx="6" fill="#17352e" opacity=".9" transform="translate(7 7)" />
+        <rect x="108" y="26" width="190" height="196" rx="6" fill="#fffdf6" stroke="#17352e" strokeWidth="2" />
+        {/* Margem de lacre */}
+        <line x1="134" y1="26" x2="134" y2="222" stroke="#c94f26" strokeOpacity=".55" strokeWidth="1.6" />
+        {/* Pauta da folha */}
+        <g stroke="#17352e" strokeOpacity=".16">
+          {Array.from({ length: 6 }, (_, i) => (
+            <line key={i} x1="108" x2="298" y1={58 + i * 27} y2={58 + i * 27} />
+          ))}
+        </g>
+        {/* Apontamentos: linhas de tinta */}
+        <g stroke="#17352e" strokeWidth="5" strokeLinecap="round" strokeOpacity=".82">
+          <line x1="146" y1="50" x2="238" y2="50" />
+          <line x1="146" y1="77" x2="268" y2="77" strokeOpacity=".45" />
+          <line x1="146" y1="104" x2="220" y2="104" strokeOpacity=".45" />
+        </g>
+        {/* Gráfico a subir, desenhado a tinta */}
+        <path d="M146 196 L182 172 L208 182 L244 146 L276 128" fill="none"
+          stroke="#14624e" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+        <g fill="#14624e">
+          <circle cx="146" cy="196" r="4.4" /><circle cx="182" cy="172" r="4.4" />
+          <circle cx="208" cy="182" r="4.4" /><circle cx="244" cy="146" r="4.4" />
+        </g>
+        {/* Selo de lacre com € */}
+        <circle cx="276" cy="128" r="17" fill="#c94f26" stroke="#17352e" strokeWidth="2" />
+        <text x="276" y="135" textAnchor="middle" fontSize="19" fontWeight="700" fill="#fffdf6">€</text>
       </g>
-      {/* Núcleo */}
-      <circle cx="195" cy="104" r="30" fill="url(#authCore)" opacity=".85" />
-      <circle cx="195" cy="104" r="9" fill="#fff" />
-      {/* Satélites */}
-      <circle cx="312" cy="66" r="5" fill="#c4b5fd" />
-      <circle cx="312" cy="66" r="11" fill="none" stroke="#c4b5fd" strokeOpacity=".45" />
-      <circle cx="104" cy="128" r="3.6" fill="#a5b4fc" />
-      <circle cx="252" cy="38" r="2.6" fill="#e9d5ff" opacity=".9" />
-      {/* Pontos-estrela discretos */}
-      <g fill="#e9d5ff">
-        <circle cx="42" cy="40" r="1.7" opacity=".75" />
-        <circle cx="96" cy="24" r="1.2" opacity=".5" />
-        <circle cx="338" cy="118" r="1.4" opacity=".55" />
-        <circle cx="58" cy="150" r="1.2" opacity=".4" />
-        <circle cx="356" cy="34" r="1.5" opacity=".65" />
+      {/* Lápis discreto */}
+      <g transform="rotate(24 330 196)">
+        <rect x="322" y="150" width="13" height="72" rx="3" fill="#14624e" stroke="#17352e" strokeWidth="1.6" />
+        <path d="M322 222h13l-6.5 14z" fill="#ece3d0" stroke="#17352e" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M326.5 231h4l-2 5z" fill="#17352e" />
+        <rect x="322" y="150" width="13" height="10" fill="#c94f26" />
       </g>
-      <rect y="214" width="390" height="26" fill="#0d0a1a" opacity=".65" />
     </svg>
   )
 }
@@ -136,7 +131,7 @@ export default function LoginPage() {
           <span className="auth-brand-mark"><BrandMark size={24} /></span>
           <Wordmark />
         </div>
-        <p className="auth-tagline">O teu dinheiro, em órbita</p>
+        <p className="auth-tagline">O teu dinheiro, bem apontado</p>
 
         {view === 'choices' ? (
           <div className="auth-choices">
