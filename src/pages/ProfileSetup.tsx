@@ -31,13 +31,18 @@ interface Props {
   user: User
   initial: ProfileData
   onDone: (profile: ProfileData) => void
+  /** 'setup': página única do primeiro login. 'edit': página de perfil aberta a partir do menu. */
+  variant?: 'setup' | 'edit'
+  onBack?: () => void
 }
 
 /**
- * Página única de primeiros dados (criar perfil).
- * Só aparece na primeira entrada, enquanto o perfil não estiver completo.
+ * Formulário de perfil.
+ * No primeiro login é a página única de primeiros dados; depois, aberta
+ * a partir do topo do menu, mostra e permite editar esses mesmos dados.
  */
-export default function ProfileSetupPage({ user, initial, onDone }: Props) {
+export default function ProfileSetupPage({ user, initial, onDone, variant = 'setup', onBack }: Props) {
+  const editing = variant === 'edit'
   const [nome, setNome] = useState(initial.nome)
   const [dataNascimento, setDataNascimento] = useState(initial.data_nascimento)
   const [genero, setGenero] = useState<Genero | ''>(initial.genero)
@@ -119,24 +124,43 @@ export default function ProfileSetupPage({ user, initial, onDone }: Props) {
   }
 
   return (
-    <section className="auth-screen" aria-label="Criar o teu perfil">
+    <section className="auth-screen" aria-label={editing ? 'O teu perfil' : 'Criar o teu perfil'}>
       <div className="auth-body profile-body">
-        <button
-          type="button"
-          className="profile-signout"
-          disabled={busy || signingOut}
-          onClick={handleSignOut}
-        >
-          {signingOut ? <Spinner label="A sair…" /> : null}
-          {signingOut ? 'A sair…' : 'Sair'}
-        </button>
+        {editing && onBack ? (
+          <button
+            type="button"
+            className="profile-back"
+            aria-label="Voltar"
+            disabled={busy || signingOut}
+            onClick={onBack}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m14.5 5.5-6 6.5 6 6.5" />
+            </svg>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="profile-signout"
+            disabled={busy || signingOut}
+            onClick={handleSignOut}
+          >
+            {signingOut ? <Spinner label="A sair…" /> : null}
+            {signingOut ? 'A sair…' : 'Sair'}
+          </button>
+        )}
         <div className="auth-brand">
           <span className="auth-brand-mark"><WalletIcon size={22} /></span>
           <strong>Finanças Pessoais</strong>
         </div>
         <form className="auth-form" onSubmit={submit} aria-busy={busy || signingOut}>
-          <h2>Cria o teu perfil</h2>
-          <p className="profile-intro">Só desta vez: os teus primeiros dados.</p>
+          <h2>{editing ? 'O teu perfil' : 'Cria o teu perfil'}</h2>
+          <p className="profile-intro">
+            {editing
+              ? 'Os dados que colocaste quando criaste a conta.'
+              : 'Só desta vez: os teus primeiros dados.'}
+          </p>
 
           <div className="profile-photo">
             <button
@@ -182,6 +206,20 @@ export default function ProfileSetupPage({ user, initial, onDone }: Props) {
             placeholder="O teu nome"
           />
 
+          {editing && (
+            <>
+              <label htmlFor="profile-email">Email</label>
+              <input
+                id="profile-email"
+                className="input profile-email-input"
+                value={user.email ?? ''}
+                readOnly
+                disabled
+                autoComplete="email"
+              />
+            </>
+          )}
+
           <label htmlFor="profile-birth">Data de nascimento</label>
           <input
             id="profile-birth"
@@ -212,7 +250,7 @@ export default function ProfileSetupPage({ user, initial, onDone }: Props) {
           {error && <p className="error" role="alert">{error}</p>}
           <button className="auth-btn auth-btn-primary" disabled={busy || signingOut || fotoBusy}>
             {busy && <Spinner label="A guardar…" />}
-            {busy ? 'A guardar…' : 'Guardar e continuar'}
+            {busy ? 'A guardar…' : editing ? 'Guardar' : 'Guardar e continuar'}
           </button>
         </form>
       </div>

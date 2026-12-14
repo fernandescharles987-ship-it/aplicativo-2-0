@@ -97,5 +97,11 @@ export default function App() {
       />
     )
   }
-  return <BlankPage user={user} profile={profile.profile} />
+  return (
+    <BlankPage
+      user={user}
+      profile={profile.profile}
+      onProfileChange={(saved) => setProfile({ status: 'complete', profile: saved })}
+    />
+  )
 }

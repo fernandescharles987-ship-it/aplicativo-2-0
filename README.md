@@ -53,10 +53,10 @@ npm run preview   # http://localhost:4174
   sincroniza na entrada seguinte à execução.
 - Depois do perfil: **página em branco com botão de menu**
   (hambúrguer no canto superior esquerdo). O menu lateral
-  deslizante mostra foto, nome e email da conta e só os itens que
-  já existem: «Início» (ativo), «Definições» (em breve, sem
-  página) e «Sair» no fundo. Estamos a criar do zero — ainda não
-  há secções; sem sessão volta ao login.
+  deslizante mostra apenas o perfil (foto, nome e email) e
+  «Sair» no fundo — sem botões de navegação por enquanto.
+  Estamos a criar do zero — ainda não há secções; sem sessão
+  volta ao login.
 - Google: botão ligado via Supabase OAuth, mas o fornecedor
   ainda não está configurado no painel do projeto novo.
 

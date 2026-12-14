@@ -1,24 +1,46 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { signOut } from '../lib/supabase'
 import type { ProfileData } from '../lib/profile'
 import { Spinner, WaitingOverlay, waitMinimum } from '../components/Loading'
+import ProfileSetupPage from './ProfileSetup'
 
 interface Props {
   user: User
   profile: ProfileData
+  onProfileChange: (profile: ProfileData) => void
+}
+
+type View = 'home' | 'profile'
+
+interface MenuItem {
+  label: string
+  icon: ReactNode
 }
 
 /**
- * Página em branco após o login, com botão de menu.
- * Estamos a criar do zero: ainda não há secções. O menu lateral mostra
- * a foto, o nome e o email da conta e só os itens que já fazem sentido:
- * «Início» (esta página, ativo), «Definições» (ainda sem página) e «Sair».
+ * Opções visíveis no menu, como na referência. Por agora ainda não têm
+ * aba/página: ficam presentes mas não clicáveis. Só «Início» navega
+ * (para a página em branco atual) e o perfil no topo abre a página
+ * de perfil. Depois alteramos, passo a passo.
  */
-export default function BlankPage({ user, profile }: Props) {
+const MENU_ITEMS: MenuItem[] = [
+  { label: 'Relatórios', icon: <IconChart /> },
+  { label: 'Contas', icon: <IconWallet /> },
+  { label: 'Transações', icon: <IconSwap /> },
+  { label: 'Cartões', icon: <IconCard /> },
+  { label: 'Objetivos', icon: <IconTarget /> },
+]
+
+/**
+ * Página em branco após o login (o «home» por agora), com botão de menu.
+ * O menu lateral mostra o perfil clicável no topo, as opções do
+ * aplicativo (ainda sem aba, exceto Início) e «Sair» no fundo.
+ */
+export default function BlankPage({ user, profile, onProfileChange }: Props) {
+  const [view, setView] = useState<View>('home')
   const [menuMounted, setMenuMounted] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [settingsNote, setSettingsNote] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState('')
   const closeTimer = useRef<number | null>(null)
@@ -43,9 +65,18 @@ export default function BlankPage({ user, profile }: Props) {
 
   function closeMenu() {
     setMenuOpen(false)
-    setSettingsNote(false)
     if (closeTimer.current) window.clearTimeout(closeTimer.current)
     closeTimer.current = window.setTimeout(() => setMenuMounted(false), 300)
+  }
+
+  function goHome() {
+    setView('home')
+    closeMenu()
+  }
+
+  function goProfile() {
+    setView('profile')
+    closeMenu()
   }
 
   useEffect(() => {
@@ -72,6 +103,21 @@ export default function BlankPage({ user, profile }: Props) {
       setError(err instanceof Error ? err.message : 'Não foi possível sair. Tenta outra vez.')
       setSigningOut(false)
     }
+  }
+
+  if (view === 'profile') {
+    return (
+      <ProfileSetupPage
+        user={user}
+        initial={profile}
+        variant="edit"
+        onBack={() => setView('home')}
+        onDone={(saved) => {
+          onProfileChange(saved)
+          setView('home')
+        }}
+      />
+    )
   }
 
   return (
@@ -118,7 +164,13 @@ export default function BlankPage({ user, profile }: Props) {
               </svg>
             </button>
 
-            <div className="drawer-profile">
+            <button
+              type="button"
+              className="drawer-profile"
+              aria-label="Abrir o teu perfil"
+              disabled={signingOut}
+              onClick={goProfile}
+            >
               {foto ? (
                 <img className="drawer-avatar" src={foto} alt="A tua foto de perfil" />
               ) : (
@@ -128,52 +180,41 @@ export default function BlankPage({ user, profile }: Props) {
               )}
               <strong className="drawer-name">{nome}</strong>
               {email && <span className="drawer-email">{email}</span>}
-            </div>
+              <span className="drawer-profile-hint">Ver perfil</span>
+            </button>
 
-            <nav className="drawer-nav" aria-label="Navegação principal">
+            <nav className="drawer-nav" aria-label="Menu do aplicativo">
               <button
                 type="button"
                 className="drawer-item drawer-item-active"
                 aria-current="page"
                 disabled={signingOut}
-                onClick={closeMenu}
+                onClick={goHome}
               >
-                <span className="drawer-item-icon">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M3 10.5 12 3l9 7.5" />
-                    <path d="M5 9.5V21h14V9.5" />
-                    <path d="M9.5 21v-6h5v6" />
-                  </svg>
-                </span>
+                <span className="drawer-item-icon"><IconHome /></span>
                 <span className="drawer-item-label">Início</span>
                 <Chevron />
               </button>
 
+              {MENU_ITEMS.map((item) => (
+                <div
+                  key={item.label}
+                  className="drawer-item drawer-item-disabled"
+                  aria-disabled="true"
+                >
+                  <span className="drawer-item-icon">{item.icon}</span>
+                  <span className="drawer-item-label">{item.label}</span>
+                  <Chevron />
+                </div>
+              ))}
+
               <div className="drawer-spacer" />
 
-              <button
-                type="button"
-                className="drawer-item"
-                disabled={signingOut}
-                aria-expanded={settingsNote}
-                onClick={() => setSettingsNote((v) => !v)}
-              >
-                <span className="drawer-item-icon">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="3.2" />
-                    <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09c.24.72.8 1.28 1.52 1.51.62.2 1.3.07 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.23.72.79 1.28 1.51 1.52H21a2 2 0 1 1 0 4h-.09c-.72.24-1.28.8-1.51 1.52Z" />
-                  </svg>
-                </span>
+              <div className="drawer-item drawer-item-disabled" aria-disabled="true">
+                <span className="drawer-item-icon"><IconSettings /></span>
                 <span className="drawer-item-label">Definições</span>
                 <Chevron />
-              </button>
-              {settingsNote && (
-                <p className="drawer-note" role="status">
-                  Em breve — ainda estamos a construir, passo a passo.
-                </p>
-              )}
+              </div>
 
               <button
                 type="button"
@@ -213,5 +254,85 @@ function Chevron() {
       aria-hidden="true" focusable="false">
       <path d="m9 6 6 6-6 6" />
     </svg>
+  )
+}
+
+function Icon({ children }: { children: ReactNode }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {children}
+    </svg>
+  )
+}
+
+function IconHome() {
+  return (
+    <Icon>
+      <path d="m3 10.5 9-7.5 9 7.5" />
+      <path d="M5 9.5V21h14V9.5" />
+      <path d="M9.5 21v-6h5v6" />
+    </Icon>
+  )
+}
+
+function IconChart() {
+  return (
+    <Icon>
+      <path d="M4 20V10" />
+      <path d="M10 20V4" />
+      <path d="M16 20v-8" />
+      <path d="M21 20H3" />
+    </Icon>
+  )
+}
+
+function IconWallet() {
+  return (
+    <Icon>
+      <path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2" />
+      <path d="M3 7v11a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2Z" />
+      <circle cx="16.5" cy="14.5" r="1" fill="currentColor" stroke="none" />
+    </Icon>
+  )
+}
+
+function IconSwap() {
+  return (
+    <Icon>
+      <path d="M4 7h13" />
+      <path d="m13.5 3.5 3.5 3.5-3.5 3.5" />
+      <path d="M20 17H7" />
+      <path d="m10.5 13.5-3.5 3.5 3.5 3.5" />
+    </Icon>
+  )
+}
+
+function IconCard() {
+  return (
+    <Icon>
+      <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+      <path d="M2.5 10h19" />
+      <path d="M6 15h4" />
+    </Icon>
+  )
+}
+
+function IconTarget() {
+  return (
+    <Icon>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
+    </Icon>
+  )
+}
+
+function IconSettings() {
+  return (
+    <Icon>
+      <circle cx="12" cy="12" r="3.2" />
+      <path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" />
+    </Icon>
   )
 }

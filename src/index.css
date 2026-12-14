@@ -221,3 +221,24 @@ button,input{font:inherit}
   .profile-photo-btn:active{transform:none}
   .waiting-overlay{backdrop-filter:none;-webkit-backdrop-filter:none}
 }
+
+/* Perfil clicável no topo do menu + itens ainda sem aba */
+.drawer-profile{
+  width:100%;border:0;background:transparent;cursor:pointer;font:inherit;color:inherit;
+  border-radius:18px;padding:8px 10px 12px;
+}
+.drawer-profile:active{background:#f7f8fa}
+.drawer-profile:disabled{opacity:.65;cursor:wait}
+.drawer-profile-hint{color:#e11d48;font-size:.86rem;font-weight:650;margin-top:5px}
+.drawer-item-disabled{opacity:.48;cursor:default}
+.drawer-item-disabled:active{background:transparent}
+
+/* Página de perfil (aberta a partir do menu) */
+.profile-back{
+  position:absolute;top:calc(14px + env(safe-area-inset-top));left:16px;z-index:2;
+  width:44px;height:44px;border:1px solid rgba(255,255,255,.22);border-radius:50%;cursor:pointer;
+  background:rgba(255,255,255,.1);color:#fff;display:flex;align-items:center;justify-content:center;
+}
+.profile-back:active{background:rgba(255,255,255,.18)}
+.profile-back:disabled{opacity:.65;cursor:wait}
+.auth-form .profile-email-input{opacity:.72}
