@@ -17,6 +17,7 @@ import {
 import { Spinner, WaitingOverlay, waitMinimum } from '../components/Loading'
 import {
   COR_GOOGLE,
+  GoogleApiError,
   connectGoogleCalendar,
   createGoogleEvent,
   deleteGoogleEvent,
@@ -96,6 +97,37 @@ function eventoNoDia(ev: CalEvent, dia: Date): boolean {
 
 const FILTROS_KEY = 'aplicativo-2-0:calendario-filtros'
 
+/**
+ * Sincronização automática com o Google Calendar: sem botão nenhum,
+ * a app nota as alterações feitas no Google (ex.: na app do telefone)
+ * e atualiza as faixas sozinha.
+ * - a cada 45s com o Calendário aberto e visível;
+ * - ao voltar à página/aba (visibilitychange/focus/pageshow/online);
+ * - ao mudar de vista/mês (com um intervalo mínimo, para não gastar
+ *   quotas a navegar depressa).
+ * Escondida, a página não pede nada; ao voltar, retoma logo.
+ */
+const GOOGLE_AUTO_SYNC_MS = 45_000
+const GOOGLE_SYNC_MIN_GAP_MS = 15_000
+const GOOGLE_SYNC_MAX_BACKOFF_MS = 5 * 60_000
+
+type GoogleSyncResult = 'ok' | 'expirado' | 'erro' | 'ignorado'
+
+/** Assinatura dos eventos Google: se não mudou, não se mexe na vista. */
+function assinaturaGoogle(evs: CalEvent[]): string {
+  return JSON.stringify(
+    evs.map((ev) => [
+      ev.google_event_id,
+      ev.titulo,
+      ev.detalhes,
+      ev.data_inicio,
+      ev.data_fim,
+      ev.todo_dia,
+      ev.html_link ?? '',
+    ]),
+  )
+}
+
 function lerFiltros(): Filtros {
   try {
     const raw = window.localStorage.getItem(FILTROS_KEY)
@@ -133,8 +165,23 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
   const [googleLigado, setGoogleLigado] = useState(false)
   const [googleBusy, setGoogleBusy] = useState('')
   const [googleErro, setGoogleErro] = useState('')
+  // Estado discreto da sincronização automática (sem banner de erro
+  // repetido): ex. «Atualiza sozinho · atualizado às 14:56».
+  const [googleSyncNote, setGoogleSyncNote] = useState('')
   const [googleDetail, setGoogleDetail] = useState<CalEvent | null>(null)
   const googleRangeRef = useRef<{ min: number; max: number } | null>(null)
+  const googleLigadoRef = useRef(false)
+  const cursorRef = useRef(cursor)
+  cursorRef.current = cursor
+  // Geração da ligação: desligar/trocar invalida pedidos em curso,
+  // para uma resposta atrasada não repovoar eventos já desligados.
+  const googleGenRef = useRef(0)
+  const googleSyncRef = useRef<{
+    inFlight: Promise<GoogleSyncResult> | null
+    lastAttempt: number
+    failures: number
+    nextAllowed: number
+  }>({ inFlight: null, lastAttempt: 0, failures: 0, nextAllowed: 0 })
   const touchX = useRef<number | null>(null)
   const chipsRef = useRef<HTMLDivElement>(null)
 
@@ -159,12 +206,160 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
     }
   }, [filtros])
 
-  async function carregarGoogle(token: string, centro: Date) {
+  function marcarGoogleLigado(ligado: boolean) {
+    googleLigadoRef.current = ligado
+    setGoogleLigado(ligado)
+  }
+
+  function notaAtualizado() {
+    const agora = new Date()
+    const hh = String(agora.getHours()).padStart(2, '0')
+    const mm = String(agora.getMinutes()).padStart(2, '0')
+    setGoogleSyncNote(`Atualiza sozinho · atualizado às ${hh}:${mm}`)
+  }
+
+  /**
+   * Busca os eventos Google à volta do mês visível. Se nada mudou no
+   * Google, mantém o array anterior: a vista não pisca nem reconstrói.
+   */
+  async function carregarGoogle(token: string, centro: Date, gen: number) {
     const min = somarDias(inicioDia(centro), -90)
     const max = somarDias(inicioDia(centro), 370)
-    googleRangeRef.current = { min: min.getTime(), max: max.getTime() }
     const evs = await fetchGoogleEvents(user.id, token, min, max)
-    setGoogleEvents(evs)
+    if (gen !== googleGenRef.current) return
+    googleRangeRef.current = { min: min.getTime(), max: max.getTime() }
+    setGoogleEvents((prev) =>
+      assinaturaGoogle(prev) === assinaturaGoogle(evs) ? prev : evs,
+    )
+    googleSyncRef.current.lastAttempt = Date.now()
+    googleSyncRef.current.failures = 0
+    googleSyncRef.current.nextAllowed = 0
+    notaAtualizado()
+  }
+
+  /** Token válido: guardado, ou renovado em silêncio (sem janela). */
+  async function obterTokenGoogle(): Promise<string | null> {
+    const guardado = getStoredGoogleToken(user.id)
+    if (guardado) return guardado
+    try {
+      return await connectGoogleCalendar(user.id, false)
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Executa uma escrita no Google (criar/editar/apagar a partir da app)
+   * com renovação silenciosa do token se ele tiver expirado — é o
+   * sentido site → Google: o que se cria/edita/apaga aqui aparece
+   * (ou desaparece) no Google Calendar da pessoa.
+   */
+  async function executarGoogle<T>(fn: (token: string) => Promise<T>): Promise<T> {
+    let token = await obterTokenGoogle()
+    if (!token) {
+      throw new Error(
+        'A sessão do Google expirou. Toca em «Atualizar» para ligares outra vez.',
+      )
+    }
+    try {
+      return await fn(token)
+    } catch (err) {
+      if (!(err instanceof GoogleApiError) || err.status !== 401) throw err
+      // 401 = nada foi escrito; renovar em silêncio e tentar uma vez.
+      token = await obterTokenGoogle()
+      if (!token) throw err
+      return fn(token)
+    }
+  }
+
+  /**
+   * Atualização automática (e manual) dos eventos Google, em silêncio:
+   * sem spinner a substituir a barra, sem banner de erro repetido.
+   * Falhas esperam cada vez mais (backoff até 5 min) e a próxima
+   * tentativa é automática; sessão expirada fica como nota discreta.
+   */
+  function sincronizarGoogle(
+    motivo: 'auto' | 'manual' | 'vista' | 'foco',
+    force = false,
+    furarBackoff = false,
+  ): Promise<GoogleSyncResult> {
+    const sync = googleSyncRef.current
+    if (!googleConfigured || !googleLigadoRef.current) return Promise.resolve('ignorado')
+    if (sync.inFlight) return sync.inFlight
+    const agora = Date.now()
+    // Backoff só é furado pelo toque manual em Atualizar.
+    if (motivo !== 'manual' && !furarBackoff && agora < sync.nextAllowed) return Promise.resolve('ignorado')
+    if (!force && motivo !== 'auto' && agora - sync.lastAttempt < GOOGLE_SYNC_MIN_GAP_MS) {
+      return Promise.resolve('ignorado')
+    }
+    if (motivo === 'auto' && document.visibilityState !== 'visible') {
+      return Promise.resolve('ignorado')
+    }
+    const gen = googleGenRef.current
+    sync.lastAttempt = agora
+    if (motivo === 'manual') setGoogleSyncNote('A atualizar…')
+    let tarefa!: Promise<GoogleSyncResult>
+    tarefa = (async (): Promise<GoogleSyncResult> => {
+      try {
+        let token = await obterTokenGoogle()
+        if (!token) {
+          registarFalhaGoogle()
+          if (gen === googleGenRef.current) {
+            setGoogleSyncNote(
+              'Sessão Google expirou — toca Atualizar para ligar outra vez',
+            )
+          }
+          return 'expirado'
+        }
+        try {
+          await carregarGoogle(token, cursorRef.current, gen)
+        } catch (err) {
+          if (!(err instanceof GoogleApiError) || err.status !== 401) throw err
+          token = await obterTokenGoogle()
+          if (!token) {
+            registarFalhaGoogle()
+            if (gen === googleGenRef.current) {
+              setGoogleSyncNote(
+                'Sessão Google expirou — toca Atualizar para ligar outra vez',
+              )
+            }
+            return 'expirado'
+          }
+          await carregarGoogle(token, cursorRef.current, gen)
+        }
+        return 'ok'
+      } catch (err) {
+        registarFalhaGoogle()
+        if (gen === googleGenRef.current) {
+          if (motivo === 'manual') {
+            setGoogleErro(
+              err instanceof Error
+                ? err.message
+                : 'Não foi possível carregar os eventos do Google.',
+            )
+            setGoogleSyncNote('Não consegui atualizar agora')
+          } else {
+            // Automática: nota discreta, sem chatear; tenta outra vez sozinha.
+            setGoogleSyncNote('Sem ligação agora — tento outra vez sozinho')
+          }
+        }
+        return 'erro'
+      } finally {
+        if (sync.inFlight === tarefa) sync.inFlight = null
+      }
+    })()
+    sync.inFlight = tarefa
+    return tarefa
+  }
+
+  function registarFalhaGoogle() {
+    const sync = googleSyncRef.current
+    sync.failures += 1
+    const espera = Math.min(
+      GOOGLE_AUTO_SYNC_MS * 2 ** (sync.failures - 1),
+      GOOGLE_SYNC_MAX_BACKOFF_MS,
+    )
+    sync.nextAllowed = Date.now() + espera
   }
 
   async function ligarGoogle(interativo: boolean) {
@@ -172,14 +367,16 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
     setGoogleBusy(interativo ? 'A ligar ao Google Calendar…' : 'A carregar eventos do Google…')
     setGoogleErro('')
     const startedAt = Date.now()
+    const gen = ++googleGenRef.current
     try {
       const token =
         getStoredGoogleToken(user.id) ?? (await connectGoogleCalendar(user.id, interativo))
-      setGoogleLigado(true)
-      await carregarGoogle(token, cursor)
+      marcarGoogleLigado(true)
+      await carregarGoogle(token, cursorRef.current, gen)
     } catch (err) {
-      setGoogleLigado(false)
+      marcarGoogleLigado(false)
       setGoogleEvents([])
+      setGoogleSyncNote('')
       // Renovação silenciosa falhada não é erro para mostrar a vermelho:
       // a pessoa liga outra vez quando quiser.
       if (interativo) {
@@ -191,14 +388,27 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
     }
   }
 
+  /** Botão Atualizar (extra; o normal é atualizar sozinho). */
+  async function atualizarGoogleManual() {
+    setGoogleErro('')
+    const resultado = await sincronizarGoogle('manual', true)
+    // Sessão expirada sem renovação silenciosa: o toque da pessoa é o
+    // gesto que permite abrir o consentimento do Google outra vez.
+    if (resultado === 'expirado') await ligarGoogle(true)
+  }
+
   async function desligarGoogle() {
     setGoogleBusy('A desligar o Google Calendar…')
     const startedAt = Date.now()
+    googleGenRef.current += 1
+    marcarGoogleLigado(false)
     await disconnectGoogleCalendar(user.id)
-    setGoogleLigado(false)
     setGoogleEvents([])
     setGoogleErro('')
+    setGoogleSyncNote('')
+    setGoogleDetail(null)
     googleRangeRef.current = null
+    googleSyncRef.current = { inFlight: null, lastAttempt: 0, failures: 0, nextAllowed: 0 }
     await waitMinimum(startedAt, 450)
     setGoogleBusy('')
   }
@@ -214,29 +424,65 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user.id])
 
-  // Navegar para longe do intervalo carregado: buscar mais eventos Google.
+  // Atualização automática periódica: com o Calendário aberto e
+  // visível, nota alterações feitas no Google sem botão nenhum.
+  // Escondida, a página não pede nada (poupa quotas e bateria).
+  useEffect(() => {
+    if (!googleLigado) return
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void sincronizarGoogle('auto')
+    }, GOOGLE_AUTO_SYNC_MS)
+    return () => window.clearInterval(id)
+    // sincronizarGoogle lê estado por refs; só depende de estar ligado.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [googleLigado, user.id])
+
+  // Ao voltar à página/aba ou recuperar internet: atualizar logo,
+  // sem esperar pelo próximo ciclo. (Ex.: editar no Google Calendar
+  // do telefone e voltar a esta app.)
+  useEffect(() => {
+    if (!googleLigado) return
+    const aoVoltar = () => {
+      if (document.visibilityState === 'visible') void sincronizarGoogle('foco')
+    }
+    const aoFocar = () => void sincronizarGoogle('foco')
+    document.addEventListener('visibilitychange', aoVoltar)
+    window.addEventListener('focus', aoFocar)
+    window.addEventListener('pageshow', aoFocar)
+    const aoVoltarOnline = () => void sincronizarGoogle('foco', true, true)
+    window.addEventListener('online', aoVoltarOnline)
+    return () => {
+      document.removeEventListener('visibilitychange', aoVoltar)
+      window.removeEventListener('focus', aoFocar)
+      window.removeEventListener('pageshow', aoFocar)
+      window.removeEventListener('online', aoVoltarOnline)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [googleLigado, user.id])
+
+  // Mudar de vista/mês também atualiza (com intervalo mínimo para
+  // não gastar quotas a navegar depressa); navegar para longe do
+  // intervalo carregado força a busca do novo intervalo.
   useEffect(() => {
     if (!googleLigado) return
     const range = googleRangeRef.current
     const c = cursor.getTime()
-    if (range && c > range.min + 30 * 86400000 && c < range.max - 120 * 86400000) return
-    const token = getStoredGoogleToken(user.id)
-    if (!token) return
-    let active = true
-    setGoogleBusy('A carregar eventos do Google…')
-    carregarGoogle(token, cursor)
-      .catch((err) => {
-        if (!active) return
-        setGoogleErro(err instanceof Error ? err.message : 'Não foi possível carregar os eventos do Google.')
-      })
-      .finally(() => {
-        if (active) setGoogleBusy('')
-      })
-    return () => {
-      active = false
-    }
+    const longe =
+      !range || c <= range.min + 30 * 86400000 || c >= range.max - 120 * 86400000
+    void sincronizarGoogle('vista', longe)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cursor, googleLigado, user.id])
+  }, [cursor, view, googleLigado, user.id])
+
+  // Detalhe Google aberto: se a sincronização trouxer alteração (ou
+  // apagamento) desse evento, o detalhe acompanha em vez de ficar velho.
+  useEffect(() => {
+    setGoogleDetail((atual) => {
+      if (!atual) return atual
+      const novo = googleEvents.find((ev) => ev.id === atual.id)
+      if (!novo) return null
+      return assinaturaGoogle([novo]) === assinaturaGoogle([atual]) ? atual : novo
+    })
+  }, [googleEvents])
 
   const foto = profile.foto_base64 ?? profile.foto_url
   const nome = profile.nome.trim() || (user.email ?? '').split('@')[0] || 'A tua conta'
@@ -315,19 +561,23 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
     })
   }
 
-  async function guardar(ev: CalEvent, sincronizarGoogle: boolean) {
+  async function guardar(ev: CalEvent, guardarNoGoogle: boolean) {
     setBusyText('A guardar…')
     setGoogleErro('')
     const startedAt = Date.now()
     let finalEv = ev
-    const token = googleLigado ? getStoredGoogleToken(user.id) : null
-    const podeGoogle = sincronizarGoogle && ev.tipo !== 'tarefa'
-    if (podeGoogle && token) {
+    const podeGoogle = guardarNoGoogle && ev.tipo !== 'tarefa'
+    // Sentido site → Google: criar/editar aqui cria/edita no Google
+    // Calendar da pessoa (com renovação silenciosa do token expirado).
+    if (podeGoogle && googleLigadoRef.current) {
       try {
         if (ev.google_event_id) {
-          await updateGoogleEvent(user.id, token, ev.google_event_id, ev)
+          const googleId = ev.google_event_id
+          await executarGoogle((token) => updateGoogleEvent(user.id, token, googleId, ev))
         } else {
-          const googleId = await createGoogleEvent(user.id, token, ev)
+          const googleId = await executarGoogle((token) =>
+            createGoogleEvent(user.id, token, ev),
+          )
           finalEv = { ...ev, google_event_id: googleId }
         }
       } catch (err) {
@@ -335,12 +585,13 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
           `Guardado na app, mas não no Google Calendar: ${err instanceof Error ? err.message : 'erro desconhecido.'}`,
         )
       }
-    } else if (podeGoogle && !token) {
+    } else if (podeGoogle) {
       setGoogleErro('Guardado na app. Para guardar também no Google, liga o Google Calendar outra vez.')
-    } else if (!sincronizarGoogle && ev.google_event_id && token) {
+    } else if (!guardarNoGoogle && ev.google_event_id && googleLigadoRef.current) {
       // Desligar a sincronização apaga a cópia no Google (avisado no editor).
       try {
-        await deleteGoogleEvent(user.id, token, ev.google_event_id)
+        const googleId = ev.google_event_id
+        await executarGoogle((token) => deleteGoogleEvent(user.id, token, googleId))
         finalEv = { ...ev, google_event_id: null }
       } catch (err) {
         setGoogleErro(
@@ -349,10 +600,8 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
       }
     }
     const res = await saveEvent(user, finalEv, events)
-    if (token && googleLigado) {
-      // Refrescar os eventos Google (dedup e alterações acabadas de fazer).
-      carregarGoogle(token, cursor).catch(() => undefined)
-    }
+    // Refrescar os eventos Google (dedup e alterações acabadas de fazer).
+    if (googleLigadoRef.current) void sincronizarGoogle('foco', true)
     await waitMinimum(startedAt, 450)
     setEvents(res.events)
     setLocalOnly(res.localOnly)
@@ -365,11 +614,11 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
     setGoogleErro('')
     const startedAt = Date.now()
     const alvo = events.find((ev) => ev.id === id)
-    const token = googleLigado ? getStoredGoogleToken(user.id) : null
     if (alvo?.google_event_id) {
-      if (token) {
+      if (googleLigadoRef.current) {
         try {
-          await deleteGoogleEvent(user.id, token, alvo.google_event_id)
+          const googleId = alvo.google_event_id
+          await executarGoogle((token) => deleteGoogleEvent(user.id, token, googleId))
         } catch (err) {
           setGoogleErro(
             `Apagado na app, mas não no Google Calendar: ${err instanceof Error ? err.message : 'erro desconhecido.'}`,
@@ -380,7 +629,7 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
       }
     }
     const res = await deleteEvent(user, id, events)
-    if (token && googleLigado) carregarGoogle(token, cursor).catch(() => undefined)
+    if (googleLigadoRef.current) void sincronizarGoogle('foco', true)
     await waitMinimum(startedAt, 450)
     setEvents(res.events)
     setLocalOnly(res.localOnly)
@@ -513,8 +762,15 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
         ) : googleLigado ? (
           <>
             <span className="gcal-google-mark" aria-hidden="true">G</span>
-            <span className="gcal-google-text">O teu Google Calendar está ligado</span>
-            <button type="button" className="gcal-google-btn" onClick={() => void ligarGoogle(false)}>
+            <span className="gcal-google-text">
+              O teu Google Calendar está ligado
+              <small>{googleSyncNote || 'Atualiza sozinho'}</small>
+            </span>
+            <button
+              type="button"
+              className="gcal-google-btn"
+              onClick={() => void atualizarGoogleManual()}
+            >
               Atualizar
             </button>
             <button type="button" className="gcal-google-btn" onClick={() => void desligarGoogle()}>

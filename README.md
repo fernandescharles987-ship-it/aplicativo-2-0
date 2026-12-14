@@ -59,11 +59,13 @@ npm run preview   # http://localhost:4174
   3 dias, Semana e Mês, criar Evento/Tarefa/Aniversário,
   feriados de Portugal, tabela `calendar_events` no Supabase
   novo (RLS por utilizador, exposta na Data API).
-- **Google Calendar** (código pronto, falta o Client ID — ver
-  secção abaixo): cada utilizador liga o **seu** Google
-  Calendar; os eventos dele aparecem nas vistas (marca
-  «Google», só leitura) e eventos criados na app podem ser
-  guardados também no Google (`google_event_id` por evento).
+- **Google Calendar ligado e a atualizar sozinho**: cada
+  utilizador liga o **seu** Google Calendar; os eventos dele
+  aparecem nas vistas (marca «Google», só leitura) e
+  atualizam automaticamente sem botão nenhum (ver secção
+  abaixo). Eventos criados/editados/apagados na app com
+  «Guardar também no Google Calendar» aparecem, mudam e
+  desaparecem também no Google (`google_event_id` por evento).
 - Login Google via Supabase OAuth: botão ligado, mas o
   fornecedor ainda não está configurado no painel do projeto
   novo. É separado da ligação ao Google Calendar.
@@ -82,9 +84,32 @@ código. Os eventos Google de cada um só aparecem para si; o
 `google_event_id` guardado em `calendar_events` é do evento do
 próprio utilizador (RLS). Desligar revoga o token no Google.
 
-Enquanto o Client ID não estiver configurado, a barra no topo
-do Calendário mostra honestamente «Ligação Google por
-configurar» e nada é fingido.
+O Client ID público já está configurado (API ativada, scope e
+origens autorizadas no projeto `financas-517612`; SQL do
+`google_event_id` executado). Enquanto um Client ID não
+estiver configurado, a barra no topo do Calendário mostra
+honestamente «Ligação Google por configurar» e nada é fingido.
+
+**Atualização automática (sem botão):** com o Google ligado e
+o Calendário aberto, os eventos do Google são buscados de
+45 em 45 segundos, ao voltar à página/aba
+(`visibilitychange`/`focus`/`pageshow`/`online`) e ao mudar
+de vista/mês (intervalo mínimo de 15s). Se nada mudou no
+Google, a vista não pisca nem reconstrói (comparação por
+assinatura); se mudou — ex.: editar na app Google Calendar do
+telefone — as faixas atualizam sozinhas. Com a página
+escondida não se pede nada (quotas/bateria); ao voltar,
+retoma logo. Token expirado é renovado em silêncio quando
+possível; falhas esperam cada vez mais (backoff até 5 min) e
+ficam como nota discreta na barra («Atualiza sozinho ·
+atualizado às HH:MM»), sem banner de erro repetido. O botão
+«Atualizar» continua como extra manual.
+
+**Sentido contrário (site → Google):** criar um evento na app
+com «Guardar também no Google Calendar» cria-o no Google
+Calendar da pessoa (aparece na app do telefone); editar e
+apagar na app propaga para o Google, com renovação silenciosa
+do token se ele tiver expirado entretanto.
 
 ### Configuração no Google Cloud (uma vez)
 
@@ -147,8 +172,9 @@ multiutilizador; para qualquer pessoa poder ligar:
 
 ## Próximos passos
 
-1. Configuração do Google Calendar acima (API, origem, Client
-   ID) e SQL do `google_event_id`; testar ligar/criar/apagar.
+1. Testar no iPhone: editar no Google Calendar do telefone e
+   ver refletido no site sem tocar em nada; criar no site e
+   ver no Google.
 2. Configurar no painel Supabase: Google OAuth (login), Site
    URL e Redirect URLs (morada de teste + localhost:5174);
    religar a confirmação de email antes de abrir a outras
