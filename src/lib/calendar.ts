@@ -32,7 +32,7 @@ export interface Feriado {
 }
 
 export const CORES: { nome: string; valor: string }[] = [
-  { nome: 'Azul', valor: '#7aa5f8' },
+  { nome: 'Azul', valor: '#a78bfa' },
   { nome: 'Verde-água', valor: '#5fb8a6' },
   { nome: 'Verde', valor: '#7fc97f' },
   { nome: 'Amarelo', valor: '#f2c94c' },
@@ -43,8 +43,8 @@ export const CORES: { nome: string; valor: string }[] = [
 ]
 
 export const COR_PADRAO: Record<CalTipo, string> = {
-  evento: '#7aa5f8',
-  tarefa: '#7aa5f8',
+  evento: '#a78bfa',
+  tarefa: '#a78bfa',
   aniversario: '#7fc97f',
 }
 

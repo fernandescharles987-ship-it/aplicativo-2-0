@@ -8,17 +8,17 @@ function AuthIllustration() {
     <svg className="auth-art" viewBox="0 0 390 240" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id="authSky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#f4e3c2" />
-          <stop offset="55%" stopColor="#b8d4cf" />
-          <stop offset="100%" stopColor="#2e6f79" />
+          <stop offset="0%" stopColor="#e9d5ff" />
+          <stop offset="55%" stopColor="#a78bfa" />
+          <stop offset="100%" stopColor="#4c1d95" />
         </linearGradient>
         <linearGradient id="authHillA" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#3d8b8f" />
-          <stop offset="100%" stopColor="#1d5563" />
+          <stop offset="0%" stopColor="#7c3aed" />
+          <stop offset="100%" stopColor="#4c1d95" />
         </linearGradient>
         <linearGradient id="authHillB" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#256b74" />
-          <stop offset="100%" stopColor="#123f4c" />
+          <stop offset="0%" stopColor="#5b21b6" />
+          <stop offset="100%" stopColor="#1e1745" />
         </linearGradient>
       </defs>
       <rect width="390" height="240" fill="url(#authSky)" />
@@ -27,11 +27,11 @@ function AuthIllustration() {
       <path d="M0 118 Q90 58 185 104 T390 92 V240 H0 Z" fill="url(#authHillA)" opacity=".85" />
       <path d="M0 156 Q110 104 220 140 T390 132 V240 H0 Z" fill="url(#authHillB)" />
       <polyline points="52,196 118,168 168,182 232,132 292,104 342,72" fill="none"
-        stroke="#7be3b0" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+        stroke="#c4b5fd" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
       <polyline points="342,72 318,74 340,94" fill="none"
-        stroke="#7be3b0" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+        stroke="#c4b5fd" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
       {[[52, 196], [118, 168], [168, 182], [232, 132], [292, 104]].map(([x, y]) => (
-        <circle key={`${x}-${y}`} cx={x} cy={y} r="6" fill="#eafff3" stroke="#2fbf8f" strokeWidth="3" />
+        <circle key={`${x}-${y}`} cx={x} cy={y} r="6" fill="#f5f3ff" stroke="#8b5cf6" strokeWidth="3" />
       ))}
       <g fontWeight="700">
         <circle cx="76" cy="84" r="17" fill="#f6c453" stroke="#dd9a26" strokeWidth="3" />
@@ -42,13 +42,13 @@ function AuthIllustration() {
         <text x="44" y="131" textAnchor="middle" fontSize="11" fill="#8a5a00">€</text>
       </g>
       {[[196, 128], [224, 140], [160, 140]].map(([x, y]) => (
-        <g key={`${x}-${y}`} fill="#17434f">
+        <g key={`${x}-${y}`} fill="#2e1065">
           <path d={`M${x} ${y - 34} L${x + 13} ${y} H${x - 13} Z`} />
           <path d={`M${x} ${y - 22} L${x + 16} ${y + 12} H${x - 16} Z`} opacity=".85" />
           <rect x={x - 2.5} y={y + 10} width="5" height="10" fill="#5b3a24" />
         </g>
       ))}
-      <rect y="206" width="390" height="34" fill="#0b2f3a" opacity=".55" />
+      <rect y="206" width="390" height="34" fill="#120e24" opacity=".55" />
     </svg>
   )
 }
