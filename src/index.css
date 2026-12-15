@@ -1005,43 +1005,52 @@ textarea:focus-visible,[tabindex]:focus-visible{
   font-size:16px;
 }
 
-/* ===== Login: cartão sólido no ecrã inteiro =====
-   Direção nova a pedido de Fernandes (não gostou das linhas de
-   livro de contas nem da marca de água): marca no topo e, abaixo,
-   um cartão plano que ocupa o resto do ecrã, com o título em cima
-   e as ações assentes em baixo. Sem ilustração, sem slogan, sem
-   informações desnecessárias. Só a página de login; os outros
-   ecrãs de autenticação (primeiros dados, reposição) não mudam. */
-.auth-screen--login{background:#0a0c0e}
-.auth-body--login{
-  max-width:430px;
-  padding:calc(26px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom));
+/* ===== Login: faixa âmbar no topo, ações no escuro =====
+   Direção nova a pedido de Fernandes («Mude a aparência!»; não
+   gostou do cartão sólido, das linhas nem do ecrã vazio): a cor
+   de acento passa a campo cheio numa faixa superior com a marca
+   a escuro, e título/botões vivem agrupados na zona escura,
+   centrados na vertical. Sem cartão, sem ilustração, sem slogan.
+   Só a página de login; primeiros dados e reposição não mudam. */
+.auth-screen--login{background:var(--bg);position:relative}
+.auth-screen--login::before{
+  content:"";position:absolute;inset:0 0 auto;height:calc(176px + env(safe-area-inset-top));
+  background:var(--accent);border-radius:0 0 30px 30px;
 }
-.auth-body--login .auth-brand{gap:10px;margin:0 2px 20px;font-size:1.06rem}
+.auth-body--login{
+  max-width:430px;z-index:1;
+  padding:calc(34px + env(safe-area-inset-top)) 24px calc(28px + env(safe-area-inset-bottom));
+}
+.auth-body--login .auth-brand{
+  flex-direction:column;align-items:flex-start;gap:14px;margin:0;
+  color:#141414;font-size:1.68rem;font-weight:700;letter-spacing:-.02em;
+}
+.auth-body--login .auth-brand-mark{
+  background:#141414;border-radius:13px;padding:7px;line-height:0;
+}
+.auth-body--login .wordmark-dot{color:#fff}
 .auth-panel{
-  flex:1;min-height:0;display:flex;flex-direction:column;
-  background:var(--surface);border:1px solid var(--line);
-  border-top:2px solid var(--accent);border-radius:18px;
-  padding:30px 22px 26px;
+  flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;
+  padding:26px 0 6px;
 }
 .auth-body--login .auth-back{
-  position:static;align-self:flex-start;margin:-8px 0 14px -8px;
-  background:var(--surface-2);border:1px solid var(--line);
+  position:static;align-self:flex-start;margin:0 0 16px -6px;
+  background:var(--surface);border:1px solid var(--line);color:var(--text);
 }
-.auth-body--login .auth-title{font-size:1.72rem;line-height:1.15;margin:0 0 7px}
-.auth-body--login .auth-subtitle{font-size:.95rem;line-height:1.45;margin:0}
-.auth-body--login .auth-choices{margin-top:auto;gap:11px;border-top:1px solid var(--line);padding-top:22px}
-.auth-body--login .auth-btn{min-height:52px;border-radius:12px;font-size:.97rem;font-weight:650}
-.auth-body--login .auth-btn-ghost{background:var(--surface-2);border:1px solid rgba(255,255,255,.14)}
-.auth-body--login .auth-alt{text-align:center;margin-top:18px}
-.auth-body--login .auth-form{margin-top:auto}
-.auth-body--login .auth-form h2{font-size:1.5rem;margin:0 0 8px}
-.auth-body--login .auth-form .input{min-height:50px;border-radius:12px;background:var(--surface-2)}
+.auth-body--login .auth-title{font-size:1.78rem;line-height:1.12;margin:0 0 7px}
+.auth-body--login .auth-subtitle{font-size:.96rem;line-height:1.45;margin:0 0 30px}
+.auth-body--login .auth-choices{gap:11px}
+.auth-body--login .auth-btn{min-height:53px;border-radius:13px;font-size:.97rem;font-weight:650}
+.auth-body--login .auth-btn-ghost{background:var(--surface);border:1px solid rgba(255,255,255,.15)}
+.auth-body--login .auth-alt{text-align:center;margin-top:16px}
+.auth-body--login .auth-form h2{font-size:1.55rem;margin:0 0 10px}
+.auth-body--login .auth-form .input{min-height:50px;border-radius:12px;background:var(--surface)}
 .auth-body--login .auth-btn-primary{margin-top:20px}
 .auth-body--login .auth-form .auth-alt{text-align:center}
 @media (max-height:640px){
-  .auth-body--login{padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom))}
-  .auth-body--login .auth-brand{margin-bottom:14px}
-  .auth-panel{padding:22px 20px 20px}
-  .auth-body--login .auth-title{font-size:1.5rem}
+  .auth-screen--login::before{height:calc(148px + env(safe-area-inset-top))}
+  .auth-body--login{padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+  .auth-panel{padding-top:22px}
+  .auth-body--login .auth-title{font-size:1.55rem}
+  .auth-body--login .auth-subtitle{margin-bottom:22px}
 }
