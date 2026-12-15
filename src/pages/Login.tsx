@@ -18,7 +18,7 @@ function GoogleG() {
 
 type Mode = 'in' | 'up' | 'reset'
 
-export default function LoginPage() {
+export default function LoginPage({ notice = '' }: { notice?: string }) {
   const [view, setView] = useState<'choices' | 'form'>('choices')
   const [mode, setMode] = useState<Mode>('in')
   const [name, setName] = useState('')
@@ -67,8 +67,9 @@ export default function LoginPage() {
   const busyLabel = mode === 'up' ? 'A criar conta…' : mode === 'reset' ? 'A enviar…' : 'A entrar…'
 
   return (
-    <section className="auth-screen" aria-label={mode === 'up' ? 'Criar conta' : 'Iniciar sessão'}>
-      <div className="auth-body">
+    <section className="auth-screen auth-screen--login" aria-label={mode === 'up' ? 'Criar conta' : 'Iniciar sessão'}>
+      <span className="auth-watermark" aria-hidden="true"><BrandMark size={240} /></span>
+      <div className="auth-body auth-body--login">
         {view === 'form' && (
           <button type="button" className="auth-back" aria-label="Voltar"
             onClick={() => { setView('choices'); setError(''); setInfo('') }}>
@@ -76,7 +77,7 @@ export default function LoginPage() {
           </button>
         )}
         <div className="auth-brand">
-          <span className="auth-brand-mark"><BrandMark size={22} /></span>
+          <span className="auth-brand-mark"><BrandMark size={36} /></span>
           <Wordmark />
         </div>
         {view === 'choices' && (
@@ -88,6 +89,7 @@ export default function LoginPage() {
 
         {view === 'choices' ? (
           <div className="auth-choices">
+            {notice && !error && !info && <p className="ok" role="status">{notice}</p>}
             {error && <p className="error" role="alert">{error}</p>}
             {info && <p className="ok">{info}</p>}
             <button type="button" className="auth-btn auth-btn-light" disabled={googleBusy} onClick={google}>

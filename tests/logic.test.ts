@@ -115,4 +115,44 @@ check('feriados fixos e móveis', () => {
   })
 }
 
+/* Sessão por inatividade (10 min) */
+{
+  const {
+    SESSION_INACTIVITY_MS, parseActivityRecord, effectiveLastActivity, isSessionExpired,
+  } = await import('../src/lib/sessionActivity')
+  const t0 = Date.parse('2026-12-15T18:00:00Z')
+  check('sessão: 10 minutos é o limite', () => {
+    assert.equal(SESSION_INACTIVITY_MS, 600_000)
+    assert.equal(isSessionExpired(t0, t0 + 9 * 60_000), false)
+    assert.equal(isSessionExpired(t0, t0 + 10 * 60_000), true)
+    assert.equal(isSessionExpired(t0, t0 + 11 * 60_000), true)
+  })
+  check('sessão: atividade renova o prazo', () => {
+    // Toque aos 9 min: o prazo passa a contar desse instante.
+    const ultimoToque = t0 + 9 * 60_000
+    assert.equal(isSessionExpired(ultimoToque, t0 + 18 * 60_000), false)
+    assert.equal(isSessionExpired(ultimoToque, t0 + 19 * 60_000), true)
+  })
+  check('sessão: regresso após ausência longa expira', () => {
+    const record = parseActivityRecord(JSON.stringify({ userId: 'u1', lastActivity: t0 }))
+    const last = effectiveLastActivity(record, 'u1', '2026-12-15T17:00:00Z')
+    assert.equal(last, t0)
+    assert.equal(isSessionExpired(last as number, t0 + 25 * 60_000), true)
+  })
+  check('sessão: entrada nova não expira por registo antigo', () => {
+    const record = { userId: 'u1', lastActivity: t0 }
+    // Login (email/Google) posterior ao registo conta como atividade.
+    const last = effectiveLastActivity(record, 'u1', '2026-12-15T18:30:00Z')
+    assert.equal(last, Date.parse('2026-12-15T18:30:00Z'))
+    assert.equal(isSessionExpired(last as number, Date.parse('2026-12-15T18:35:00Z')), false)
+  })
+  check('sessão: registo de outra conta ou inválido não conta', () => {
+    assert.equal(effectiveLastActivity({ userId: 'outro', lastActivity: t0 }, 'u1', null), null)
+    assert.equal(effectiveLastActivity(null, 'u1', null), null)
+    assert.equal(parseActivityRecord('não é json'), null)
+    assert.equal(parseActivityRecord('{"userId":"u1"}'), null)
+    assert.equal(parseActivityRecord(null), null)
+  })
+}
+
 console.log(`\n${passed} testes passaram.`)

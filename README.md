@@ -105,6 +105,21 @@ npm run preview   # http://localhost:4174
   uma conta de palavra-passe existente fica na mesma conta
   (o Supabase liga as identidades; perfil/objetivos mantêm-se).
 
+- **Sessão por inatividade (10 minutos)**, pedido de Fernandes
+  em 2026-12-15: sem toques/teclas/navegação durante 10 minutos,
+  a sessão termina neste dispositivo (signOut local — o outro
+  telefone não é expulso) e volta ao login com «A sessão
+  terminou por inatividade. Inicia sessão outra vez.» O tempo
+  com a página escondida/fechada conta: ao voltar após mais de
+  10 minutos, termina logo sem mostrar dados. Antes de sair,
+  tenta confirmar alterações pendentes (perfil/Calendário/
+  Objetivos); o que não confirmar fica pendente, chaveado por
+  utilizador, para a próxima entrada da mesma conta. Vale para
+  login por email e Google (`src/lib/sessionActivity.ts`).
+  Página de login com composição equilibrada no ecrã inteiro
+  (marca com presença, ações na metade inferior, linhas de
+  livro de contas), simples e sem slogan.
+
 ### Ativar o login Google (painéis, uma vez)
 
 1. **Google Cloud** (projeto `financas-517612`): APIs &
