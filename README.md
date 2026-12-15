@@ -336,11 +336,12 @@ Calendar, sessão) não são dados da conta e ficam locais.
   funcionais, barra de abas, centro de comando, pesquisa global,
   boas-vindas guiadas, Ajuda/FAQ, Privacidade/Termos, Sobre,
   toasts e PWA). Visual contido, superfícies planas e
-  hairlines; paleta trocada a pedido de Fernandes em 2026-12-15
-  («Troca», depois de rejeitar a ameixa com lilás): bordeaux
-  profundo (#1c1016) com rosa velho (#e58bb1) como acento —
-  botões principais, progresso, ligações e estados ativos em
-  rosa velho com texto escuro; feriados verde-água, Google
+  hairlines; paleta simples pedida por Fernandes em 2026-12-15
+  («Troca. Faz conjunto de cores simples»): cinzento escuro
+  neutro (#121418), superfícies discretas, texto quase branco
+  e um só acento azul calmo (#6ea8fe) — botões principais,
+  progresso, ligações e estados ativos em azul calmo com texto
+  escuro; feriados verde-água, Google
   laranja, erros vermelhos
   e sucesso verde mantêm-se distinguíveis; marca
   «f» desenhada por nós; tipografia do sistema com números

@@ -46,17 +46,17 @@ export function WaitingOverlay({ text }: { text: string }) {
 }
 
 /**
- * Marca: um «f» desenhado por nós num quadrado rosa velho de cantos
+ * Marca: um «f» desenhado por nós num quadrado azul calmo de cantos
  * arredondados. Simples e reconhecível em tamanho pequeno; usada
  * no login, splash, menu e favicon.
  */
 export function BrandMark({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-      <rect width="24" height="24" rx="6" fill="#e58bb1" />
+      <rect width="24" height="24" rx="6" fill="#6ea8fe" />
       <path
         d="M15.9 5.1c-2.9 0-4.7 1.9-4.7 4.9v1.5H8.5v3.1h2.7v6.3h3.5v-6.3h2.8l.5-3.1h-3.3V10c0-1 .6-1.6 1.7-1.6h1.7V5.3c-.6-.1-1.4-.2-2.2-.2Z"
-        fill="#33101f"
+        fill="#0d1f3c"
       />
     </svg>
   )
