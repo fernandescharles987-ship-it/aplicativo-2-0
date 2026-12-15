@@ -147,13 +147,13 @@ export const GOAL_ICONS: { chave: string; nome: string }[] = [
 ]
 
 export const GOAL_CORES: { nome: string; valor: string }[] = [
-  { nome: 'Âmbar', valor: '#d9a441' },
+  { nome: 'Violeta', valor: '#a78bfa' },
   { nome: 'Verde', valor: '#3e9b74' },
   { nome: 'Azul', valor: '#6b93c9' },
   { nome: 'Terracota', valor: '#c96f4a' },
   { nome: 'Turquesa', valor: '#4aa3a2' },
   { nome: 'Rosa', valor: '#c97b9b' },
-  { nome: 'Violeta', valor: '#8a7bc9' },
+  { nome: 'Ameixa', valor: '#8a7bc9' },
   { nome: 'Cinzento', valor: '#8a9199' },
 ]
 

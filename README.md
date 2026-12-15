@@ -335,9 +335,13 @@ Calendar, sessão) não são dados da conta e ficam locais.
   removidos os ecrãs acrescentados sem autorização (Definições
   funcionais, barra de abas, centro de comando, pesquisa global,
   boas-vindas guiadas, Ajuda/FAQ, Privacidade/Termos, Sobre,
-  toasts e PWA). Visual novo, contido: escuro neutro,
-  superfícies planas, hairlines, botões principais brancos e um
-  só acento âmbar (progresso, ligações, estados ativos); marca
+  toasts e PWA). Visual contido, superfícies planas e
+  hairlines; paleta mudada a pedido de Fernandes em 2026-12-15
+  («muda a paleta de cores do site todo»): ameixa profunda
+  (#150e20) com lilás (#a78bfa) como acento — botões principais,
+  progresso, ligações e estados ativos em lilás com texto
+  escuro; feriados verde-água, Google laranja, erros vermelhos
+  e sucesso verde mantêm-se distinguíveis; marca
   «f» desenhada por nós; tipografia do sistema com números
   tabulares; um só ficheiro de estilos, sem camadas de
   identidade empilhadas. Âmbito daqui para a frente: só visual e
