@@ -50,6 +50,10 @@ export function authErrorMessage(message: string): string {
     m.includes('provider not enabled')
   )
     return 'O início de sessão com o Google ainda não está ativo neste projeto. Entra com e-mail por agora.'
+  if (m.includes('access_denied') || m.includes('access denied'))
+    return 'Início de sessão com o Google cancelado. Tenta outra vez ou entra com e-mail.'
+  if (m.includes('redirect') && m.includes('not allowed'))
+    return 'O regresso do Google não está autorizado neste projeto. Entra com e-mail por agora.'
   if (m.includes('signups not allowed') || m.includes('signup is disabled'))
     return 'A criação de contas está desativada de momento.'
   if (m.includes('failed to fetch') || m.includes('network'))
@@ -64,9 +68,44 @@ function fail(error: { message: string } | null): void {
 export async function signInWithGoogle(): Promise<void> {
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: redirectUrl() },
+    options: {
+      redirectTo: redirectUrl(),
+      // Deixar sempre escolher a conta Google (cada pessoa entra
+      // com a sua; nada fica preso à conta anterior do navegador).
+      queryParams: { prompt: 'select_account' },
+    },
   })
   fail(error)
+}
+
+/**
+ * Erro devolvido no regresso do Google (ex.: utilizador cancelou,
+ * fornecedor desativado): o Supabase redireciona de volta com
+ * `error`/`error_description` no hash ou na query, sem sessão.
+ * Devolve a mensagem em pt-PT, ou '' se não houver erro.
+ * Função pura (testável); quem chama limpa o URL.
+ */
+export function oauthReturnError(hash: string, search: string): string {
+  const fromHash = new URLSearchParams(hash.replace(/^#/, ''))
+  const fromSearch = new URLSearchParams(search.replace(/^\?/, ''))
+  const error = fromHash.get('error') || fromSearch.get('error')
+  if (!error) return ''
+  const description =
+    fromHash.get('error_description') || fromSearch.get('error_description') || ''
+  return authErrorMessage(`${error} ${description}`)
+}
+
+/**
+ * Lê (e limpa do URL) um eventual erro do regresso do Google,
+ * para o ecrã de login o mostrar em vez de ficar em silêncio.
+ * Não mexe no hash de sucesso (access_token), que o Supabase trata.
+ */
+export function consumeOAuthReturnError(): string {
+  const message = oauthReturnError(window.location.hash, window.location.search)
+  if (message) {
+    window.history.replaceState(null, '', window.location.pathname)
+  }
+  return message
 }
 
 export async function signIn(email: string, password: string): Promise<void> {

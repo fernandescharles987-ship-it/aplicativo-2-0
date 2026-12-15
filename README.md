@@ -94,9 +94,48 @@ npm run preview   # http://localhost:4174
   colunas antigas e os detalhes novos ficam no dispositivo,
   sincronizando na entrada seguinte. Sem dados inventados.
 
-- Login Google via Supabase OAuth: botão ligado, mas o
-  fornecedor ainda não está configurado no painel do projeto
-  novo. É separado da ligação ao Google Calendar.
+- Login Google via Supabase OAuth («Continuar com o Google»):
+  código pronto — `signInWithOAuth` com regresso à morada atual
+  (respeita a subpasta do GitHub Pages), escolha de conta sempre
+  (`prompt=select_account`), erro do regresso mostrado em pt-PT
+  (cancelado/fornecedor desativado) e primeiros dados
+  pré-preenchidos com nome/foto da conta Google. Falta só ativar
+  o fornecedor nos painéis (passos abaixo). É separado da
+  ligação ao Google Calendar. Quem entrar com o mesmo email de
+  uma conta de palavra-passe existente fica na mesma conta
+  (o Supabase liga as identidades; perfil/objetivos mantêm-se).
+
+### Ativar o login Google (painéis, uma vez)
+
+1. **Google Cloud** (projeto `financas-517612`): APIs &
+   Services → Credentials → Create credentials → OAuth client
+   ID → Web application, nome «Aplicativo 2.0 Login» (cliente
+   dedicado; não mexer no «Financas Supabase» do site antigo
+   nem no «Aplicativo 2.0 Calendar»). Em **Authorized redirect
+   URIs** pôr exatamente:
+   `https://cgadhugdqjzcgatbznyq.supabase.co/auth/v1/callback`
+   Em Authorized JavaScript origins:
+   `https://fernandescharles987-ship-it.github.io` e
+   `http://localhost:5174`. Guardar o Client ID e o Client
+   Secret — o segredo vai **só** para o painel do Supabase,
+   nunca para o código/repositório.
+2. **Consentimento** (OAuth consent screen): em modo Testing,
+   só os «Test users» entram — confirmar
+   `fernandescharles987@gmail.com` e acrescentar cada conta
+   que for testar (ex.: a da namorada). Os scopes do login
+   (`openid`, email, perfil) são básicos.
+3. **Supabase** (projeto `financas-2-0`): Authentication →
+   Providers → Google → ativar, colar Client ID + Client
+   Secret e guardar. O «Callback URL» mostrado tem de ser o
+   do passo 1.
+4. **Supabase** Authentication → URL Configuration: Site URL
+   `https://fernandescharles987-ship-it.github.io/aplicativo-2-0/`
+   e Redirect URLs
+   `https://fernandescharles987-ship-it.github.io/aplicativo-2-0/**`
+   e `http://localhost:5174/**` (verificar; já estavam).
+5. **Testar** na morada de teste: «Continuar com o Google» →
+   escolher conta → autorizar (aviso de app em teste →
+   Continuar) → regressa já com sessão iniciada.
 
 ## Google Calendar (multiutilizador)
 

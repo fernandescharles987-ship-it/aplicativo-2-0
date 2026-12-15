@@ -1,5 +1,7 @@
 import { FormEvent, useState } from 'react'
-import { resetPassword, signIn, signInWithGoogle, signUp } from '../lib/supabase'
+import {
+  consumeOAuthReturnError, resetPassword, signIn, signInWithGoogle, signUp,
+} from '../lib/supabase'
 import { BrandMark, Spinner, Wordmark } from '../components/Loading'
 
 /** «G» multicolor em SVG para o botão Google. */
@@ -24,7 +26,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [acceptTerms, setAcceptTerms] = useState(false)
-  const [error, setError] = useState('')
+  // Se o regresso do Google trouxe um erro (cancelado, fornecedor
+  // desativado…), mostrá-lo logo em vez de ficar em silêncio.
+  const [error, setError] = useState(() => consumeOAuthReturnError())
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
   const [googleBusy, setGoogleBusy] = useState(false)

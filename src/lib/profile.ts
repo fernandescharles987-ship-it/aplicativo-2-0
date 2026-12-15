@@ -262,8 +262,23 @@ export async function saveProfile(
   return { localOnly: true, profile: complete }
 }
 
-/** Nome inicial sugerido a partir da conta (criar conta / Google). */
+function metadataPhoto(user: User): string | null {
+  const meta = user.user_metadata ?? {}
+  const value = meta.avatar_url ?? meta.picture
+  return typeof value === 'string' && value.startsWith('https://') ? value : null
+}
+
+/**
+ * Dados iniciais sugeridos a partir da conta (criar conta / Google):
+ * nome e foto vêm da conta Google quando existem; a página única de
+ * primeiros dados continua a pedir o resto e deixa trocar a foto.
+ */
 export function initialProfile(user: User, existing: ProfileData | null): ProfileData {
-  if (existing) return existing
-  return { ...EMPTY, nome: metadataName(user) }
+  if (existing) {
+    if (!existing.nome && !existing.foto_url && !existing.foto_base64) {
+      return { ...existing, nome: metadataName(user), foto_url: metadataPhoto(user) }
+    }
+    return existing
+  }
+  return { ...EMPTY, nome: metadataName(user), foto_url: metadataPhoto(user) }
 }

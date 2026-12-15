@@ -98,4 +98,21 @@ check('feriados fixos e móveis', () => {
 })
 
 
+/* Login Google: erro no regresso do OAuth */
+{
+  const { oauthReturnError } = await import('../src/lib/supabase')
+  check('oauth cancelado (hash)', () => {
+    const msg = oauthReturnError('#error=access_denied&error_description=User+cancelled', '')
+    assert.ok(msg.includes('cancelado'))
+  })
+  check('oauth fornecedor desativado (query)', () => {
+    const msg = oauthReturnError('', '?error=server_error&error_description=provider+is+not+enabled')
+    assert.ok(msg.includes('ainda não está ativo'))
+  })
+  check('oauth sucesso não inventa erro', () => {
+    assert.equal(oauthReturnError('#access_token=abc&token_type=bearer', ''), '')
+    assert.equal(oauthReturnError('', ''), '')
+  })
+}
+
 console.log(`\n${passed} testes passaram.`)
