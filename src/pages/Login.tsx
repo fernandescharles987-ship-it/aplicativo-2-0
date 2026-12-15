@@ -68,18 +68,18 @@ export default function LoginPage({ notice = '' }: { notice?: string }) {
 
   return (
     <section className="auth-screen auth-screen--login" aria-label={mode === 'up' ? 'Criar conta' : 'Iniciar sessão'}>
-      <span className="auth-watermark" aria-hidden="true"><BrandMark size={240} /></span>
       <div className="auth-body auth-body--login">
+        <div className="auth-brand">
+          <span className="auth-brand-mark"><BrandMark size={34} /></span>
+          <Wordmark />
+        </div>
+        <div className="auth-panel">
         {view === 'form' && (
           <button type="button" className="auth-back" aria-label="Voltar"
             onClick={() => { setView('choices'); setError(''); setInfo('') }}>
             <span aria-hidden="true">‹</span>
           </button>
         )}
-        <div className="auth-brand">
-          <span className="auth-brand-mark"><BrandMark size={36} /></span>
-          <Wordmark />
-        </div>
         {view === 'choices' && (
           <>
             <h1 className="auth-title">Iniciar sessão</h1>
@@ -158,6 +158,7 @@ export default function LoginPage({ notice = '' }: { notice?: string }) {
             </p>
           </form>
         )}
+        </div>
       </div>
     </section>
   )

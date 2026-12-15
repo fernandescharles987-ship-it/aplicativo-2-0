@@ -1005,51 +1005,43 @@ textarea:focus-visible,[tabindex]:focus-visible{
   font-size:16px;
 }
 
-/* ===== Login: composição equilibrada no ecrã inteiro =====
-   Marca com presença no topo, título e ações assentes na metade
-   inferior e o meio a respirar sobre linhas finas de livro de
-   contas (margem âmbar à esquerda + pauta horizontal muito ténue),
-   com a marca «f» em marca de água. Simples e normal: sem slogan
-   nem informações desnecessárias. Só a página de login; os outros
+/* ===== Login: cartão sólido no ecrã inteiro =====
+   Direção nova a pedido de Fernandes (não gostou das linhas de
+   livro de contas nem da marca de água): marca no topo e, abaixo,
+   um cartão plano que ocupa o resto do ecrã, com o título em cima
+   e as ações assentes em baixo. Sem ilustração, sem slogan, sem
+   informações desnecessárias. Só a página de login; os outros
    ecrãs de autenticação (primeiros dados, reposição) não mudam. */
-.auth-screen--login{
-  position:relative;overflow:hidden;
-  background:
-    linear-gradient(to right, transparent 0 13px, rgba(217,164,65,.16) 13px 14px, transparent 14px),
-    repeating-linear-gradient(to bottom, transparent 0 55px, rgba(255,255,255,.028) 55px 56px),
-    var(--bg);
-}
-.auth-watermark{
-  position:absolute;right:-86px;top:16%;opacity:.055;pointer-events:none;
-  transform:rotate(-8deg);line-height:0;
-}
+.auth-screen--login{background:#0a0c0e}
 .auth-body--login{
-  z-index:1;max-width:430px;
-  padding:calc(30px + env(safe-area-inset-top)) 24px calc(44px + env(safe-area-inset-bottom));
+  max-width:430px;
+  padding:calc(26px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom));
 }
-.auth-body--login .auth-brand{
-  gap:11px;margin:0;font-size:1.13rem;position:relative;padding-bottom:18px;
-  border-bottom:1px solid var(--line);
+.auth-body--login .auth-brand{gap:10px;margin:0 2px 20px;font-size:1.06rem}
+.auth-panel{
+  flex:1;min-height:0;display:flex;flex-direction:column;
+  background:var(--surface);border:1px solid var(--line);
+  border-top:2px solid var(--accent);border-radius:18px;
+  padding:30px 22px 26px;
 }
-.auth-body--login .auth-brand::after{
-  content:"";position:absolute;left:0;bottom:-1px;width:38px;height:2px;background:var(--accent);
+.auth-body--login .auth-back{
+  position:static;align-self:flex-start;margin:-8px 0 14px -8px;
+  background:var(--surface-2);border:1px solid var(--line);
 }
-.auth-body--login .auth-back{position:static;align-self:flex-start;margin:0 0 18px -6px;background:var(--surface);border:1px solid var(--line)}
-.auth-body--login .auth-title{
-  margin-top:auto;font-size:1.95rem;line-height:1.12;margin-bottom:8px;
-}
-.auth-body--login .auth-subtitle{font-size:.98rem;line-height:1.45;margin-bottom:28px;max-width:32ch}
-.auth-body--login .auth-choices{gap:12px}
-.auth-body--login .auth-btn{min-height:54px;border-radius:14px;font-size:.98rem;font-weight:650}
-.auth-body--login .auth-btn-ghost{border-color:rgba(255,255,255,.16)}
-.auth-body--login .auth-alt{text-align:center;margin-top:16px}
-.auth-body--login .auth-form{margin-top:auto;padding-top:28px}
-.auth-body--login .auth-form h2{font-size:1.55rem;margin-bottom:10px}
-.auth-body--login .auth-form .input{min-height:52px;border-radius:13px}
+.auth-body--login .auth-title{font-size:1.72rem;line-height:1.15;margin:0 0 7px}
+.auth-body--login .auth-subtitle{font-size:.95rem;line-height:1.45;margin:0}
+.auth-body--login .auth-choices{margin-top:auto;gap:11px;border-top:1px solid var(--line);padding-top:22px}
+.auth-body--login .auth-btn{min-height:52px;border-radius:12px;font-size:.97rem;font-weight:650}
+.auth-body--login .auth-btn-ghost{background:var(--surface-2);border:1px solid rgba(255,255,255,.14)}
+.auth-body--login .auth-alt{text-align:center;margin-top:18px}
+.auth-body--login .auth-form{margin-top:auto}
+.auth-body--login .auth-form h2{font-size:1.5rem;margin:0 0 8px}
+.auth-body--login .auth-form .input{min-height:50px;border-radius:12px;background:var(--surface-2)}
 .auth-body--login .auth-btn-primary{margin-top:20px}
+.auth-body--login .auth-form .auth-alt{text-align:center}
 @media (max-height:640px){
-  .auth-body--login{padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:calc(24px + env(safe-area-inset-bottom))}
-  .auth-body--login .auth-title{font-size:1.65rem}
-  .auth-body--login .auth-subtitle{margin-bottom:20px}
-  .auth-watermark{top:10%;right:-110px}
+  .auth-body--login{padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  .auth-body--login .auth-brand{margin-bottom:14px}
+  .auth-panel{padding:22px 20px 20px}
+  .auth-body--login .auth-title{font-size:1.5rem}
 }
