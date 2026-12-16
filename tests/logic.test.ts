@@ -4,7 +4,7 @@ import { feriadosDoAno, chaveDia, type CalEvent } from '../src/lib/calendar'
 import {
   distanciaMetros, formatarDistancia, rotuloProximidade,
   localDoEvento, localDosDetalhes, detalhesComLocal, detalhesSemLocal,
-  urlAppleMaps, urlGoogleMaps,
+  urlAppleMaps, urlGoogleMaps, semDuplicadosParaMapa, variantesGeocodificacao,
 } from '../src/lib/maps'
 import {
   parseEur, formatEur, centsToInput, savedCents, spentCents, achievedCents,
@@ -206,6 +206,29 @@ check('como chegar aponta para o destino', () => {
   assert.ok(urlAppleMaps(destino, 'EcoDrive').includes('maps.apple.com'))
   assert.ok(decodeURIComponent(urlAppleMaps(destino, 'EcoDrive')).includes('38.8,-9.23'))
   assert.ok(decodeURIComponent(urlGoogleMaps(destino)).includes('38.8,-9.23'))
+})
+
+check('mapa junta cópia da app e do Google no mesmo horário, fica a com local', () => {
+  const daApp = evMapa({ id: 'app1', origem: 'app', detalhes: 'Levar Licença de Aprendizagem e documento de identificação. Tolerância de atraso: 10 minutos.' })
+  const doGoogle = evMapa({ id: 'g1', origem: 'google', local: 'EcoDrive, Avenida de Lisboa 127, Casal de Cambra' })
+  const outra = evMapa({ id: 'app2', origem: 'app', data_inicio: '2026-12-18T19:00:00Z', data_fim: '2026-12-18T20:00:00Z' })
+  const resultado = semDuplicadosParaMapa([daApp, doGoogle, outra])
+  assert.deepEqual(resultado.map((ev) => ev.id), ['g1', 'app2'])
+  // Dois eventos distintos da mesma origem no mesmo horário ficam os dois.
+  const gemeo = evMapa({ id: 'app3', origem: 'app' })
+  assert.equal(semDuplicadosParaMapa([daApp, gemeo]).length, 2)
+})
+check('variantes de geocodificação: nome de negócio cai para a morada', () => {
+  assert.deepEqual(
+    variantesGeocodificacao('EcoDrive, Avenida de Lisboa 127, Casal de Cambra'),
+    ['EcoDrive, Avenida de Lisboa 127, Casal de Cambra', 'Avenida de Lisboa 127, Casal de Cambra', 'EcoDrive, Avenida de Lisboa 127, Casal de Cambra, Portugal'],
+  )
+  // Sem morada com número, não se inventa outro sítio (nada de centro da vila).
+  assert.deepEqual(
+    variantesGeocodificacao('EcoDrive, Casal de Cambra'),
+    ['EcoDrive, Casal de Cambra', 'EcoDrive, Casal de Cambra, Portugal'],
+  )
+  assert.deepEqual(variantesGeocodificacao('  '), [])
 })
 
 console.log(`\n${passed} testes passaram.`)

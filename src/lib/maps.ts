@@ -58,6 +58,57 @@ export function localDoEvento(ev: CalEvent): string {
   return ''
 }
 
+/**
+ * O mesmo compromisso pode existir duas vezes: criado na app e
+ * vindo do Google Calendar (ex.: as aulas verdes). Na aba Mapas
+ * mostra-se uma só vez — a cópia com local, se houver — sem tocar
+ * nos dados do Calendário. Só junta cópias de origens diferentes
+ * no mesmo horário exato; eventos distintos ficam todos.
+ */
+export function semDuplicadosParaMapa(eventos: CalEvent[]): CalEvent[] {
+  const grupos = new Map<string, CalEvent[]>()
+  for (const ev of eventos) {
+    const chave = `${ev.data_inicio}|${ev.data_fim}`
+    const grupo = grupos.get(chave)
+    if (grupo) grupo.push(ev)
+    else grupos.set(chave, [ev])
+  }
+  const resultado: CalEvent[] = []
+  for (const grupo of grupos.values()) {
+    const origens = new Set(grupo.map((ev) => ev.origem ?? 'app'))
+    if (grupo.length === 1 || origens.size === 1) {
+      resultado.push(...grupo)
+      continue
+    }
+    const melhor =
+      grupo.find((ev) => localDoEvento(ev)) ??
+      grupo.find((ev) => ev.origem === 'google') ??
+      grupo[0]
+    resultado.push(melhor)
+  }
+  return resultado.sort((a, b) => a.data_inicio.localeCompare(b.data_inicio))
+}
+
+/**
+ * Variantes a tentar na geocodificação, da mais fiel à mais simples.
+ * O Nominatim não encontra nomes de negócio que não estejam no
+ * OpenStreetMap («EcoDrive, Casal de Cambra» devolve vazio), mas
+ * encontra a morada: se depois do nome houver morada com número,
+ * tenta-se só a morada. Nunca se troca o local por outro sítio.
+ */
+export function variantesGeocodificacao(local: string): string[] {
+  const limpo = local.trim()
+  if (!limpo) return []
+  const variantes = [limpo]
+  const segmentos = limpo.split(',').map((s) => s.trim()).filter(Boolean)
+  if (segmentos.length > 1) {
+    const resto = segmentos.slice(1).join(', ')
+    if (/\d/.test(resto)) variantes.push(resto)
+  }
+  if (!/portugal/i.test(limpo)) variantes.push(`${limpo}, Portugal`)
+  return [...new Set(variantes)]
+}
+
 /* ================= Distância (linha reta) ================= */
 
 const RAIO_TERRA_M = 6_371_000
@@ -155,12 +206,12 @@ export function geocodificar(local: string): Promise<Coordenadas | null> {
   const cache = lerCache()
   if (chave in cache) return Promise.resolve(cache[chave])
 
-  const tarefa = async (): Promise<Coordenadas | null> => {
+  const pedir = async (consulta: string): Promise<Coordenadas | null> => {
     const espera = ultimoPedido + INTERVALO_MS - Date.now()
     if (espera > 0) await new Promise((r) => setTimeout(r, espera))
     ultimoPedido = Date.now()
     const params = new URLSearchParams({
-      q: local.trim(),
+      q: consulta,
       format: 'jsonv2',
       limit: '1',
       'accept-language': 'pt',
@@ -181,8 +232,15 @@ export function geocodificar(local: string): Promise<Coordenadas | null> {
     const primeiro = Array.isArray(dados) ? dados[0] : undefined
     const lat = Number(primeiro?.lat)
     const lng = Number(primeiro?.lon)
-    const coords =
-      Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null
+    return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null
+  }
+
+  const tarefa = async (): Promise<Coordenadas | null> => {
+    let coords: Coordenadas | null = null
+    for (const variante of variantesGeocodificacao(local)) {
+      coords = await pedir(variante)
+      if (coords) break
+    }
     const atual = lerCache()
     atual[chave] = coords
     gravarCache(atual)

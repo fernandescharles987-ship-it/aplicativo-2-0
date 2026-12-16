@@ -10,6 +10,7 @@ import {
   geocodificar,
   localDoEvento,
   rotuloProximidade,
+  semDuplicadosParaMapa,
   urlAppleMaps,
   urlGoogleMaps,
   type Coordenadas,
@@ -133,10 +134,14 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
   }, [user, recarregar])
 
   /* ---------- Geocodificação dos locais (com cache) ---------- */
+  const eventosMapa = useMemo(
+    () => (events ? semDuplicadosParaMapa(events) : []),
+    [events],
+  )
+
   const locaisUnicos = useMemo(() => {
-    if (!events) return []
-    return [...new Set(events.map(localDoEvento).filter(Boolean))]
-  }, [events])
+    return [...new Set(eventosMapa.map(localDoEvento).filter(Boolean))]
+  }, [eventosMapa])
 
   useEffect(() => {
     let active = true
@@ -156,7 +161,7 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
 
   const itens: EventoNoMapa[] = useMemo(() => {
     if (!events) return []
-    return events.map((ev) => {
+    return eventosMapa.map((ev) => {
       const local = localDoEvento(ev)
       const coords = local ? (coordsPorLocal[local] ?? 'a-procurar') : null
       const distancia =
@@ -165,7 +170,7 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
           : null
       return { ev, local, coords, distancia }
     })
-  }, [events, coordsPorLocal, minhaPosicao])
+  }, [events, eventosMapa, coordsPorLocal, minhaPosicao])
 
   const noMapa = useMemo(() => {
     const comPino = itens.filter(
