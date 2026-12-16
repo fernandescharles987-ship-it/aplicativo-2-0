@@ -10,6 +10,8 @@ export interface CalEvent {
   tipo: CalTipo
   titulo: string
   detalhes: string
+  /** Local do evento (só leitura: vem do Google; na app vive nos detalhes, linha «Local: …»). */
+  local?: string
   /** ISO com hora (início). Em todo o dia/aniversário, meia-noite local. */
   data_inicio: string
   /** ISO com hora (fim). */

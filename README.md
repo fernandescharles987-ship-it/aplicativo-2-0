@@ -52,9 +52,28 @@ npm run preview   # http://localhost:4174
   SQL não for executado no painel, guarda só no dispositivo e
   sincroniza na entrada seguinte à execução.
 - Depois do perfil: **página em branco com botão de menu**.
-  O menu lateral mostra o perfil clicável («O teu perfil»,
-  editável), Início e Calendário clicáveis e os restantes
+  O menu lateral, no estilo do vídeo que Fernandes mandou em
+  2026-12-16 (cartão de vidro escuro com blur, cantos muito
+  arredondados, botão circular branco a sobressair da borda
+  para expandir/recolher — recolhido fica só ícones —, item
+  ativo em faixa vermelha sólida de largura total, secções
+  Menu/Finanças/Geral e pesquisa que filtra os itens), mostra
+  o perfil clicável («O teu perfil», editável), Início,
+  Calendário, Objetivos e Mapas clicáveis e os restantes
   itens visíveis ainda sem aba; «Sair» no fundo.
+- **Aba Mapas** (pedida por Fernandes em 2026-12-16): eventos
+  próximos do Calendário com local marcados no mapa
+  (Leaflet + OpenStreetMap, gratuito, com atribuição;
+  geocodificação Nominatim com cache local). O local vem do
+  campo «Local» do editor do Calendário (guardado nos detalhes,
+  linha «Local: …», sem coluna nova) ou do location dos eventos
+  do Google. Com a permissão dele, mostra a localização atual,
+  a distância em linha reta a cada local (perto/longe, lista
+  ordenada por proximidade) e a linha a tracejado até ao local
+  escolhido; «Como chegar» abre a rota real no Apple Maps
+  (e há alternativa Google Maps). Eventos sem local ou com
+  local não encontrado ficam listados honestamente em
+  «Sem local no mapa». Só lê os eventos existentes.
 - **Aba Calendário** estilo referência: vistas Agenda, Dia,
   3 dias, Semana e Mês, criar Evento/Tarefa/Aniversário,
   feriados de Portugal, tabela `calendar_events` no Supabase

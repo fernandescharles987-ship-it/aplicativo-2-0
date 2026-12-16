@@ -1,0 +1,487 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { User } from '@supabase/supabase-js'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+import { fetchEvents, type CalEvent } from '../lib/calendar'
+import { fetchGoogleEvents, getStoredGoogleToken } from '../lib/googleCalendar'
+import {
+  distanciaMetros,
+  formatarDistancia,
+  geocodificar,
+  localDoEvento,
+  rotuloProximidade,
+  urlAppleMaps,
+  urlGoogleMaps,
+  type Coordenadas,
+} from '../lib/maps'
+import { Spinner } from '../components/Loading'
+
+interface Props {
+  user: User
+  onOpenMenu: () => void
+}
+
+interface EventoNoMapa {
+  ev: CalEvent
+  local: string
+  coords: Coordenadas | null | 'a-procurar'
+  distancia: number | null
+}
+
+type EstadoLocalizacao = 'idle' | 'a-pedir' | 'ok' | 'recusada' | 'indisponivel'
+
+const CENTRO_PADRAO: Coordenadas = { lat: 38.7223, lng: -9.1393 } // Lisboa
+
+function formatarQuando(ev: CalEvent): string {
+  const inicio = new Date(ev.data_inicio)
+  const data = new Intl.DateTimeFormat('pt-PT', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(inicio)
+  if (ev.todo_dia) return `${data} · todo o dia`
+  const hora = new Intl.DateTimeFormat('pt-PT', {
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(inicio)
+  return `${data} · ${hora}`
+}
+
+function escaparHtml(texto: string): string {
+  return texto
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+/**
+ * Aba Mapas (pedido de Fernandes, 2026-12-16): eventos do Calendário
+ * com local marcados no mapa (Leaflet + OpenStreetMap, gratuito),
+ * distância em linha reta a partir da localização atual dele (só
+ * com permissão) e «Como chegar» para a app de mapas do telefone,
+ * onde a rota/navegação é real. Só lê os eventos existentes.
+ */
+export default function MapsPage({ user, onOpenMenu }: Props) {
+  const [events, setEvents] = useState<CalEvent[] | null>(null)
+  const [erro, setErro] = useState('')
+  const [coordsPorLocal, setCoordsPorLocal] = useState<
+    Record<string, Coordenadas | null | 'a-procurar'>
+  >({})
+  const [minhaPosicao, setMinhaPosicao] = useState<Coordenadas | null>(null)
+  const [estadoLocalizacao, setEstadoLocalizacao] = useState<EstadoLocalizacao>('idle')
+  const [selecionadoId, setSelecionadoId] = useState<string | null>(null)
+  const [recarregar, setRecarregar] = useState(0)
+
+  const mapaRef = useRef<HTMLDivElement | null>(null)
+  const mapaObjRef = useRef<L.Map | null>(null)
+  const camadaRef = useRef<L.LayerGroup | null>(null)
+  const jaEnquadrouRef = useRef(false)
+  const watchRef = useRef<number | null>(null)
+
+  /* ---------- Eventos (app + Google ligado, sem duplicados) ---------- */
+  useEffect(() => {
+    let active = true
+    setEvents(null)
+    setErro('')
+    const agora = new Date()
+    const inicioHoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate())
+    const limite = new Date(inicioHoje.getTime() + 180 * 24 * 60 * 60 * 1000)
+
+    async function carregar() {
+      const { events: daApp } = await fetchEvents(user)
+      let todos = daApp
+      const token = getStoredGoogleToken(user.id)
+      if (token) {
+        try {
+          const doGoogle = await fetchGoogleEvents(
+            user.id,
+            token,
+            new Date(inicioHoje.getTime() - 7 * 24 * 60 * 60 * 1000),
+            limite,
+          )
+          const sincronizados = new Set(
+            daApp.map((ev) => ev.google_event_id).filter((id): id is string => Boolean(id)),
+          )
+          todos = [
+            ...daApp,
+            ...doGoogle.filter((ev) => !sincronizados.has(ev.google_event_id ?? '')),
+          ]
+        } catch {
+          /* Google indisponível: os eventos da app chegam para o mapa */
+        }
+      }
+      if (!active) return
+      const proximos = todos
+        .filter(
+          (ev) =>
+            new Date(ev.data_fim) >= inicioHoje && new Date(ev.data_inicio) <= limite,
+        )
+        .sort((a, b) => a.data_inicio.localeCompare(b.data_inicio))
+      setEvents(proximos)
+    }
+
+    carregar().catch(() => {
+      if (active) {
+        setEvents([])
+        setErro('Não foi possível ler os eventos do calendário. Tenta outra vez.')
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [user, recarregar])
+
+  /* ---------- Geocodificação dos locais (com cache) ---------- */
+  const locaisUnicos = useMemo(() => {
+    if (!events) return []
+    return [...new Set(events.map(localDoEvento).filter(Boolean))]
+  }, [events])
+
+  useEffect(() => {
+    let active = true
+    for (const local of locaisUnicos) {
+      setCoordsPorLocal((atual) =>
+        local in atual ? atual : { ...atual, [local]: 'a-procurar' },
+      )
+      geocodificar(local).then((coords) => {
+        if (!active) return
+        setCoordsPorLocal((atual) => ({ ...atual, [local]: coords }))
+      })
+    }
+    return () => {
+      active = false
+    }
+  }, [locaisUnicos])
+
+  const itens: EventoNoMapa[] = useMemo(() => {
+    if (!events) return []
+    return events.map((ev) => {
+      const local = localDoEvento(ev)
+      const coords = local ? (coordsPorLocal[local] ?? 'a-procurar') : null
+      const distancia =
+        minhaPosicao && coords && coords !== 'a-procurar'
+          ? distanciaMetros(minhaPosicao, coords)
+          : null
+      return { ev, local, coords, distancia }
+    })
+  }, [events, coordsPorLocal, minhaPosicao])
+
+  const noMapa = useMemo(() => {
+    const comPino = itens.filter(
+      (item): item is EventoNoMapa & { coords: Coordenadas } =>
+        item.coords !== null && item.coords !== 'a-procurar',
+    )
+    // Com localização, do mais perto para o mais longe.
+    if (minhaPosicao) {
+      return [...comPino].sort(
+        (a, b) => (a.distancia ?? Infinity) - (b.distancia ?? Infinity),
+      )
+    }
+    return comPino
+  }, [itens, minhaPosicao])
+
+  const semLocal = itens.filter(
+    (item) => item.coords === null && item.local === '',
+  )
+  const naoEncontrados = itens.filter(
+    (item) => item.coords === null && item.local !== '',
+  )
+  const aProcurar = itens.some((item) => item.coords === 'a-procurar')
+  const selecionado = noMapa.find((item) => item.ev.id === selecionadoId) ?? null
+
+  /* ---------- Mapa Leaflet ---------- */
+  useEffect(() => {
+    if (!mapaRef.current || mapaObjRef.current) return
+    const mapa = L.map(mapaRef.current, { zoomControl: true }).setView(
+      [CENTRO_PADRAO.lat, CENTRO_PADRAO.lng],
+      11,
+    )
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(mapa)
+    camadaRef.current = L.layerGroup().addTo(mapa)
+    mapaObjRef.current = mapa
+    // O contentor pode mudar de tamanho ao abrir a aba.
+    window.setTimeout(() => mapa.invalidateSize(), 60)
+    return () => {
+      mapa.remove()
+      mapaObjRef.current = null
+      camadaRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    const mapa = mapaObjRef.current
+    const camada = camadaRef.current
+    if (!mapa || !camada) return
+    camada.clearLayers()
+
+    const pontos: L.LatLngExpression[] = []
+
+    if (minhaPosicao) {
+      pontos.push([minhaPosicao.lat, minhaPosicao.lng])
+      L.marker([minhaPosicao.lat, minhaPosicao.lng], {
+        icon: L.divIcon({
+          className: '',
+          html: '<span class="maps-pin-eu"></span>',
+          iconSize: [22, 22],
+          iconAnchor: [11, 11],
+        }),
+        title: 'A tua localização',
+      })
+        .bindPopup('<strong>Estás aqui</strong>')
+        .addTo(camada)
+    }
+
+    for (const item of noMapa) {
+      pontos.push([item.coords.lat, item.coords.lng])
+      const ativo = item.ev.id === selecionadoId
+      const distanciaTexto =
+        item.distancia !== null
+          ? `<br>${escaparHtml(formatarDistancia(item.distancia))} em linha reta (${escaparHtml(rotuloProximidade(item.distancia))})`
+          : ''
+      const marcador = L.marker([item.coords.lat, item.coords.lng], {
+        icon: L.divIcon({
+          className: '',
+          html: `<span class="maps-pin${ativo ? ' maps-pin-ativo' : ''}"></span>`,
+          iconSize: [26, 26],
+          iconAnchor: [13, 24],
+        }),
+        title: item.ev.titulo,
+      })
+        .bindPopup(
+          `<strong>${escaparHtml(item.ev.titulo)}</strong><br>` +
+            `${escaparHtml(formatarQuando(item.ev))}<br>` +
+            `${escaparHtml(item.local)}${distanciaTexto}`,
+        )
+        .addTo(camada)
+      marcador.on('click', () => setSelecionadoId(item.ev.id))
+      if (ativo) {
+        marcador.openPopup()
+        if (minhaPosicao) {
+          L.polyline(
+            [
+              [minhaPosicao.lat, minhaPosicao.lng],
+              [item.coords.lat, item.coords.lng],
+            ],
+            { color: '#e50914', weight: 3, dashArray: '6 8', opacity: 0.85 },
+          ).addTo(camada)
+        }
+      }
+    }
+
+    if (!jaEnquadrouRef.current && pontos.length > 0) {
+      jaEnquadrouRef.current = true
+      if (pontos.length === 1) mapa.setView(pontos[0], 14)
+      else mapa.fitBounds(L.latLngBounds(pontos), { padding: [36, 36] })
+    }
+  }, [noMapa, minhaPosicao, selecionadoId])
+
+  /* ---------- Localização atual (só com permissão dele) ---------- */
+  function pedirLocalizacao() {
+    if (!('geolocation' in navigator)) {
+      setEstadoLocalizacao('indisponivel')
+      return
+    }
+    setEstadoLocalizacao('a-pedir')
+    const aoReceber = (pos: GeolocationPosition) => {
+      setMinhaPosicao({ lat: pos.coords.latitude, lng: pos.coords.longitude })
+      setEstadoLocalizacao('ok')
+    }
+    const aoFalhar = (err: GeolocationPositionError) => {
+      setEstadoLocalizacao(err.code === err.PERMISSION_DENIED ? 'recusada' : 'indisponivel')
+    }
+    navigator.geolocation.getCurrentPosition(aoReceber, aoFalhar, {
+      enableHighAccuracy: true,
+      timeout: 15000,
+    })
+    if (watchRef.current === null) {
+      watchRef.current = navigator.geolocation.watchPosition(aoReceber, aoFalhar, {
+        enableHighAccuracy: true,
+        maximumAge: 30000,
+      })
+    }
+  }
+
+  useEffect(
+    () => () => {
+      if (watchRef.current !== null) navigator.geolocation.clearWatch(watchRef.current)
+    },
+    [],
+  )
+
+  function verNoMapa(item: EventoNoMapa & { coords: Coordenadas }) {
+    setSelecionadoId(item.ev.id)
+    mapaObjRef.current?.flyTo([item.coords.lat, item.coords.lng], 15, { duration: 0.7 })
+    mapaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  function centrarEmMim() {
+    if (!minhaPosicao) return
+    mapaObjRef.current?.flyTo([minhaPosicao.lat, minhaPosicao.lng], 15, { duration: 0.7 })
+  }
+
+  return (
+    <div className="maps-page">
+      <header className="maps-header">
+        <button type="button" className="gcal-icon-btn" aria-label="Abrir o menu" onClick={onOpenMenu}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+        <h1>Mapas</h1>
+        <button
+          type="button"
+          className="gcal-icon-btn maps-header-refresh"
+          aria-label="Atualizar eventos"
+          onClick={() => {
+            jaEnquadrouRef.current = false
+            setRecarregar((v) => v + 1)
+          }}
+        >
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M20 12a8 8 0 1 1-2.3-5.6" />
+            <path d="M20 3v5h-5" />
+          </svg>
+        </button>
+      </header>
+
+      <div className="maps-map-wrap">
+        <div ref={mapaRef} className="maps-map" aria-label="Mapa dos locais dos eventos" />
+        {estadoLocalizacao === 'ok' && minhaPosicao ? (
+          <button type="button" className="maps-locate-btn" onClick={centrarEmMim}>
+            ◎ Estás aqui
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="maps-locate-btn"
+            onClick={pedirLocalizacao}
+            disabled={estadoLocalizacao === 'a-pedir'}
+          >
+            {estadoLocalizacao === 'a-pedir' ? 'A localizar…' : '◎ Usar a minha localização'}
+          </button>
+        )}
+      </div>
+
+      <main className="maps-main">
+        {estadoLocalizacao === 'recusada' && (
+          <p className="maps-note" role="status">
+            Localização recusada: o mapa funciona na mesma, mas sem distâncias.
+            Para autorizares, vai às definições do navegador/telefone e permite a
+            localização para este site.
+          </p>
+        )}
+        {estadoLocalizacao === 'indisponivel' && (
+          <p className="maps-note" role="status">
+            Não foi possível obter a tua localização agora. O mapa e os pinos
+            funcionam na mesma, sem distâncias.
+          </p>
+        )}
+        {minhaPosicao && (
+          <p className="maps-note">
+            Distâncias em linha reta a partir de onde estás, do local mais perto
+            para o mais longe. Para a rota real, toca em «Como chegar».
+          </p>
+        )}
+        {erro && <p className="error" role="alert">{erro}</p>}
+
+        {events === null ? (
+          <div className="gcal-loading" role="status" aria-label="A ler os eventos…">
+            <Spinner label="A ler os eventos…" />
+            <span>A ler os eventos do calendário…</span>
+          </div>
+        ) : (
+          <>
+            {aProcurar && (
+              <p className="maps-note" role="status">A procurar os locais no mapa…</p>
+            )}
+
+            {noMapa.length === 0 && !aProcurar && (
+              <div className="maps-empty">
+                <h2>Nenhum evento com local no mapa</h2>
+                <p>
+                  Nos próximos eventos, preenche o campo «Local» ao criar ou
+                  editar no Calendário e eles aparecem aqui com pino.
+                </p>
+              </div>
+            )}
+
+            <div className="maps-list">
+              {noMapa.map((item) => (
+                <article
+                  key={item.ev.id}
+                  className={`maps-card${item.ev.id === selecionadoId ? ' maps-card-ativo' : ''}`}
+                >
+                  <button type="button" className="maps-card-main" onClick={() => verNoMapa(item)}>
+                    <span className="maps-card-title">{item.ev.titulo}</span>
+                    <span className="maps-card-sub">{formatarQuando(item.ev)}</span>
+                    <span className="maps-card-local">📍 {item.local}</span>
+                    {item.distancia !== null && (
+                      <span className="maps-card-dist">
+                        {formatarDistancia(item.distancia)} em linha reta ·{' '}
+                        {rotuloProximidade(item.distancia)}
+                      </span>
+                    )}
+                  </button>
+                  <div className="maps-card-actions">
+                    <a
+                      className="maps-directions"
+                      href={urlAppleMaps(item.coords, item.local)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Como chegar
+                    </a>
+                    <a
+                      className="maps-directions-alt"
+                      href={urlGoogleMaps(item.coords)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Google Maps
+                    </a>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {selecionado && minhaPosicao && selecionado.distancia !== null && (
+              <p className="maps-note" role="status">
+                «{selecionado.ev.titulo}» está a{' '}
+                {formatarDistancia(selecionado.distancia)} em linha reta de ti (
+                {rotuloProximidade(selecionado.distancia)}). A linha a tracejado
+                no mapa é a linha reta; a rota pelas ruas abre em «Como chegar».
+              </p>
+            )}
+
+            {(naoEncontrados.length > 0 || semLocal.length > 0) && (
+              <section className="maps-sem-local" aria-label="Eventos sem local no mapa">
+                <h2>Sem local no mapa</h2>
+                {naoEncontrados.map((item) => (
+                  <p key={item.ev.id}>
+                    <strong>{item.ev.titulo}</strong> · {formatarQuando(item.ev)}
+                    <br />
+                    <span>Local não encontrado no mapa: «{item.local}».</span>
+                  </p>
+                ))}
+                {semLocal.map((item) => (
+                  <p key={item.ev.id}>
+                    <strong>{item.ev.titulo}</strong> · {formatarQuando(item.ev)}
+                    <br />
+                    <span>Sem local. Edita o evento no Calendário e preenche «Local».</span>
+                  </p>
+                ))}
+              </section>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  )
+}

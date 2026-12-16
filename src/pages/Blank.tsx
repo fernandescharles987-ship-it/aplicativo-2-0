@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { signOut } from '../lib/supabase'
 import type { ProfileData } from '../lib/profile'
@@ -6,6 +6,8 @@ import { BrandMark, Spinner, WaitingOverlay, waitMinimum, Wordmark } from '../co
 import ProfileSetupPage from './ProfileSetup'
 import CalendarPage from './Calendar'
 import GoalsPage from './Goals'
+// Aba Mapas (Leaflet) só carrega quando é aberta: o login fica leve.
+const MapsPage = lazy(() => import('./Maps'))
 
 interface Props {
   user: User
@@ -14,11 +16,35 @@ interface Props {
   profileAviso?: string
 }
 
-type View = 'home' | 'profile' | 'calendar' | 'goals'
+type View = 'home' | 'profile' | 'calendar' | 'goals' | 'maps'
 
 interface MenuItem {
   label: string
   icon: ReactNode
+}
+
+interface DrawerEntry {
+  id: string
+  label: string
+  icon: ReactNode
+  active?: boolean
+  disabled?: boolean
+  ring?: boolean
+  onClick?: () => void
+}
+
+interface DrawerSection {
+  label: string
+  entries: DrawerEntry[]
+}
+
+/** Pesquisa do menu sem acentos nem maiúsculas («calendario» encontra «Calendário»). */
+function normalizar(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
 }
 
 /**
@@ -43,9 +69,13 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
   const [view, setView] = useState<View>('home')
   const [menuMounted, setMenuMounted] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [menuCollapsed, setMenuCollapsed] = useState(false)
+  const [menuSearch, setMenuSearch] = useState('')
+  const searchRef = useRef<HTMLInputElement | null>(null)
   const [signingOut, setSigningOut] = useState(false)
   const [openingCalendar, setOpeningCalendar] = useState(false)
   const [openingGoals, setOpeningGoals] = useState(false)
+  const [openingMaps, setOpeningMaps] = useState(false)
   const [error, setError] = useState('')
   const closeTimer = useRef<number | null>(null)
 
@@ -61,6 +91,7 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
 
   function openMenu() {
     if (closeTimer.current) window.clearTimeout(closeTimer.current)
+    setMenuSearch('')
     setMenuMounted(true)
     // Dois frames para o navegador aplicar o estado inicial (fechado)
     // antes de deslizar para aberto.
@@ -102,6 +133,15 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
     setOpeningGoals(false)
   }
 
+  async function goMaps() {
+    closeMenu()
+    if (view === 'maps') return
+    setOpeningMaps(true)
+    await waitMinimum(Date.now())
+    setView('maps')
+    setOpeningMaps(false)
+  }
+
   useEffect(() => {
     if (!menuMounted) return
     function onKey(e: KeyboardEvent) {
@@ -128,6 +168,64 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
     }
   }
 
+
+  // Menu lateral estilo vídeo (vidro escuro, recolhível): itens reais
+  // do 2.0 agrupados em secções; os sem aba continuam visíveis e
+  // não clicáveis. A pesquisa filtra só os itens do menu.
+  const drawerSections: DrawerSection[] = [
+    {
+      label: 'Menu',
+      entries: [
+        { id: 'home', label: 'Início', icon: <IconHome />, active: view === 'home', onClick: goHome },
+        {
+          id: 'calendar', label: 'Calendário', icon: <IconCalendar />, ring: true,
+          active: view === 'calendar', disabled: openingCalendar, onClick: goCalendar,
+        },
+        {
+          id: 'goals', label: 'Objetivos', icon: <IconTarget />,
+          active: view === 'goals', disabled: openingGoals, onClick: goGoals,
+        },
+        {
+          id: 'maps', label: 'Mapas', icon: <IconMap />, ring: true,
+          active: view === 'maps', disabled: openingMaps, onClick: goMaps,
+        },
+      ],
+    },
+    {
+      label: 'Finanças',
+      entries: MENU_ITEMS.map((item, i) => ({
+        id: `fin-${item.label}`,
+        label: item.label,
+        icon: item.icon,
+        ring: i % 2 === 1,
+        disabled: true,
+      })),
+    },
+    {
+      label: 'Geral',
+      entries: [
+        { id: 'settings', label: 'Definições', icon: <IconSettings />, disabled: true },
+        {
+          id: 'signout',
+          label: signingOut ? 'A sair…' : 'Sair',
+          icon: signingOut ? <Spinner label="A sair…" /> : <IconLogout />,
+          ring: true,
+          disabled: signingOut,
+          onClick: handleSignOut,
+        },
+      ],
+    },
+  ]
+  const query = normalizar(menuSearch)
+  const visibleSections = drawerSections
+    .map((section) => ({
+      ...section,
+      entries: section.entries.filter(
+        (entry) => !query || normalizar(entry.label).includes(query),
+      ),
+    }))
+    .filter((section) => section.entries.length > 0)
+
   if (view === 'profile') {
     return (
       <ProfileSetupPage
@@ -145,7 +243,7 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
 
   return (
     <div className="blank-page">
-      {view !== 'calendar' && view !== 'goals' && (
+      {view !== 'calendar' && view !== 'goals' && view !== 'maps' && (
       <button
         type="button"
         className="menu-button"
@@ -173,6 +271,12 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
 
       {view === 'goals' && <GoalsPage user={user} onOpenMenu={openMenu} />}
 
+      {view === 'maps' && (
+        <Suspense fallback={<WaitingOverlay text="A abrir os mapas…" />}>
+          <MapsPage user={user} onOpenMenu={openMenu} />
+        </Suspense>
+      )}
+
       {view === 'calendar' && (
         <CalendarPage
           user={user}
@@ -191,129 +295,156 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
             disabled={signingOut}
             onClick={closeMenu}
           />
-          <aside className="drawer" role="dialog" aria-modal="true" aria-label="Menu">
+          <aside
+            className={`drawer${menuCollapsed ? ' drawer-collapsed' : ''}`}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
+          >
             <button
               type="button"
-              className="drawer-close"
-              aria-label="Fechar o menu"
+              className="drawer-toggle"
+              aria-expanded={!menuCollapsed}
+              aria-label={menuCollapsed ? 'Expandir o menu' : 'Recolher o menu'}
               disabled={signingOut}
-              onClick={closeMenu}
+              onClick={() => setMenuCollapsed((v) => !v)}
             >
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false">
-                <path d="M6 6l12 12M18 6L6 18" />
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m14.5 5.5-6 6.5 6 6.5" />
               </svg>
+              <span className="drawer-tip" aria-hidden="true">
+                {menuCollapsed ? 'Expandir' : 'Recolher'}
+              </span>
             </button>
 
-            <button
-              type="button"
-              className="drawer-profile"
-              aria-label="Abrir o teu perfil"
-              disabled={signingOut}
-              onClick={goProfile}
-            >
-              {foto ? (
-                <img className="drawer-avatar" src={foto} alt="A tua foto de perfil" />
-              ) : (
-                <span className="drawer-avatar drawer-avatar-initials" aria-hidden="true">
-                  {iniciais || '?'}
-                </span>
-              )}
-              <strong className="drawer-name">{nome}</strong>
-              {email && <span className="drawer-email">{email}</span>}
-              <span className="drawer-profile-hint">Ver perfil</span>
-            </button>
-
-            <nav className="drawer-nav" aria-label="Menu do aplicativo">
-              <button
-                type="button"
-                className={`drawer-item${view === 'home' ? ' drawer-item-active' : ''}`}
-                aria-current={view === 'home' ? 'page' : undefined}
-                disabled={signingOut}
-                onClick={goHome}
-              >
-                <span className="drawer-item-icon"><IconHome /></span>
-                <span className="drawer-item-label">Início</span>
-                <Chevron />
-              </button>
-
-              <button
-                type="button"
-                className={`drawer-item${view === 'calendar' ? ' drawer-item-active' : ''}`}
-                aria-current={view === 'calendar' ? 'page' : undefined}
-                disabled={signingOut || openingCalendar}
-                onClick={goCalendar}
-              >
-                <span className="drawer-item-icon"><IconCalendar /></span>
-                <span className="drawer-item-label">Calendário</span>
-                <Chevron />
-              </button>
-
-              <button
-                type="button"
-                className={`drawer-item${view === 'goals' ? ' drawer-item-active' : ''}`}
-                aria-current={view === 'goals' ? 'page' : undefined}
-                disabled={signingOut || openingGoals}
-                onClick={goGoals}
-              >
-                <span className="drawer-item-icon"><IconTarget /></span>
-                <span className="drawer-item-label">Objetivos</span>
-                <Chevron />
-              </button>
-
-              {MENU_ITEMS.map((item) => (
-                <div
-                  key={item.label}
-                  className="drawer-item drawer-item-disabled"
-                  aria-disabled="true"
-                >
-                  <span className="drawer-item-icon">{item.icon}</span>
-                  <span className="drawer-item-label">{item.label}</span>
-                  <Chevron />
+            <div className="drawer-inner">
+              <div className="drawer-pad">
+                <div className="drawer-dots" aria-hidden="true">
+                  <span className="drawer-dot-r" />
+                  <span className="drawer-dot-y" />
+                  <span className="drawer-dot-g" />
                 </div>
-              ))}
-
-              <div className="drawer-spacer" />
-
-              <div className="drawer-item drawer-item-disabled" aria-disabled="true">
-                <span className="drawer-item-icon"><IconSettings /></span>
-                <span className="drawer-item-label">Definições</span>
-                <Chevron />
+                <div className="drawer-head">
+                  <span className="drawer-brand-mark"><BrandMark size={26} /></span>
+                  <Wordmark className="drawer-wordmark" />
+                  <button
+                    type="button"
+                    className="drawer-close"
+                    aria-label="Fechar o menu"
+                    disabled={signingOut}
+                    onClick={closeMenu}
+                  >
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false">
+                      <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                  </button>
+                </div>
               </div>
 
-              <div className="drawer-brand" aria-hidden="true">
-                <span className="drawer-brand-mark"><BrandMark size={16} /></span>
-                <Wordmark />
-              </div>
+              <div className="drawer-divider" />
 
               <button
                 type="button"
-                className="drawer-item drawer-item-signout"
+                className="drawer-profile"
+                aria-label="Abrir o teu perfil"
                 disabled={signingOut}
-                onClick={handleSignOut}
+                onClick={goProfile}
               >
-                <span className="drawer-item-icon">
-                  {signingOut ? (
-                    <Spinner label="A sair…" />
-                  ) : (
-                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                      <path d="m16 17 5-5-5-5" />
-                      <path d="M21 12H9" />
-                    </svg>
-                  )}
+                {foto ? (
+                  <img className="drawer-avatar" src={foto} alt="A tua foto de perfil" />
+                ) : (
+                  <span className="drawer-avatar drawer-avatar-initials" aria-hidden="true">
+                    {iniciais || '?'}
+                  </span>
+                )}
+                <span className="drawer-who">
+                  <strong className="drawer-name">{nome}</strong>
+                  {email && <span className="drawer-email">{email}</span>}
                 </span>
-                <span className="drawer-item-label">{signingOut ? 'A sair…' : 'Sair'}</span>
                 <Chevron />
               </button>
-            </nav>
+
+              <div className="drawer-search">
+                <label
+                  className="drawer-search-box"
+                  onClick={() => {
+                    if (menuCollapsed) {
+                      setMenuCollapsed(false)
+                      window.setTimeout(() => searchRef.current?.focus(), 60)
+                    }
+                  }}
+                >
+                  <span className="drawer-search-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m20.5 20.5-4.6-4.6" />
+                    </svg>
+                  </span>
+                  <input
+                    ref={searchRef}
+                    type="search"
+                    value={menuSearch}
+                    onChange={(e) => setMenuSearch(e.target.value)}
+                    placeholder="PESQUISAR…"
+                    autoComplete="off"
+                    aria-label="Pesquisar no menu"
+                  />
+                </label>
+              </div>
+
+              <nav className="drawer-nav" aria-label="Menu do aplicativo">
+                {visibleSections.map((section) => (
+                  <div key={section.label} className="drawer-section">
+                    <div className="drawer-section-label">{section.label}</div>
+                    {section.entries.map((entry) =>
+                      entry.onClick ? (
+                        <button
+                          key={entry.id}
+                          type="button"
+                          className={`drawer-item${entry.active ? ' drawer-item-active' : ''}`}
+                          aria-current={entry.active ? 'page' : undefined}
+                          aria-label={entry.label}
+                          title={menuCollapsed ? entry.label : undefined}
+                          disabled={signingOut || entry.disabled}
+                          onClick={entry.onClick}
+                        >
+                          <span className={`drawer-item-icon${entry.ring ? ' drawer-item-icon-ring' : ''}`}>
+                            {entry.icon}
+                          </span>
+                          <span className="drawer-item-label">{entry.label}</span>
+                        </button>
+                      ) : (
+                        <div
+                          key={entry.id}
+                          className="drawer-item drawer-item-disabled"
+                          aria-disabled="true"
+                          aria-label={entry.label}
+                          title={menuCollapsed ? entry.label : undefined}
+                        >
+                          <span className={`drawer-item-icon${entry.ring ? ' drawer-item-icon-ring' : ''}`}>
+                            {entry.icon}
+                          </span>
+                          <span className="drawer-item-label">{entry.label}</span>
+                        </div>
+                      ),
+                    )}
+                  </div>
+                ))}
+                {visibleSections.length === 0 && (
+                  <p className="drawer-empty">Sem resultados para «{menuSearch.trim()}».</p>
+                )}
+              </nav>
+            </div>
           </aside>
         </div>
       )}
 
       {openingCalendar && <WaitingOverlay text="A abrir o calendário…" />}
       {openingGoals && <WaitingOverlay text="A abrir os objetivos…" />}
+      {openingMaps && <WaitingOverlay text="A abrir os mapas…" />}
       {signingOut && <WaitingOverlay text="A sair…" />}
     </div>
   )
@@ -418,6 +549,25 @@ function IconSettings() {
     <Icon>
       <circle cx="12" cy="12" r="3.2" />
       <path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" />
+    </Icon>
+  )
+}
+
+function IconMap() {
+  return (
+    <Icon>
+      <path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z" />
+      <path d="M9 4v14M15 6v14" />
+    </Icon>
+  )
+}
+
+function IconLogout() {
+  return (
+    <Icon>
+      <path d="M14 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7" />
+      <path d="m11 8.5 3.5 3.5-3.5 3.5" />
+      <path d="M14.5 12H21" />
     </Icon>
   )
 }

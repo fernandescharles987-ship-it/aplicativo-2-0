@@ -1,0 +1,196 @@
+import type { CalEvent } from './calendar'
+
+/**
+ * Aba Mapas (pedido de Fernandes, 2026-12-16): eventos do Calendário
+ * com local marcados no mapa, distância a partir da localização
+ * atual e «Como chegar». Só lê os eventos existentes — não altera
+ * dados nem regras de sincronização.
+ *
+ * Onde vive o local de um evento:
+ * - Eventos vindos do Google Calendar trazem `local` (campo location).
+ * - Eventos da app guardam o local nos detalhes, numa linha
+ *   «Local: …» (o editor do Calendário tem campo próprio para isso),
+ *   sem coluna nova na base de dados.
+ * - Eventos antigos com detalhes curtos numa só linha são tentados
+ *   como local (ex.: «EcoDrive, Casal de Cambra»); se a
+ *   geocodificação não encontrar, ficam honestamente «sem local
+ *   no mapa» — nunca se inventam coordenadas.
+ */
+
+export interface Coordenadas {
+  lat: number
+  lng: number
+}
+
+const LINHA_LOCAL = /^\s*local\s*:\s*(.+)$/im
+
+/** Local escrito nos detalhes («Local: …»), ou '' se não houver. */
+export function localDosDetalhes(detalhes: string): string {
+  const m = detalhes.match(LINHA_LOCAL)
+  return m ? m[1].trim() : ''
+}
+
+/** Detalhes sem a linha «Local: …» (para o editor mostrar à parte). */
+export function detalhesSemLocal(detalhes: string): string {
+  return detalhes.replace(LINHA_LOCAL, '').replace(/\n{3,}/g, '\n\n').trim()
+}
+
+/** Junta o local aos detalhes na linha «Local: …» (ou remove-a). */
+export function detalhesComLocal(detalhes: string, local: string): string {
+  const resto = detalhesSemLocal(detalhes)
+  const limpo = local.trim()
+  if (!limpo) return resto
+  return resto ? `Local: ${limpo}\n${resto}` : `Local: ${limpo}`
+}
+
+/**
+ * Local candidato de um evento para marcar no mapa, ou '' quando o
+ * evento não tem local identificável.
+ */
+export function localDoEvento(ev: CalEvent): string {
+  if (ev.local?.trim()) return ev.local.trim()
+  const dosDetalhes = localDosDetalhes(ev.detalhes)
+  if (dosDetalhes) return dosDetalhes
+  // Eventos antigos: detalhes curtos numa só linha costumam ser o
+  // sítio («EcoDrive, Casal de Cambra»). Notas longas não são local.
+  const texto = ev.detalhes.trim()
+  if (texto && !texto.includes('\n') && texto.length <= 90) return texto
+  return ''
+}
+
+/* ================= Distância (linha reta) ================= */
+
+const RAIO_TERRA_M = 6_371_000
+
+/** Distância em linha reta entre dois pontos, em metros (Haversine). */
+export function distanciaMetros(a: Coordenadas, b: Coordenadas): number {
+  const rad = (graus: number) => (graus * Math.PI) / 180
+  const dLat = rad(b.lat - a.lat)
+  const dLng = rad(b.lng - a.lng)
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2
+  return 2 * RAIO_TERRA_M * Math.asin(Math.min(1, Math.sqrt(h)))
+}
+
+/** «350 m», «1,2 km», «12 km» — formato pt-PT. */
+export function formatarDistancia(metros: number): string {
+  if (!Number.isFinite(metros) || metros < 0) return ''
+  if (metros < 1000) return `${Math.round(metros / 10) * 10} m`
+  const km = metros / 1000
+  const texto = km < 10 ? km.toFixed(1).replace('.', ',') : String(Math.round(km))
+  return `${texto} km`
+}
+
+/** Perto/longe em palavras simples, para ele perceber de relance. */
+export function rotuloProximidade(metros: number): string {
+  if (metros < 500) return 'muito perto'
+  if (metros < 2000) return 'perto'
+  if (metros < 10000) return 'a alguma distância'
+  return 'longe'
+}
+
+/* ================= «Como chegar» (navegação real) ================= */
+
+/** Direções no Apple Maps (app de mapas do iPhone). */
+export function urlAppleMaps(destino: Coordenadas, nome: string): string {
+  const params = new URLSearchParams({
+    daddr: `${destino.lat},${destino.lng}`,
+    q: nome,
+  })
+  return `https://maps.apple.com/?${params.toString()}`
+}
+
+/** Direções no Google Maps. */
+export function urlGoogleMaps(destino: Coordenadas): string {
+  const params = new URLSearchParams({
+    api: '1',
+    destination: `${destino.lat},${destino.lng}`,
+  })
+  return `https://www.google.com/maps/dir/?${params.toString()}`
+}
+
+/* ================= Geocodificação (Nominatim/OSM, com cache) ================= */
+
+const CACHE_KEY = 'aplicativo-2-0:mapas-geocodificacao'
+/** Nominatim pede no máximo 1 pedido/segundo: espaçamos os pedidos. */
+const INTERVALO_MS = 1100
+
+type CacheGeocodificacao = Record<string, Coordenadas | null>
+
+function lerCache(): CacheGeocodificacao {
+  try {
+    const raw = window.localStorage.getItem(CACHE_KEY)
+    const parsed = raw ? (JSON.parse(raw) as CacheGeocodificacao) : {}
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function gravarCache(cache: CacheGeocodificacao): void {
+  try {
+    window.localStorage.setItem(CACHE_KEY, JSON.stringify(cache))
+  } catch {
+    /* sem espaço/permissão: geocodifica outra vez na próxima abertura */
+  }
+}
+
+function chaveCache(local: string): string {
+  return local.trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
+let ultimoPedido = 0
+let fila: Promise<unknown> = Promise.resolve()
+
+/**
+ * Coordenadas de um local via Nominatim (OpenStreetMap), com cache
+ * local para não repetir pedidos. Devolve null quando o local não é
+ * encontrado — nunca inventa coordenadas. Erros de rede também dão
+ * null, mas não ficam em cache (tenta outra vez na próxima abertura).
+ */
+export function geocodificar(local: string): Promise<Coordenadas | null> {
+  const chave = chaveCache(local)
+  if (!chave) return Promise.resolve(null)
+  const cache = lerCache()
+  if (chave in cache) return Promise.resolve(cache[chave])
+
+  const tarefa = async (): Promise<Coordenadas | null> => {
+    const espera = ultimoPedido + INTERVALO_MS - Date.now()
+    if (espera > 0) await new Promise((r) => setTimeout(r, espera))
+    ultimoPedido = Date.now()
+    const params = new URLSearchParams({
+      q: local.trim(),
+      format: 'jsonv2',
+      limit: '1',
+      'accept-language': 'pt',
+    })
+    let resposta: Response
+    try {
+      resposta = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, {
+        headers: { Accept: 'application/json' },
+      })
+    } catch {
+      return null
+    }
+    if (!resposta.ok) return null
+    const dados = (await resposta.json().catch(() => [])) as {
+      lat?: string
+      lon?: string
+    }[]
+    const primeiro = Array.isArray(dados) ? dados[0] : undefined
+    const lat = Number(primeiro?.lat)
+    const lng = Number(primeiro?.lon)
+    const coords =
+      Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null
+    const atual = lerCache()
+    atual[chave] = coords
+    gravarCache(atual)
+    return coords
+  }
+
+  // Pedidos em fila, um de cada vez, respeitando o intervalo.
+  const resultado = fila.then(tarefa, tarefa)
+  fila = resultado.catch(() => null)
+  return resultado
+}

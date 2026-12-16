@@ -15,6 +15,7 @@ import {
   type CalTipo,
 } from '../lib/calendar'
 import { Spinner, WaitingOverlay, waitMinimum } from '../components/Loading'
+import { detalhesComLocal, detalhesSemLocal, localDosDetalhes } from '../lib/maps'
 import {
   COR_GOOGLE,
   GoogleApiError,
@@ -1568,7 +1569,8 @@ function EventEditor({
 }) {
   const [tipo, setTipo] = useState<CalTipo>(initial.tipo)
   const [titulo, setTitulo] = useState(initial.titulo)
-  const [detalhes, setDetalhes] = useState(initial.detalhes)
+  const [detalhes, setDetalhes] = useState(() => detalhesSemLocal(initial.detalhes))
+  const [local, setLocal] = useState(() => initial.local ?? localDosDetalhes(initial.detalhes))
   const [todoDia, setTodoDia] = useState(initial.todo_dia)
   const [dataIni, setDataIni] = useState(paraInputData(initial.data_inicio))
   const [horaIni, setHoraIni] = useState(paraInputHora(initial.data_inicio))
@@ -1626,7 +1628,7 @@ function EventEditor({
         ...initial,
       tipo,
       titulo: titulo.trim(),
-      detalhes: detalhes.trim(),
+      detalhes: detalhesComLocal(detalhes, local),
       data_inicio: inicio.toISOString(),
       data_fim: fim.toISOString(),
       todo_dia: tipo === 'aniversario' ? true : todoDia,
@@ -1754,11 +1756,23 @@ function EventEditor({
         </div>
 
         <label className="gcal-sheet-row gcal-sheet-details">
+          <span aria-hidden="true">📍</span>
+          <input
+            type="text"
+            value={local}
+            onChange={(e) => setLocal(e.target.value)}
+            placeholder="Local (aparece na aba Mapas)"
+            aria-label="Local"
+            autoComplete="off"
+          />
+        </label>
+
+        <label className="gcal-sheet-row gcal-sheet-details">
           <span aria-hidden="true">📝</span>
           <textarea
             value={detalhes}
             onChange={(e) => setDetalhes(e.target.value)}
-            placeholder="Detalhes (local, notas…)"
+            placeholder="Detalhes (notas…)"
             aria-label="Detalhes"
             rows={2}
           />

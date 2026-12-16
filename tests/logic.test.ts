@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { reconcile } from '../src/lib/syncMerge'
-import { feriadosDoAno, chaveDia } from '../src/lib/calendar'
+import { feriadosDoAno, chaveDia, type CalEvent } from '../src/lib/calendar'
+import {
+  distanciaMetros, formatarDistancia, rotuloProximidade,
+  localDoEvento, localDosDetalhes, detalhesComLocal, detalhesSemLocal,
+  urlAppleMaps, urlGoogleMaps,
+} from '../src/lib/maps'
 import {
   parseEur, formatEur, centsToInput, savedCents, spentCents, achievedCents,
   remainingCents, goalProgress, isConcluido, monthsToFinish, novoObjetivo,
@@ -154,5 +159,53 @@ check('feriados fixos e móveis', () => {
     assert.equal(parseActivityRecord(null), null)
   })
 }
+
+
+/* Mapas: local do evento, distância e como chegar */
+function evMapa(parcial: Partial<CalEvent>): CalEvent {
+  return {
+    id: 'x', tipo: 'evento', titulo: 'Aula', detalhes: '',
+    data_inicio: '2026-12-17T19:00:00Z', data_fim: '2026-12-17T20:00:00Z',
+    todo_dia: false, cor: '#fff', notificacao_minutos: null, concluida: false,
+    ...parcial,
+  }
+}
+check('local vem do campo do Google', () => {
+  assert.equal(localDoEvento(evMapa({ local: 'EcoDrive, Casal de Cambra' })), 'EcoDrive, Casal de Cambra')
+})
+check('local vem da linha Local: nos detalhes', () => {
+  assert.equal(localDosDetalhes('Local: Barreiro\nLevar luvas'), 'Barreiro')
+  assert.equal(localDoEvento(evMapa({ detalhes: 'Local: Barreiro\nLevar luvas' })), 'Barreiro')
+})
+check('detalhes curtos antigos são tentados como local; notas longas não', () => {
+  assert.equal(localDoEvento(evMapa({ detalhes: 'EcoDrive, Casal de Cambra' })), 'EcoDrive, Casal de Cambra')
+  assert.equal(localDoEvento(evMapa({ detalhes: 'a'.repeat(120) })), '')
+  assert.equal(localDoEvento(evMapa({ detalhes: '' })), '')
+})
+check('guardar local nos detalhes sem perder notas', () => {
+  const d = detalhesComLocal('Levar luvas', 'Barreiro')
+  assert.equal(d, 'Local: Barreiro\nLevar luvas')
+  assert.equal(detalhesSemLocal(d), 'Levar luvas')
+  assert.equal(detalhesComLocal(d, ''), 'Levar luvas')
+})
+check('distância em linha reta e formato pt-PT', () => {
+  const canecas = { lat: 38.8019, lng: -9.2306 }
+  const lisboa = { lat: 38.7223, lng: -9.1393 }
+  const d = distanciaMetros(canecas, lisboa)
+  assert.ok(d > 10000 && d < 14000, `distância inesperada: ${d}`)
+  assert.equal(distanciaMetros(canecas, canecas), 0)
+  assert.equal(formatarDistancia(350), '350 m')
+  assert.equal(formatarDistancia(1234), '1,2 km')
+  assert.equal(formatarDistancia(12345), '12 km')
+  assert.equal(rotuloProximidade(300), 'muito perto')
+  assert.equal(rotuloProximidade(1500), 'perto')
+  assert.equal(rotuloProximidade(20000), 'longe')
+})
+check('como chegar aponta para o destino', () => {
+  const destino = { lat: 38.8, lng: -9.23 }
+  assert.ok(urlAppleMaps(destino, 'EcoDrive').includes('maps.apple.com'))
+  assert.ok(decodeURIComponent(urlAppleMaps(destino, 'EcoDrive')).includes('38.8,-9.23'))
+  assert.ok(decodeURIComponent(urlGoogleMaps(destino)).includes('38.8,-9.23'))
+})
 
 console.log(`\n${passed} testes passaram.`)

@@ -1,4 +1,5 @@
 import { chaveDia, type CalEvent } from './calendar'
+import { localDosDetalhes } from './maps'
 
 /**
  * Ligação ao Google Calendar de CADA utilizador (multiutilizador).
@@ -472,6 +473,7 @@ function googleToCalEvent(g: GoogleEventResource): CalEvent | null {
     tipo: 'evento',
     titulo: g.summary?.trim() || '(sem título)',
     detalhes,
+    local: g.location?.trim() || undefined,
     data_inicio: inicio.toISOString(),
     data_fim: (fim > inicio ? fim : new Date(inicio.getTime() + 24 * 60 * 60 * 1000)).toISOString(),
     todo_dia: todoDia,
@@ -526,6 +528,7 @@ function calEventToGoogle(ev: CalEvent): Record<string, unknown> {
   const body: Record<string, unknown> = {
     summary: ev.tipo === 'aniversario' ? `🎂 ${ev.titulo}` : ev.titulo,
     description: ev.detalhes || undefined,
+    location: ev.local?.trim() || localDosDetalhes(ev.detalhes) || undefined,
   }
   if (ev.todo_dia || ev.tipo === 'aniversario') {
     // No Google, o fim de todo o dia é exclusivo (dia seguinte).
