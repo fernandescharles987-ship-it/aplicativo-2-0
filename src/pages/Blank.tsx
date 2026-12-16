@@ -38,15 +38,6 @@ interface DrawerSection {
   entries: DrawerEntry[]
 }
 
-/** Pesquisa do menu sem acentos nem maiúsculas («calendario» encontra «Calendário»). */
-function normalizar(texto: string): string {
-  return texto
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim()
-}
-
 /**
  * Opções visíveis no menu, como na referência. Por agora ainda não têm
  * aba/página: ficam presentes mas não clicáveis. «Início» navega para a
@@ -70,8 +61,6 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
   const [menuMounted, setMenuMounted] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuCollapsed, setMenuCollapsed] = useState(false)
-  const [menuSearch, setMenuSearch] = useState('')
-  const searchRef = useRef<HTMLInputElement | null>(null)
   const [signingOut, setSigningOut] = useState(false)
   const [openingCalendar, setOpeningCalendar] = useState(false)
   const [openingGoals, setOpeningGoals] = useState(false)
@@ -91,7 +80,6 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
 
   function openMenu() {
     if (closeTimer.current) window.clearTimeout(closeTimer.current)
-    setMenuSearch('')
     setMenuMounted(true)
     // Dois frames para o navegador aplicar o estado inicial (fechado)
     // antes de deslizar para aberto.
@@ -171,7 +159,7 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
 
   // Menu lateral estilo vídeo (vidro escuro, recolhível): itens reais
   // do 2.0 agrupados em secções; os sem aba continuam visíveis e
-  // não clicáveis. A pesquisa filtra só os itens do menu.
+  // não clicáveis.
   const drawerSections: DrawerSection[] = [
     {
       label: 'Menu',
@@ -216,15 +204,6 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
       ],
     },
   ]
-  const query = normalizar(menuSearch)
-  const visibleSections = drawerSections
-    .map((section) => ({
-      ...section,
-      entries: section.entries.filter(
-        (entry) => !query || normalizar(entry.label).includes(query),
-      ),
-    }))
-    .filter((section) => section.entries.length > 0)
 
   if (view === 'profile') {
     return (
@@ -366,37 +345,9 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
                 <Chevron />
               </button>
 
-              <div className="drawer-search">
-                <label
-                  className="drawer-search-box"
-                  onClick={() => {
-                    if (menuCollapsed) {
-                      setMenuCollapsed(false)
-                      window.setTimeout(() => searchRef.current?.focus(), 60)
-                    }
-                  }}
-                >
-                  <span className="drawer-search-icon" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                      strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-                      <circle cx="11" cy="11" r="7" />
-                      <path d="m20.5 20.5-4.6-4.6" />
-                    </svg>
-                  </span>
-                  <input
-                    ref={searchRef}
-                    type="search"
-                    value={menuSearch}
-                    onChange={(e) => setMenuSearch(e.target.value)}
-                    placeholder="PESQUISAR…"
-                    autoComplete="off"
-                    aria-label="Pesquisar no menu"
-                  />
-                </label>
-              </div>
 
               <nav className="drawer-nav" aria-label="Menu do aplicativo">
-                {visibleSections.map((section) => (
+                {drawerSections.map((section) => (
                   <div key={section.label} className="drawer-section">
                     <div className="drawer-section-label">{section.label}</div>
                     {section.entries.map((entry) =>
@@ -433,9 +384,6 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
                     )}
                   </div>
                 ))}
-                {visibleSections.length === 0 && (
-                  <p className="drawer-empty">Sem resultados para «{menuSearch.trim()}».</p>
-                )}
               </nav>
             </div>
           </aside>
