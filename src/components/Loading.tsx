@@ -56,16 +56,16 @@ export function WaitingOverlay({ text }: { text: string }) {
 export function BrandMark({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true" focusable="false">
-      <rect width="64" height="64" rx="16" fill="#101318" />
+      <rect width="64" height="64" rx="16" fill="#102018" />
       <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" stroke="rgba(245,247,250,.16)" strokeWidth="1.5" />
       <path
         d="M20 50V14h17a9.5 9.5 0 0 1 0 19H20"
-        stroke="#f5f7fa"
+        stroke="#f2f6f1"
         strokeWidth="7.6"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path d="M20 40h17" stroke="#2f6fd0" strokeWidth="6.8" strokeLinecap="round" />
+      <path d="M20 40h17" stroke="#8fc7a8" strokeWidth="6.8" strokeLinecap="round" />
       <circle cx="48" cy="48" r="4.6" fill="#e50914" />
     </svg>
   )
