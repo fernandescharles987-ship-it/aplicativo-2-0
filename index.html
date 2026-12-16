@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0f1713" />
+    <meta name="theme-color" content="#161412" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="apple-touch-icon" href="favicon.svg" />
     <meta name="description" content="Finanças Pessoais 2.0 (teste) — organiza o teu dinheiro." />
@@ -16,13 +16,13 @@
     <title>Finanças Pessoais 2.0 (teste)</title>
     <style>
       /* Splash imediato: nunca tela branca enquanto o JavaScript carrega */
-      html,body{margin:0;background:#f4f6f9}
-      #splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#17202b;font-family:system-ui,-apple-system,sans-serif;background:#f4f6f9}
+      html,body{margin:0;background:#161412}
+      #splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#f6f1e8;font-family:system-ui,-apple-system,sans-serif;background:#161412}
       #splash .mark{display:flex;align-items:center;justify-content:center}
       #splash .name{font-size:1.08rem;font-weight:650;letter-spacing:-.015em}
-      #splash .bar{width:120px;height:5px;border-radius:999px;background:rgba(23,32,43,.12);overflow:hidden}
-      #splash .bar span{display:block;height:100%;width:40%;border-radius:999px;background:#2f6fd0;animation:slide 1.1s ease-in-out infinite}
-      #splash .text{font-size:.86rem;color:#5b6a79}50%{transform:scale(1.05);opacity:.9}}
+      #splash .bar{width:120px;height:5px;border-radius:999px;background:rgba(238,228,210,.14);overflow:hidden}
+      #splash .bar span{display:block;height:100%;width:40%;border-radius:999px;background:#c8b28a;animation:slide 1.1s ease-in-out infinite}
+      #splash .text{font-size:.86rem;color:#b8aea0}50%{transform:scale(1.05);opacity:.9}}
       @keyframes slide{0%{transform:translateX(-110%)}100%{transform:translateX(340%)}}
       @media (prefers-reduced-motion:reduce){#splash .bar span{animation:none}}
     </style>
@@ -31,7 +31,7 @@
     <div id="root">
       <div id="splash" role="status" aria-label="A carregar">
         <div class="mark">
-          <svg width="56" height="56" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#101318"/><rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" stroke="rgba(245,247,250,.16)" stroke-width="1.5"/><path d="M20 50V14h17a9.5 9.5 0 0 1 0 19H20" stroke="#f5f7fa" stroke-width="7.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 40h17" stroke="#2f6fd0" stroke-width="6.8" stroke-linecap="round"/><circle cx="48" cy="48" r="4.6" fill="#e50914"/></svg>
+          <svg width="56" height="56" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#1d1913"/><rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" stroke="rgba(245,247,250,.16)" stroke-width="1.5"/><path d="M20 50V14h17a9.5 9.5 0 0 1 0 19H20" stroke="#f6f1e8" stroke-width="7.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 40h17" stroke="#c8b28a" stroke-width="6.8" stroke-linecap="round"/><circle cx="48" cy="48" r="4.6" fill="#e50914"/></svg>
         </div>
         <div class="name">Finanças Pessoais</div>
         <div class="bar"><span></span></div>
