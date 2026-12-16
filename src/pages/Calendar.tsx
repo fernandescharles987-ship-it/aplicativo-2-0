@@ -63,6 +63,9 @@ interface Props {
   profile: ProfileData
   onOpenMenu: () => void
   onOpenProfile: () => void
+  /** Pedido da página inicial: abrir já o editor de novo evento. */
+  abrirNovoEvento?: boolean
+  onPedidoConsumido?: () => void
 }
 
 function mesmoDia(a: Date, b: Date): boolean {
@@ -147,7 +150,14 @@ function lerFiltros(): Filtros {
  * botão + com Evento/Tarefa/Aniversário, feriados de Portugal e
  * persistência real (Supabase, com fallback local honesto).
  */
-export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile }: Props) {
+export default function CalendarPage({
+  user,
+  profile,
+  onOpenMenu,
+  onOpenProfile,
+  abrirNovoEvento,
+  onPedidoConsumido,
+}: Props) {
   const hoje = useMemo(() => inicioDia(new Date()), [])
   const [view, setView] = useState<View>('mes')
   const [cursor, setCursor] = useState<Date>(hoje)
@@ -816,6 +826,15 @@ export default function CalendarPage({ user, profile, onOpenMenu, onOpenProfile 
     setEvents(res.events)
     setLocalOnly(res.localOnly)
   }
+
+  // «Novo evento» da página inicial: abre o editor uma vez e
+  // consome o pedido (voltar ao Calendário pelo menu não reabre).
+  useEffect(() => {
+    if (!abrirNovoEvento) return
+    novoEvento('evento')
+    onPedidoConsumido?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abrirNovoEvento])
 
   const tituloCabecalho =
     view === 'mes' || view === 'agenda'

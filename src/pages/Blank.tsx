@@ -65,6 +65,10 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
   const [signingOut, setSigningOut] = useState(false)
   const [openingCalendar, setOpeningCalendar] = useState(false)
   const [openingGoals, setOpeningGoals] = useState(false)
+  // Pedidos da página inicial: abrir a aba já com o editor de novo
+  // evento / criação de objetivo. Consumidos uma vez pela aba.
+  const [pedidoNovoEvento, setPedidoNovoEvento] = useState(false)
+  const [pedidoNovoObjetivo, setPedidoNovoObjetivo] = useState(false)
   const [openingMaps, setOpeningMaps] = useState(false)
   const [error, setError] = useState('')
   const closeTimer = useRef<number | null>(null)
@@ -253,13 +257,28 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
         <HomePage
           user={user}
           nome={nome}
-          onOpenCalendar={goCalendar}
-          onOpenGoals={goGoals}
-          onOpenMaps={goMaps}
+          onOpenCalendar={() => void goCalendar()}
+          onOpenGoals={() => void goGoals()}
+          onOpenMaps={() => void goMaps()}
+          onNovoEvento={() => {
+            setPedidoNovoEvento(true)
+            void goCalendar()
+          }}
+          onNovoObjetivo={() => {
+            setPedidoNovoObjetivo(true)
+            void goGoals()
+          }}
         />
       )}
 
-      {view === 'goals' && <GoalsPage user={user} onOpenMenu={openMenu} />}
+      {view === 'goals' && (
+        <GoalsPage
+          user={user}
+          onOpenMenu={openMenu}
+          abrirCriacao={pedidoNovoObjetivo}
+          onPedidoConsumido={() => setPedidoNovoObjetivo(false)}
+        />
+      )}
 
       {view === 'maps' && (
         <Suspense fallback={<WaitingOverlay text="A abrir os mapas…" />}>
@@ -273,6 +292,8 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
           profile={profile}
           onOpenMenu={openMenu}
           onOpenProfile={() => setView('profile')}
+          abrirNovoEvento={pedidoNovoEvento}
+          onPedidoConsumido={() => setPedidoNovoEvento(false)}
         />
       )}
 

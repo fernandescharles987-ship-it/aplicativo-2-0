@@ -52,6 +52,9 @@ import {
 interface Props {
   user: User
   onOpenMenu: () => void
+  /** Pedido da página inicial: abrir já a criação de objetivo. */
+  abrirCriacao?: boolean
+  onPedidoConsumido?: () => void
 }
 
 type Tab = 'geral' | 'planeamento' | 'etapas' | 'movimentos' | 'estatisticas' | 'notas'
@@ -114,7 +117,7 @@ function download(nome: string, conteudo: string, tipo: string) {
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 
-export default function GoalsPage({ user, onOpenMenu }: Props) {
+export default function GoalsPage({ user, onOpenMenu, abrirCriacao, onPedidoConsumido }: Props) {
   const [state, setState] = useState<GoalsState | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('geral')
@@ -124,6 +127,15 @@ export default function GoalsPage({ user, onOpenMenu }: Props) {
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const [pesquisa, setPesquisa] = useState('')
   const [ordenar, setOrdenar] = useState<Ordenar>('prazo')
+
+  // «Novo objetivo» da página inicial: abre a criação uma vez e
+  // consome o pedido (voltar pelo menu não reabre).
+  useEffect(() => {
+    if (!abrirCriacao) return
+    setEditor({ goal: null })
+    onPedidoConsumido?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abrirCriacao])
 
   useEffect(() => {
     let active = true

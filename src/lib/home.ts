@@ -4,6 +4,9 @@ import {
   diasAte,
   goalStatus,
   isAtRisk,
+  neededPerPeriod,
+  remainingCents,
+  savedCents,
   type Goal,
   type GoalsState,
 } from './goals'
@@ -120,6 +123,172 @@ export function objetivosEmDestaque(
   return [...ativos]
     .sort((a, b) => risco(a) - risco(b) || prazo(a) - prazo(b) || a.nome.localeCompare(b.nome))
     .slice(0, limite)
+}
+
+/* ===== Ferramentas da home (2026-12-16): resumo, próximo evento,
+   tarefas de hoje, mini-calendário e totais dos objetivos.
+   Tudo calculado dos dados reais; nada inventado. ===== */
+
+/** Eventos (sem tarefas) de um dia, sem duplicado app/Google. */
+export function eventosSemTarefasDoDia(eventos: CalEvent[], dia: Date): CalEvent[] {
+  return eventosDoDia(eventos, dia).filter((ev) => ev.tipo !== 'tarefa')
+}
+
+/**
+ * Tarefas da app de um dia (por concluir primeiro, depois as
+ * concluídas, para dar para desfazer). Tarefas só existem na app:
+ * as do Google são eventos de só leitura e não entram.
+ */
+export function tarefasDoDia(eventos: CalEvent[], dia: Date): CalEvent[] {
+  return semDuplicadosParaMapa(eventos)
+    .filter((ev) => ev.tipo === 'tarefa' && ev.origem !== 'google' && eventoNoDiaHome(ev, dia))
+    .sort((a, b) => {
+      if (a.concluida !== b.concluida) return a.concluida ? 1 : -1
+      return a.data_inicio.localeCompare(b.data_inicio) || a.titulo.localeCompare(b.titulo)
+    })
+}
+
+export interface ResumoHome {
+  /** Eventos (sem tarefas) hoje. */
+  eventosHoje: number
+  /** Tarefas de hoje ainda por concluir. */
+  tarefasPorFazer: number
+  /** Eventos (sem tarefas concluídas) de hoje até daqui a 7 dias. */
+  proximos7Dias: number
+}
+
+/** Contagens reais para a faixa de resumo da home. */
+export function resumoHome(eventos: CalEvent[], agora: Date): ResumoHome {
+  const hoje = inicioDia(agora)
+  const limpos = semDuplicadosParaMapa(eventos).filter(
+    (ev) => !(ev.tipo === 'tarefa' && ev.concluida),
+  )
+  let proximos7Dias = 0
+  for (let i = 0; i <= 7; i++) {
+    const dia = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + i)
+    proximos7Dias += limpos.filter((ev) => ev.tipo !== 'tarefa' && eventoNoDiaHome(ev, dia)).length
+  }
+  return {
+    eventosHoje: eventosSemTarefasDoDia(eventos, agora).length,
+    tarefasPorFazer: tarefasDoDia(eventos, agora).filter((ev) => !ev.concluida).length,
+    proximos7Dias,
+  }
+}
+
+export interface ProximoEvento {
+  ev: CalEvent
+  inicio: Date
+  /** true quando já começou e ainda não acabou. */
+  aDecorrer: boolean
+}
+
+/**
+ * Próximo compromisso com hora (evento ou tarefa por concluir) que
+ * ainda não acabou — a decorrer conta. Todo o dia/aniversários não
+ * têm contagem, por isso ficam fora. null sem nada à frente.
+ */
+export function proximoEvento(eventos: CalEvent[], agora: Date): ProximoEvento | null {
+  const candidatos = semDuplicadosParaMapa(eventos)
+    .filter(
+      (ev) =>
+        !ev.todo_dia &&
+        ev.tipo !== 'aniversario' &&
+        !(ev.tipo === 'tarefa' && ev.concluida) &&
+        new Date(ev.data_fim).getTime() > agora.getTime(),
+    )
+    .sort((a, b) => a.data_inicio.localeCompare(b.data_inicio))
+  const ev = candidatos[0]
+  if (!ev) return null
+  const inicio = new Date(ev.data_inicio)
+  return { ev, inicio, aDecorrer: inicio.getTime() <= agora.getTime() }
+}
+
+/** «daqui a 25 min», «daqui a 2h 30min», «daqui a 3 dias», «agora». */
+export function rotuloContagem(inicio: Date, agora: Date): string {
+  const diffMs = inicio.getTime() - agora.getTime()
+  if (diffMs <= 60_000) return 'agora'
+  const minutos = Math.round(diffMs / 60_000)
+  if (minutos < 60) return minutos === 1 ? 'daqui a 1 min' : `daqui a ${minutos} min`
+  const horas = Math.floor(minutos / 60)
+  const resto = minutos % 60
+  if (horas < 24) return resto === 0 ? `daqui a ${horas}h` : `daqui a ${horas}h ${resto}min`
+  const dias = Math.round(horas / 24)
+  return dias === 1 ? 'daqui a 1 dia' : `daqui a ${dias} dias`
+}
+
+export interface DiaMiniCalendario {
+  data: Date
+  noMes: boolean
+  hoje: boolean
+  /** Nº de eventos/tarefas por concluir nesse dia (sem duplicados). */
+  nEventos: number
+}
+
+/**
+ * Grelha do mês atual (semanas a começar à segunda, como em
+ * Portugal), com os dias com eventos marcados. Só dias do mês
+ * têm contagem; os de fora são preenchimento da grelha.
+ */
+export function miniCalendario(eventos: CalEvent[], agora: Date): DiaMiniCalendario[] {
+  const ano = agora.getFullYear()
+  const mes = agora.getMonth()
+  const primeiro = new Date(ano, mes, 1)
+  // getDay(): 0=domingo. Recuar até à segunda-feira da 1.ª semana.
+  const recuo = (primeiro.getDay() + 6) % 7
+  const inicio = new Date(ano, mes, 1 - recuo)
+  const diasNoMes = new Date(ano, mes + 1, 0).getDate()
+  const totalCelulas = Math.ceil((recuo + diasNoMes) / 7) * 7
+  const limpos = semDuplicadosParaMapa(eventos).filter(
+    (ev) => !(ev.tipo === 'tarefa' && ev.concluida),
+  )
+  const hoje = inicioDia(agora)
+  const celulas: DiaMiniCalendario[] = []
+  for (let i = 0; i < totalCelulas; i++) {
+    const data = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + i)
+    const noMes = data.getMonth() === mes
+    celulas.push({
+      data,
+      noMes,
+      hoje: data.getTime() === hoje.getTime(),
+      nEventos: noMes ? limpos.filter((ev) => eventoNoDiaHome(ev, data)).length : 0,
+    })
+  }
+  return celulas
+}
+
+export interface ResumoObjetivosHome {
+  /** Objetivos ativos (com ou sem meta financeira). */
+  ativos: number
+  /** Reserva atual somada dos ativos com meta financeira. */
+  totalGuardadoCents: number
+  /** Quanto falta somado para as metas dos ativos. */
+  totalFaltaCents: number
+  /** Objetivo mais urgente com meta por atingir (risco/prazo). */
+  urgente: Goal | null
+  /** Poupança necessária do urgente, pelo cálculo do planeamento. */
+  necessario: { mensalCents: number; semanalCents: number } | null
+}
+
+/** Totais reais dos objetivos ativos para o painel da home. */
+export function resumoObjetivosHome(state: GoalsState, agora = new Date()): ResumoObjetivosHome {
+  const ativos = state.goals.filter(
+    (g) => goalStatus(g, state.movements, state.phases) === 'ativo',
+  )
+  const comMeta = ativos.filter((g) => g.valor_alvo_cents > 0)
+  const urgente =
+    objetivosEmDestaque(state, agora, ativos.length).find(
+      (g) => g.valor_alvo_cents > 0 && remainingCents(g, state.movements) > 0,
+    ) ?? null
+  const necessario = urgente ? neededPerPeriod(urgente, state.movements, agora) : null
+  return {
+    ativos: ativos.length,
+    totalGuardadoCents: comMeta.reduce((s, g) => s + savedCents(g.id, state.movements), 0),
+    totalFaltaCents: comMeta.reduce((s, g) => s + remainingCents(g, state.movements), 0),
+    urgente,
+    necessario: necessario
+      ? { mensalCents: necessario.mensalCents, semanalCents: necessario.semanalCents }
+      : null,
+  }
 }
 
 /** Rótulo curto do prazo de um objetivo, ou '' sem data-limite. */

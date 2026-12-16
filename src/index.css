@@ -1212,21 +1212,80 @@ textarea:focus-visible,[tabindex]:focus-visible{
 }
 .maps-sem-local span{color:var(--muted)}
 
-/* ===== Página inicial (modelo, 2026-12-16): saudação, hoje,
-   objetivos em destaque e próximos dias, com dados reais.
-   Paleta simples atual; escala dos objetos como no resto. ===== */
+/* ===== Página inicial com ferramentas (2026-12-16): painel do
+   dia com contagem, ações rápidas, resumo, hoje em linha do
+   tempo, tarefas com caixa, objetivos com totais, mini-calendário
+   e atalhos. Paleta simples atual; faixa vermelha a ecoar o menu
+   lateral. Mobile-first, sem scroll horizontal. ===== */
 .home{
   width:100%;max-width:560px;margin:0 auto;
   padding:calc(66px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
   display:flex;flex-direction:column;gap:14px;
 }
-.home-head{padding:2px 2px 0}
+.home-hero{
+  position:relative;overflow:hidden;
+  background:linear-gradient(150deg,rgba(38,43,51,.92),rgba(23,26,32,.96));
+  border:1px solid var(--line);border-radius:20px;
+  padding:18px 18px 14px 22px;
+}
+.home-hero::before{
+  content:"";position:absolute;left:0;top:0;bottom:0;width:5px;
+  background:#e50914;
+}
 .home-date{margin:0;color:var(--muted);font-size:0.86rem;font-weight:600}
 .home-greeting{margin:4px 0 0;font-size:1.55rem;font-weight:700;letter-spacing:-.02em}
+.home-hero-next{margin:14px 0 2px;color:var(--muted);font-size:0.94rem}
+.home-hero-label{
+  display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+  color:var(--muted);font-size:0.8rem;font-weight:700;
+  letter-spacing:.08em;text-transform:uppercase;
+}
+.home-hero-count{
+  color:#fff;background:#e50914;border-radius:999px;
+  padding:3px 10px;font-size:0.8rem;letter-spacing:0;text-transform:none;
+}
+.home-hero-event{
+  width:100%;border:0;background:transparent;color:inherit;cursor:pointer;
+  font:inherit;text-align:left;display:flex;align-items:center;gap:11px;
+  padding:10px 0 4px;min-height:52px;
+}
+.home-hero-event:active{opacity:.75}
 .home-note{
   margin:0;padding:11px 13px;border-radius:12px;font-size:0.88rem;
   background:rgba(229,72,77,.14);border:1px solid rgba(229,72,77,.45);color:#ffd9da;
 }
+.home-note-info{
+  background:rgba(110,168,254,.12);border-color:rgba(110,168,254,.4);color:var(--accent-light);
+}
+.home-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.home-action{
+  border:1px solid var(--line);background:var(--surface);color:var(--text);
+  border-radius:16px;cursor:pointer;font:inherit;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  padding:14px 4px 12px;min-height:82px;
+  font-size:0.8rem;font-weight:650;line-height:1.2;text-align:center;
+}
+.home-action:active{opacity:.75}
+.home-action:disabled{opacity:.6;cursor:wait}
+.home-action-main{background:var(--accent);border-color:transparent;color:#0d1f3c}
+.home-action-on{border-color:rgba(249,171,0,.55)}
+.home-action-icon{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:38px;height:38px;border-radius:50%;
+  background:rgba(220,228,238,.09);color:var(--accent-light);flex:0 0 auto;
+}
+.home-action-main .home-action-icon{background:rgba(13,31,60,.14);color:#0d1f3c}
+.home-action-g{font-weight:800;font-size:1.05rem;color:#f9ab00}
+.home-stats{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:10px;
+}
+.home-stat{
+  background:var(--surface);border:1px solid var(--line);border-radius:16px;
+  padding:12px 8px;text-align:center;
+  display:flex;flex-direction:column;gap:2px;
+}
+.home-stat strong{font-size:1.45rem;font-weight:750;letter-spacing:-.02em}
+.home-stat span{color:var(--muted);font-size:0.78rem;font-weight:600;line-height:1.25}
 .home-card{
   background:var(--surface);border:1px solid var(--line);border-radius:16px;
   padding:15px 15px 9px;
@@ -1236,6 +1295,7 @@ textarea:focus-visible,[tabindex]:focus-visible{
   margin-bottom:6px;
 }
 .home-card-head h2{margin:0;font-size:1rem;font-weight:700;letter-spacing:-.01em}
+.home-card-count{color:var(--muted);font-size:0.86rem;font-weight:650}
 .home-link{
   border:0;background:transparent;color:var(--accent-light);cursor:pointer;
   font-size:0.86rem;font-weight:650;min-height:40px;padding:6px 2px;
@@ -1244,7 +1304,6 @@ textarea:focus-visible,[tabindex]:focus-visible{
 .home-list{list-style:none;margin:0;padding:0}
 .home-list>li{border-top:1px solid var(--line)}
 .home-list>li:first-child{border-top:0}
-.home-row-wrap{display:flex;flex-direction:column}
 .home-row{
   width:100%;border:0;background:transparent;color:inherit;cursor:pointer;
   font:inherit;text-align:left;display:flex;align-items:center;gap:11px;
@@ -1262,6 +1321,49 @@ textarea:focus-visible,[tabindex]:focus-visible{
   color:var(--text);font-size:0.86rem;font-weight:650;padding:8px 14px;
 }
 .home-map-btn:active{opacity:.75}
+.home-map-btn-plain{margin-left:0}
+.home-hero .home-map-btn{margin-left:15px}
+/* Hoje em linha do tempo: hora à esquerda, fio vertical */
+.home-timeline{list-style:none;margin:0;padding:0}
+.home-timeline>li{
+  display:flex;gap:12px;position:relative;
+  border-top:1px solid var(--line);
+}
+.home-timeline>li:first-child{border-top:0}
+.home-time{
+  flex:0 0 52px;padding:15px 0 0;text-align:right;
+  color:var(--muted);font-size:0.84rem;font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+.home-timeline-body{flex:1;min-width:0;display:flex;flex-direction:column}
+.home-timeline-body .home-map-btn{margin-left:15px}
+.home-past{opacity:.55}
+/* Tarefas de hoje */
+.home-task{display:flex;align-items:center;gap:12px;padding:9px 2px;min-height:52px}
+.home-check{
+  flex:0 0 auto;width:30px;height:30px;border-radius:50%;cursor:pointer;
+  border:2px solid rgba(220,228,238,.35);background:transparent;color:#fff;
+  font-size:0.95rem;font-weight:800;line-height:1;
+  display:flex;align-items:center;justify-content:center;
+}
+.home-check:active{opacity:.75}
+.home-check:disabled{opacity:.5;cursor:wait}
+.home-check-done{background:#22c55e;border-color:#22c55e}
+.home-task-done{text-decoration:line-through;color:var(--muted)}
+/* Objetivos: totais + urgente + destaque */
+.home-goals-totals{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:10px;
+  padding:8px 0 12px;border-bottom:1px solid var(--line);
+}
+.home-goals-totals>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.home-goals-totals span{color:var(--muted);font-size:0.78rem;font-weight:600}
+.home-goals-totals strong{font-size:1.08rem;font-weight:750;letter-spacing:-.01em;overflow-wrap:anywhere}
+.home-urgent{
+  width:100%;border:0;background:rgba(229,9,20,.09);color:inherit;cursor:pointer;
+  font:inherit;text-align:left;display:flex;align-items:center;gap:11px;
+  border-radius:12px;padding:12px;margin:12px 0 4px;min-height:52px;
+}
+.home-urgent:active{opacity:.75}
 .home-goal{
   width:100%;border:0;background:transparent;color:inherit;cursor:pointer;
   font:inherit;text-align:left;display:flex;flex-direction:column;gap:7px;
@@ -1276,9 +1378,47 @@ textarea:focus-visible,[tabindex]:focus-visible{
 }
 .home-progress>span{display:block;height:100%;border-radius:999px;background:var(--accent)}
 .home-risk{color:#ff9d9d;font-weight:650}
+/* Mini-calendário do mês */
+.home-mini-head{
+  display:grid;grid-template-columns:repeat(7,1fr);gap:4px;
+  color:var(--muted);font-size:0.74rem;font-weight:700;text-align:center;
+  padding:4px 0 6px;
+}
+.home-mini{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.home-mini-day{
+  position:relative;border:0;background:transparent;color:var(--text);
+  font:inherit;font-size:0.92rem;font-weight:600;cursor:pointer;
+  aspect-ratio:1;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  min-height:40px;
+}
+.home-mini-day:active{opacity:.75}
+.home-mini-out{color:rgba(169,178,189,.35);cursor:default}
+.home-mini-today{box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent-light)}
+.home-mini-sel{background:#e50914;color:#fff}
+.home-mini-dot{
+  position:absolute;bottom:5px;left:50%;transform:translateX(-50%);
+  width:5px;height:5px;border-radius:50%;background:var(--accent);
+}
+.home-mini-sel .home-mini-dot{background:#fff}
+.home-mini-label{
+  margin:12px 0 0;padding-top:11px;border-top:1px solid var(--line);
+  font-weight:700;font-size:0.94rem;
+}
+/* Atalhos para as abas */
+.home-shortcuts{display:flex;flex-direction:column;gap:10px}
+.home-shortcut{
+  width:100%;border:1px solid var(--line);background:var(--surface);color:inherit;
+  cursor:pointer;font:inherit;text-align:left;border-radius:16px;
+  display:flex;align-items:center;gap:13px;padding:13px 15px;min-height:66px;
+}
+.home-shortcut:active{opacity:.75}
 .home-skeletons{display:flex;flex-direction:column;gap:9px;padding:9px 0 13px}
 .home-skeletons span{
   display:block;height:34px;border-radius:10px;
   background:rgba(220,228,238,.09);animation:home-pulse 1.2s ease-in-out infinite;
 }
 @keyframes home-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .home-skeletons span{animation:none}
+}

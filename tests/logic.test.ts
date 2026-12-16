@@ -13,6 +13,8 @@ import {
 } from '../src/lib/goals'
 import {
   saudacao, eventosDoDia, proximosEventos, objetivosEmDestaque, rotuloPrazo,
+  tarefasDoDia, resumoHome, proximoEvento, rotuloContagem, miniCalendario,
+  resumoObjetivosHome,
 } from '../src/lib/home'
 
 let passed = 0
@@ -281,6 +283,81 @@ check('objetivos em destaque: só ativos, risco e prazo mais próximo primeiro',
   )
   assert.equal(rotuloPrazo(perto, agora), 'faltam 47 dias')
   assert.equal(rotuloPrazo(semPrazo, agora), '')
+})
+
+/* Página inicial com ferramentas: resumo, contagem, tarefas, mini-calendário, totais */
+check('resumo da home: eventos hoje, tarefas por fazer e próximos 7 dias', () => {
+  const agora = new Date(2026, 11, 16, 18)
+  const evs = [
+    evMapa({ id: 'hoje1', data_inicio: '2026-12-16T19:00:00', data_fim: '2026-12-16T20:00:00' }),
+    evMapa({ id: 'hoje1g', origem: 'google', data_inicio: '2026-12-16T19:00:00', data_fim: '2026-12-16T20:00:00', local: 'EcoDrive, Avenida de Lisboa 127, Casal de Cambra' }),
+    evMapa({ id: 't-aberta', tipo: 'tarefa', data_inicio: '2026-12-16T09:00:00', data_fim: '2026-12-16T10:00:00' }),
+    evMapa({ id: 't-feita', tipo: 'tarefa', concluida: true, data_inicio: '2026-12-16T08:00:00', data_fim: '2026-12-16T08:30:00' }),
+    evMapa({ id: 'd3', data_inicio: '2026-12-19T10:00:00', data_fim: '2026-12-19T11:00:00' }),
+    evMapa({ id: 'd9', data_inicio: '2026-12-25T10:00:00', data_fim: '2026-12-25T11:00:00' }),
+  ]
+  assert.deepEqual(resumoHome(evs, agora), {
+    eventosHoje: 1, tarefasPorFazer: 1, proximos7Dias: 2,
+  })
+  // Tarefas de hoje: por concluir primeiro, concluída fica para desfazer.
+  assert.deepEqual(tarefasDoDia(evs, agora).map((t) => t.id), ['t-aberta', 't-feita'])
+})
+check('próximo evento e contagem', () => {
+  const agora = new Date(2026, 11, 16, 18, 35)
+  const evs = [
+    evMapa({ id: 'passado', data_inicio: '2026-12-16T17:00:00', data_fim: '2026-12-16T18:00:00' }),
+    evMapa({ id: 'aula', data_inicio: '2026-12-16T19:00:00', data_fim: '2026-12-16T20:00:00' }),
+    evMapa({ id: 'amanha', data_inicio: '2026-12-17T19:00:00', data_fim: '2026-12-17T20:00:00' }),
+    evMapa({ id: 'dia-todo', todo_dia: true, data_inicio: '2026-12-16T00:00:00', data_fim: '2026-12-16T23:59:00' }),
+  ]
+  const prox = proximoEvento(evs, agora)
+  assert.equal(prox?.ev.id, 'aula')
+  assert.equal(prox?.aDecorrer, false)
+  assert.equal(rotuloContagem(prox!.inicio, agora), 'daqui a 25 min')
+  const aDecorrer = proximoEvento(evs, new Date(2026, 11, 16, 19, 30))
+  assert.equal(aDecorrer?.ev.id, 'aula')
+  assert.equal(aDecorrer?.aDecorrer, true)
+  assert.equal(proximoEvento([], agora), null)
+  assert.equal(rotuloContagem(new Date(2026, 11, 16, 21, 5), agora), 'daqui a 2h 30min')
+  assert.equal(rotuloContagem(new Date(2026, 11, 19, 18, 35), agora), 'daqui a 3 dias')
+})
+check('mini-calendário: mês atual, segunda primeiro, dias com eventos marcados', () => {
+  const agora = new Date(2026, 11, 16, 18) // quarta-feira, 16 dez 2026
+  const evs = [
+    evMapa({ id: 'aula', data_inicio: '2026-12-16T19:00:00', data_fim: '2026-12-16T20:00:00' }),
+    evMapa({ id: 'aula2', data_inicio: '2026-12-17T19:00:00', data_fim: '2026-12-17T20:00:00' }),
+    evMapa({ id: 'feita', tipo: 'tarefa', concluida: true, data_inicio: '2026-12-18T09:00:00', data_fim: '2026-12-18T10:00:00' }),
+  ]
+  const mini = miniCalendario(evs, agora)
+  assert.equal(mini.length % 7, 0)
+  assert.equal(mini[0].data.getDay(), 1) // começa à segunda
+  const dia16 = mini.find((c) => c.noMes && c.data.getDate() === 16)
+  assert.equal(dia16?.hoje, true)
+  assert.equal(dia16?.nEventos, 1)
+  assert.equal(mini.find((c) => c.noMes && c.data.getDate() === 17)?.nEventos, 1)
+  assert.equal(mini.find((c) => c.noMes && c.data.getDate() === 18)?.nEventos, 0)
+  assert.ok(mini.every((c) => c.noMes || c.nEventos === 0))
+})
+check('resumo de objetivos: totais reais e poupança necessária do urgente', () => {
+  const agora = new Date(2026, 11, 16)
+  const base = { localOnly: false, schemaPending: false, phases: [], photos: [] }
+  const carro = novoObjetivo({ id: 'carro', nome: 'Carro', valor_alvo_cents: 300000, data_alvo: '2027-02-28' })
+  const carta = novoObjetivo({ id: 'carta', nome: 'Carta', valor_alvo_cents: 68700, data_alvo: null })
+  const pausado = novoObjetivo({ id: 'p', nome: 'Pausado', valor_alvo_cents: 100000, estado: 'pausado' })
+  const movements: GoalMovement[] = [
+    { id: 'a', goal_id: 'carro', valor_cents: 100000, nota: '', created_at: '2026-12-01', tipo: 'deposito', autor: '', updated_at: '' },
+    { id: 'b', goal_id: 'carta', valor_cents: 36800, nota: '', created_at: '2026-12-01', tipo: 'deposito', autor: '', updated_at: '' },
+    { id: 'c', goal_id: 'p', valor_cents: 50000, nota: '', created_at: '2026-12-01', tipo: 'deposito', autor: '', updated_at: '' },
+  ]
+  const estado: GoalsState = { ...base, goals: [carta, pausado, carro], movements }
+  const r = resumoObjetivosHome(estado, agora)
+  assert.equal(r.ativos, 2)
+  assert.equal(r.totalGuardadoCents, 136800)
+  assert.equal(r.totalFaltaCents, 200000 + 31900)
+  assert.equal(r.urgente?.id, 'carro') // prazo mais próximo (e em risco)
+  assert.ok(r.necessario && r.necessario.mensalCents > 0 && r.necessario.semanalCents > 0)
+  // 2000 € em falta até 28 fev 2027 (~2,4 meses): mensal à volta de 830 €.
+  assert.ok(r.necessario!.mensalCents > 70000 && r.necessario!.mensalCents < 100000)
 })
 
 console.log(`\n${passed} testes passaram.`)
