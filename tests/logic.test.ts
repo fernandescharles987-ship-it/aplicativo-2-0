@@ -16,6 +16,7 @@ import {
   tarefasDoDia, resumoHome, proximoEvento, rotuloContagem, miniCalendario,
   resumoObjetivosHome,
 } from '../src/lib/home'
+import { membroDesde, metodoEntrada } from '../src/lib/profileSummary'
 
 let passed = 0
 function check(nome: string, fn: () => void) {
@@ -358,6 +359,26 @@ check('resumo de objetivos: totais reais e poupança necessária do urgente', ()
   assert.ok(r.necessario && r.necessario.mensalCents > 0 && r.necessario.semanalCents > 0)
   // 2000 € em falta até 28 fev 2027 (~2,4 meses): mensal à volta de 830 €.
   assert.ok(r.necessario!.mensalCents > 70000 && r.necessario!.mensalCents < 100000)
+})
+
+/* Perfil: método de entrada e membro desde sem inventar dados */
+check('perfil: método de entrada vem das identidades reais', () => {
+  assert.equal(metodoEntrada({ identities: [{ provider: 'google' }] }), 'Google')
+  assert.equal(metodoEntrada({ app_metadata: { provider: 'email' } }), 'Email e palavra-passe')
+  assert.equal(
+    metodoEntrada({
+      identities: [{ provider: 'email' }, { provider: 'google' }],
+      app_metadata: { providers: ['email', 'google'] },
+    }),
+    'Google e email',
+  )
+  assert.equal(metodoEntrada({}), null)
+  assert.equal(metodoEntrada({ app_metadata: { provider: 'desconhecido' } }), null)
+})
+check('perfil: membro desde só com data válida da conta', () => {
+  assert.equal(membroDesde({ created_at: '2026-12-13T10:00:00Z' })?.toISOString(), '2026-12-13T10:00:00.000Z')
+  assert.equal(membroDesde({ created_at: 'não é data' }), null)
+  assert.equal(membroDesde({}), null)
 })
 
 console.log(`\n${passed} testes passaram.`)

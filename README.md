@@ -53,12 +53,15 @@ npm run preview   # http://localhost:4174
   sincroniza na entrada seguinte à execução.
 - Depois do perfil: **página em branco com botão de menu**.
   O menu lateral, no estilo do vídeo que Fernandes mandou em
-  2026-12-16 (cartão de vidro escuro com blur, cantos muito
-  arredondados, botão circular branco a sobressair da borda
-  para expandir/recolher — recolhido fica só ícones —, item
-  ativo em faixa vermelha sólida de largura total, secções
-  Menu/Finanças/Geral e pesquisa que filtra os itens), mostra
-  o perfil clicável («O teu perfil», editável), Início,
+  2026-12-16 (cartão de vidro claro com blur, cantos muito
+  arredondados, só o botão circular branco a sobressair da
+  borda para expandir/recolher — sem X; recolhido fica só
+  ícones —, item ativo em faixa vermelha sólida de largura
+  total e secções Menu/Finanças/Geral), mostra
+  o perfil clicável («O teu perfil» completo e editável:
+  cabeçalho com foto/nome/email/membro desde, resumo real de
+  objetivos/eventos/Google Calendar, dados pessoais, conta e
+  sessão de 10 minutos com sair), Início,
   Calendário, Objetivos e Mapas clicáveis e os restantes
   itens visíveis ainda sem aba; «Sair» no fundo.
 - **Aba Mapas** (pedida por Fernandes em 2026-12-16): eventos
@@ -355,12 +358,13 @@ Calendar, sessão) não são dados da conta e ficam locais.
   funcionais, barra de abas, centro de comando, pesquisa global,
   boas-vindas guiadas, Ajuda/FAQ, Privacidade/Termos, Sobre,
   toasts e PWA). Visual contido, superfícies planas e
-  hairlines; paleta simples pedida por Fernandes em 2026-12-15
-  («Troca. Faz conjunto de cores simples»): cinzento escuro
-  neutro (#121418), superfícies discretas, texto quase branco
-  e um só acento azul calmo (#6ea8fe) — botões principais,
-  progresso, ligações e estados ativos em azul calmo com texto
-  escuro; feriados verde-água, Google
+  hairlines; tema claro pedido por Fernandes em 2026-12-16
+  («Deixe a cor principal do site claro»): fundo claro neutro
+  (#f4f6f9), superfícies brancas, texto escuro legível e um só
+  acento azul calmo (#2f6fd0) em todo o site — login, primeiros
+  dados, home (zona de destaque azul-clara e pílula branca),
+  menu, perfil, Calendário, Objetivos, Mapas, splash e
+  favicon; feriados verde-água, Google
   laranja, erros vermelhos
   e sucesso verde mantêm-se distinguíveis; logotipo FP
   desenhado por nós (refeito a pedido de Fernandes em

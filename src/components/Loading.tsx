@@ -65,7 +65,7 @@ export function BrandMark({ size = 22 }: { size?: number }) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path d="M20 40h17" stroke="#6ea8fe" strokeWidth="6.8" strokeLinecap="round" />
+      <path d="M20 40h17" stroke="#2f6fd0" strokeWidth="6.8" strokeLinecap="round" />
       <circle cx="48" cy="48" r="4.6" fill="#e50914" />
     </svg>
   )
