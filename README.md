@@ -362,8 +362,12 @@ Calendar, sessão) não são dados da conta e ficam locais.
   progresso, ligações e estados ativos em azul calmo com texto
   escuro; feriados verde-água, Google
   laranja, erros vermelhos
-  e sucesso verde mantêm-se distinguíveis; marca
-  «f» desenhada por nós; tipografia do sistema com números
+  e sucesso verde mantêm-se distinguíveis; logotipo FP
+  desenhado por nós (refeito a pedido de Fernandes em
+  2026-12-16: haste/curva do P e traço azul do F, ponto
+  vermelho de objetivo, em placa escura de cantos
+  arredondados; login, menu, home, splash e favicon);
+  tipografia do sistema com números
   tabulares; um só ficheiro de estilos, sem camadas de
   identidade empilhadas. Âmbito daqui para a frente: só visual e
   estruturação do que já existe, passo a passo, sem ecrãs novos

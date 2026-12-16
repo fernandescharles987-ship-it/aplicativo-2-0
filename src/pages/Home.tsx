@@ -20,6 +20,7 @@ import {
   type GoalsState,
 } from '../lib/goals'
 import { localDoEvento } from '../lib/maps'
+import { BrandMark } from '../components/Loading'
 import {
   eventosSemTarefasDoDia,
   miniCalendario,
@@ -342,7 +343,7 @@ export default function HomePage({
       </header>
 
       {/* Cartão bege do objetivo mais urgente, a atravessar a
-          fronteira preto/branco (marca própria «f») */}
+          fronteira preto/branco (logotipo FP próprio) */}
       <button
         type="button"
         className="home-bankcard"
@@ -350,7 +351,7 @@ export default function HomePage({
       >
         <span className="home-bankcard-top">
           <span className="home-bankcard-brand">
-            <span className="home-bankcard-mark" aria-hidden="true">f</span>
+            <span className="home-bankcard-mark" aria-hidden="true"><BrandMark size={24} /></span>
             Finanças Pessoais
           </span>
           <svg

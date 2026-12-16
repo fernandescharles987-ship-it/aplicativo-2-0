@@ -337,7 +337,7 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
                   <span className="drawer-dot-g" />
                 </div>
                 <div className="drawer-head">
-                  <span className="drawer-brand-mark"><BrandMark size={26} /></span>
+                  <span className="drawer-brand-mark"><BrandMark size={30} /></span>
                   <Wordmark className="drawer-wordmark" />
                   <button
                     type="button"

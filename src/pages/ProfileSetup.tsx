@@ -168,7 +168,7 @@ export default function ProfileSetupPage({ user, initial, onDone, variant = 'set
           </button>
         )}
         <div className="auth-brand">
-          <span className="auth-brand-mark"><BrandMark size={22} /></span>
+          <span className="auth-brand-mark"><BrandMark size={26} /></span>
           <Wordmark />
         </div>
         <form className="auth-form" onSubmit={submit} aria-busy={busy || signingOut}>

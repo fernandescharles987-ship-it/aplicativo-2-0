@@ -25,7 +25,7 @@ export function waitMinimum(startedAt: number, minimumMs: number = MIN_WAIT_MS):
 export function SplashScreen({ text = 'A carregar…' }: { text?: string }) {
   return (
     <div className="splash-screen" role="status" aria-label={text}>
-      <span className="splash-mark"><BrandMark size={33} /></span>
+      <span className="splash-mark"><BrandMark size={44} /></span>
       <Wordmark className="splash-name" />
       <span className="splash-bar"><span /></span>
       <span className="splash-text">{text}</span>
@@ -46,28 +46,41 @@ export function WaitingOverlay({ text }: { text: string }) {
 }
 
 /**
- * Marca: um «f» desenhado por nós num quadrado azul calmo de cantos
- * arredondados. Simples e reconhecível em tamanho pequeno; usada
- * no login, splash, menu e favicon.
+ * Logotipo: monograma FP desenhado por nós — a haste e a curva
+ * superior formam o P de «Pessoais» e, com o traço azul calmo,
+ * o F de «Finanças». O ponto vermelho, como um objetivo marcado,
+ * liga a marca à faixa ativa do menu. Traços grossos e poucos
+ * elementos para continuar reconhecível em tamanho pequeno;
+ * usado no login, splash, menu, home e favicon.
  */
 export function BrandMark({ size = 22 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-      <rect width="24" height="24" rx="6" fill="#6ea8fe" />
+    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true" focusable="false">
+      <rect width="64" height="64" rx="16" fill="#101318" />
+      <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" stroke="rgba(245,247,250,.16)" strokeWidth="1.5" />
       <path
-        d="M15.9 5.1c-2.9 0-4.7 1.9-4.7 4.9v1.5H8.5v3.1h2.7v6.3h3.5v-6.3h2.8l.5-3.1h-3.3V10c0-1 .6-1.6 1.7-1.6h1.7V5.3c-.6-.1-1.4-.2-2.2-.2Z"
-        fill="#0d1f3c"
+        d="M20 50V14h17a9.5 9.5 0 0 1 0 19H20"
+        stroke="#f5f7fa"
+        strokeWidth="7.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
+      <path d="M20 40h17" stroke="#6ea8fe" strokeWidth="6.8" strokeLinecap="round" />
+      <circle cx="48" cy="48" r="4.6" fill="#e50914" />
     </svg>
   )
 }
 
 /** Nome do produto na tipografia da marca. */
 export function Wordmark({ className = 'wordmark' }: { className?: string }) {
-  return <strong className={className}>Finanças Pessoais<span className="wordmark-dot">.</span></strong>
+  return (
+    <strong className={className}>
+      Finanças <span className="wordmark-light">Pessoais</span><span className="wordmark-dot">.</span>
+    </strong>
+  )
 }
 
-/** Compatibilidade: a marca antiga foi substituída pelo «f». */
+/** Compatibilidade: a marca antiga foi substituída pelo monograma FP. */
 export function WalletIcon({ size = 22 }: { size?: number }) {
   return <BrandMark size={size} />
 }

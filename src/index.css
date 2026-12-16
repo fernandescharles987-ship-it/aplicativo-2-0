@@ -1052,8 +1052,9 @@ body{font-size:15.5px;line-height:1.42;letter-spacing:-.003em}
 h1,h2,h3{letter-spacing:-.02em}
 .goals-stat strong,.goals-summary-value,.goal-amounts,.goal-detail-amounts,
 .goals-kpis strong,.goals-table td,.gcal-day-num{font-variant-numeric:tabular-nums}
-.wordmark{font-weight:650;letter-spacing:-.015em}
-.wordmark-dot{color:var(--accent)}
+.wordmark,.drawer-wordmark,.splash-name{font-weight:750;letter-spacing:-.02em}
+.wordmark-light{font-weight:550}
+.wordmark-dot{color:#e50914}
 .auth-title{font-size:1.551rem;font-weight:650;letter-spacing:-.025em;margin:0 0 5.52px}
 .auth-subtitle{color:var(--muted);font-size:0.921rem;margin:0 0 27.6px}
 .auth-alt{text-align:left}
@@ -1096,9 +1097,7 @@ textarea:focus-visible,[tabindex]:focus-visible{
   flex-direction:column;align-items:flex-start;gap:14px;margin:0;
   color:#0d1f3c;font-size:1.68rem;font-weight:700;letter-spacing:-.02em;
 }
-.auth-body--login .auth-brand-mark{
-  background:#0d1f3c;border-radius:13px;padding:7px;line-height:0;
-}
+.auth-body--login .auth-brand-mark{line-height:0}
 .auth-body--login .wordmark-dot{color:#fff}
 .auth-panel{
   flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;
@@ -1273,12 +1272,7 @@ textarea:focus-visible,[tabindex]:focus-visible{
   display:inline-flex;align-items:center;gap:7.28px;
   font-size:0.77rem;font-weight:700;letter-spacing:-.01em;
 }
-.home-bankcard-mark{
-  display:inline-flex;align-items:center;justify-content:center;
-  width:23.66px;height:23.66px;border-radius:7.28px;
-  background:#141310;color:#e3ded4;
-  font-size:0.92rem;font-weight:800;font-style:italic;line-height:1;
-}
+.home-bankcard-mark{display:inline-flex;line-height:0}
 .home-bankcard-waves{color:#141310;flex:0 0 auto}
 .home-bankcard-label{
   font-size:0.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;

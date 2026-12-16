@@ -70,7 +70,7 @@ export default function LoginPage({ notice = '' }: { notice?: string }) {
     <section className="auth-screen auth-screen--login" aria-label={mode === 'up' ? 'Criar conta' : 'Iniciar sessão'}>
       <div className="auth-body auth-body--login">
         <div className="auth-brand">
-          <span className="auth-brand-mark"><BrandMark size={38} /></span>
+          <span className="auth-brand-mark"><BrandMark size={48} /></span>
           <Wordmark />
         </div>
         <div className="auth-panel">
