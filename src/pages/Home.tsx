@@ -81,15 +81,20 @@ function rotuloDiaSelecionado(data: Date, agora: Date): string {
 }
 
 /**
- * Página inicial com ferramentas (pedido de Fernandes,
- * 2026-12-16: «alguma coisa diferente» e «mais ferramentas
- * úteis»): painel do dia com o próximo compromisso e contagem,
- * ações rápidas (novo evento/objetivo, mapas, Google Calendar),
- * resumo em números, eventos de hoje, tarefas de hoje com caixa
- * para concluir, objetivos com totais e poupança necessária,
- * mini-calendário do mês e atalhos para as abas. Só dados reais
- * do Calendário (app + Google ligado) e dos Objetivos; sem
- * saldos inventados. Atualiza sozinha como o resto da app.
+ * Página inicial (estilo preto e branco aprovado por Fernandes
+ * em 2026-12-16, a partir do reel fintech que ele mandou; versão
+ * própria, sem marca de terceiros): zona superior preta com
+ * saudação, data e o total guardado nos objetivos (rotulado
+ * como tal — contas ainda não existem, nada de saldo inventado),
+ * cartão bege do objetivo mais urgente a atravessar a fronteira
+ * preto/branco e folha branca de cantos muito arredondados com
+ * as ferramentas: próximo compromisso com contagem, ações
+ * rápidas, resumo em números, eventos de hoje, tarefas de hoje
+ * com caixa para concluir, objetivos com totais e poupança
+ * necessária e mini-calendário do mês. Navegação inferior em
+ * pílula preta flutuante só nesta página (Início, Calendário,
+ * Objetivos, Mapas); o menu lateral continua a ser a navegação
+ * completa. Só dados reais; atualiza sozinha como o resto.
  */
 export default function HomePage({
   user,
@@ -247,18 +252,6 @@ export default function HomePage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [eventos, diaEscolhido.getTime()],
   )
-  const locaisNoMapa = useMemo(
-    () =>
-      eventos
-        ? eventos.filter(
-            (ev) =>
-              ev.tipo !== 'tarefa' &&
-              localDoEvento(ev) &&
-              new Date(ev.data_fim).getTime() > agora.getTime(),
-          ).length
-        : 0,
-    [eventos, agora],
-  )
   const aCarregar = eventos === null && objetivos === null && !erro
 
   /** Concluir/desfazer tarefa aqui mesmo, com a mesma escrita confirmada do Calendário. */
@@ -315,10 +308,124 @@ export default function HomePage({
 
   return (
     <main className="home">
-      {/* Painel do dia: saudação + próximo compromisso com contagem */}
+      {/* Zona preta: saudação, data e guardado nos objetivos */}
       <header className="home-hero">
-        <p className="home-date">{capitalizar(fmtDataLonga.format(agora))}</p>
-        <h1 className="home-greeting">{saudacao(agora, nome)}</h1>
+        <div className="home-hero-top">
+          <div className="home-hero-id">
+            <h1 className="home-greeting">{saudacao(agora, nome)}</h1>
+            <p className="home-date">{capitalizar(fmtDataLonga.format(agora))}</p>
+          </div>
+          <button
+            type="button"
+            className="home-hero-plus"
+            aria-label="Novo evento"
+            onClick={onNovoEvento}
+          >
+            <IconPlus />
+          </button>
+        </div>
+        <p className="home-balance-label">Guardado nos objetivos</p>
+        <p className="home-balance">
+          {aCarregar
+            ? '—'
+            : resumoObjetivos
+              ? formatEur(resumoObjetivos.totalGuardadoCents)
+              : '—'}
+        </p>
+        <p className="home-balance-sub">
+          {aCarregar
+            ? 'A ver os teus objetivos…'
+            : !resumoObjetivos || resumoObjetivos.ativos === 0
+              ? 'Ainda sem objetivos ativos'
+              : `${resumoObjetivos.ativos} ${resumoObjetivos.ativos === 1 ? 'objetivo ativo' : 'objetivos ativos'} · faltam ${formatEur(resumoObjetivos.totalFaltaCents)}`}
+        </p>
+      </header>
+
+      {/* Cartão bege do objetivo mais urgente, a atravessar a
+          fronteira preto/branco (marca própria «f») */}
+      <button
+        type="button"
+        className="home-bankcard"
+        onClick={resumoObjetivos?.urgente ? onOpenGoals : onNovoObjetivo}
+      >
+        <span className="home-bankcard-top">
+          <span className="home-bankcard-brand">
+            <span className="home-bankcard-mark" aria-hidden="true">f</span>
+            Finanças Pessoais
+          </span>
+          <svg
+            className="home-bankcard-waves"
+            width="26"
+            height="26"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M6 8.5a5 5 0 0 1 0 7" />
+            <path d="M9.5 6a8.5 8.5 0 0 1 0 12" />
+            <path d="M13 3.5a12 12 0 0 1 0 17" />
+          </svg>
+        </span>
+        {aCarregar ? (
+          <span className="home-bankcard-name">A carregar os objetivos…</span>
+        ) : resumoObjetivos?.urgente ? (
+          <>
+            <span className="home-bankcard-label">Objetivo mais urgente</span>
+            <span className="home-bankcard-name">{resumoObjetivos.urgente.nome}</span>
+            <span className="home-bankcard-progress" aria-hidden="true">
+              <span
+                style={{
+                  width: `${Math.min(
+                    100,
+                    Math.max(
+                      0,
+                      objetivos
+                        ? goalProgress(
+                            resumoObjetivos.urgente,
+                            objetivos.movements,
+                            objetivos.phases,
+                          )
+                        : 0,
+                    ),
+                  )}%`,
+                }}
+              />
+            </span>
+            <span className="home-bankcard-bottom">
+              <span>
+                {objetivos
+                  ? `${formatEur(achievedCents(resumoObjetivos.urgente.id, objetivos.movements))} de ${formatEur(resumoObjetivos.urgente.valor_alvo_cents)}`
+                  : ''}
+                {rotuloPrazo(resumoObjetivos.urgente, agora)
+                  ? ` · ${rotuloPrazo(resumoObjetivos.urgente, agora)}`
+                  : ''}
+              </span>
+              <span className="home-bankcard-pct">
+                {objetivos
+                  ? `${Math.round(goalProgress(resumoObjetivos.urgente, objetivos.movements, objetivos.phases))}%`
+                  : ''}
+              </span>
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="home-bankcard-label">Objetivos</span>
+            <span className="home-bankcard-name">Cria o teu primeiro objetivo</span>
+            <span className="home-bankcard-bottom">
+              <span>Toca para começar a guardar</span>
+            </span>
+          </>
+        )}
+      </button>
+
+      {/* Folha branca com as ferramentas */}
+      <div className="home-sheet">
+      {/* Próximo compromisso com contagem */}
+      <section className="home-next" aria-label="Próximo compromisso">
         {aCarregar ? (
           <p className="home-hero-next">A ver o teu dia…</p>
         ) : proximo ? (
@@ -366,7 +473,7 @@ export default function HomePage({
         ) : (
           <p className="home-hero-next">Sem compromissos com hora a caminho.</p>
         )}
-      </header>
+      </section>
 
       {erro && (
         <p className="home-note" role="alert">
@@ -696,43 +803,43 @@ export default function HomePage({
         )}
       </section>
 
-      {/* Atalhos para as abas, com números reais */}
-      <nav className="home-shortcuts" aria-label="Atalhos">
-        <button type="button" className="home-shortcut" onClick={onOpenCalendar}>
-          <span className="home-action-icon"><IconCalendar /></span>
-          <span className="home-row-main">
-            <span className="home-row-title">Calendário</span>
-            <span className="home-row-sub">
-              {resumo
-                ? `${resumo.proximos7Dias} ${resumo.proximos7Dias === 1 ? 'evento' : 'eventos'} nos próximos 7 dias`
-                : 'Os teus eventos'}
-            </span>
-          </span>
-          <Chevron />
+      </div>
+
+      {/* Navegação inferior em pílula preta flutuante (só na
+          home; o menu lateral continua a navegação completa) */}
+      <nav className="home-pillnav" aria-label="Navegação principal">
+        <button
+          type="button"
+          className="home-pillnav-item home-pillnav-active"
+          aria-label="Início"
+          aria-current="page"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        >
+          <IconHome />
         </button>
-        <button type="button" className="home-shortcut" onClick={onOpenGoals}>
-          <span className="home-action-icon"><IconTarget /></span>
-          <span className="home-row-main">
-            <span className="home-row-title">Objetivos</span>
-            <span className="home-row-sub">
-              {resumoObjetivos
-                ? `${resumoObjetivos.ativos} ${resumoObjetivos.ativos === 1 ? 'ativo' : 'ativos'} · ${formatEur(resumoObjetivos.totalGuardadoCents)} guardados`
-                : 'As tuas metas'}
-            </span>
-          </span>
-          <Chevron />
+        <button
+          type="button"
+          className="home-pillnav-item"
+          aria-label="Calendário"
+          onClick={onOpenCalendar}
+        >
+          <IconCalendar />
         </button>
-        <button type="button" className="home-shortcut" onClick={onOpenMaps}>
-          <span className="home-action-icon"><IconMap /></span>
-          <span className="home-row-main">
-            <span className="home-row-title">Mapas</span>
-            <span className="home-row-sub">
-              {locaisNoMapa > 0
-                ? `${locaisNoMapa} ${locaisNoMapa === 1 ? 'local' : 'locais'} a caminho no mapa`
-                : 'Locais dos teus eventos'}
-            </span>
-          </span>
-          <Chevron />
+        <button
+          type="button"
+          className="home-pillnav-item"
+          aria-label="Objetivos"
+          onClick={onOpenGoals}
+        >
+          <IconTarget />
+        </button>
+        <button
+          type="button"
+          className="home-pillnav-item"
+          aria-label="Mapas"
+          onClick={onOpenMaps}
+        >
+          <IconMap />
         </button>
       </nav>
     </main>
@@ -775,6 +882,15 @@ function Icon({ children }: { children: ReactNode }) {
     >
       {children}
     </svg>
+  )
+}
+
+function IconHome() {
+  return (
+    <Icon>
+      <path d="m4 11 8-7 8 7" />
+      <path d="M6 9.5V20h12V9.5" />
+    </Icon>
   )
 }
 
