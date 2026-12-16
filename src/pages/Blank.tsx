@@ -6,6 +6,7 @@ import { BrandMark, Spinner, WaitingOverlay, waitMinimum, Wordmark } from '../co
 import ProfileSetupPage from './ProfileSetup'
 import CalendarPage from './Calendar'
 import GoalsPage from './Goals'
+import HomePage from './Home'
 // Aba Mapas (Leaflet) só carrega quando é aberta: o login fica leve.
 const MapsPage = lazy(() => import('./Maps'))
 
@@ -246,6 +247,16 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
         <p className="gcal-local-note" role="status">
           {profileAviso}
         </p>
+      )}
+
+      {view === 'home' && (
+        <HomePage
+          user={user}
+          nome={nome}
+          onOpenCalendar={goCalendar}
+          onOpenGoals={goGoals}
+          onOpenMaps={goMaps}
+        />
       )}
 
       {view === 'goals' && <GoalsPage user={user} onOpenMenu={openMenu} />}

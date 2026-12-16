@@ -9,8 +9,11 @@ import {
 import {
   parseEur, formatEur, centsToInput, savedCents, spentCents, achievedCents,
   remainingCents, goalProgress, isConcluido, monthsToFinish, novoObjetivo,
-  type GoalMovement,
+  type GoalMovement, type GoalsState,
 } from '../src/lib/goals'
+import {
+  saudacao, eventosDoDia, proximosEventos, objetivosEmDestaque, rotuloPrazo,
+} from '../src/lib/home'
 
 let passed = 0
 function check(nome: string, fn: () => void) {
@@ -229,6 +232,55 @@ check('variantes de geocodificação: nome de negócio cai para a morada', () =>
     ['EcoDrive, Casal de Cambra', 'EcoDrive, Casal de Cambra, Portugal'],
   )
   assert.deepEqual(variantesGeocodificacao('  '), [])
+})
+
+
+/* Página inicial: saudação, hoje, próximos dias e destaque */
+check('saudação conforme a hora, com primeiro nome', () => {
+  assert.equal(saudacao(new Date(2026, 11, 16, 9), 'Charles Fernandes'), 'Bom dia, Charles')
+  assert.equal(saudacao(new Date(2026, 11, 16, 15), 'Charles Fernandes'), 'Boa tarde, Charles')
+  assert.equal(saudacao(new Date(2026, 11, 16, 21), 'Charles Fernandes'), 'Boa noite, Charles')
+  assert.equal(saudacao(new Date(2026, 11, 16, 21), '  '), 'Boa noite')
+})
+check('eventos de hoje: sem duplicado app/Google e sem tarefa concluída', () => {
+  const dia = new Date(2026, 11, 16)
+  const aulaApp = evMapa({ id: 'a1', origem: 'app', data_inicio: '2026-12-16T19:00:00', data_fim: '2026-12-16T20:00:00' })
+  const aulaGoogle = evMapa({ id: 'g1', origem: 'google', data_inicio: '2026-12-16T19:00:00', data_fim: '2026-12-16T20:00:00', local: 'EcoDrive, Avenida de Lisboa 127, Casal de Cambra' })
+  const feita = evMapa({ id: 't1', tipo: 'tarefa', concluida: true, data_inicio: '2026-12-16T09:00:00', data_fim: '2026-12-16T10:00:00' })
+  const amanha = evMapa({ id: 'a2', data_inicio: '2026-12-17T19:00:00', data_fim: '2026-12-17T20:00:00' })
+  const aniversario = evMapa({ id: 'an1', tipo: 'aniversario', todo_dia: true, data_inicio: '2020-12-16T00:00:00', data_fim: '2020-12-16T23:59:00' })
+  const hoje = eventosDoDia([aulaApp, aulaGoogle, feita, amanha, aniversario], dia)
+  assert.deepEqual(hoje.map((ev) => ev.id), ['an1', 'g1'])
+})
+check('próximos dias: janela de 7 dias, ordenados e com limite', () => {
+  const agora = new Date(2026, 11, 16, 18)
+  const evs = [
+    evMapa({ id: 'hoje', data_inicio: '2026-12-16T19:00:00', data_fim: '2026-12-16T20:00:00' }),
+    evMapa({ id: 'd1', data_inicio: '2026-12-17T19:00:00', data_fim: '2026-12-17T20:00:00' }),
+    evMapa({ id: 'd7', data_inicio: '2026-12-23T19:00:00', data_fim: '2026-12-23T20:00:00' }),
+    evMapa({ id: 'd8', data_inicio: '2026-12-24T19:00:00', data_fim: '2026-12-24T20:00:00' }),
+    evMapa({ id: 'an', tipo: 'aniversario', todo_dia: true, data_inicio: '2019-12-20T00:00:00', data_fim: '2019-12-20T23:59:00' }),
+  ]
+  const prox = proximosEventos(evs, agora)
+  assert.deepEqual(prox.map((p) => p.ev.id), ['d1', 'an', 'd7'])
+  assert.equal(prox[1].data.getDate(), 20)
+})
+check('objetivos em destaque: só ativos, risco e prazo mais próximo primeiro', () => {
+  const agora = new Date(2026, 11, 16)
+  const base = { localOnly: false, schemaPending: false, movements: [], phases: [], photos: [] }
+  const longe = novoObjetivo({ id: 'longe', nome: 'Longe', valor_alvo_cents: 100000, data_alvo: '2027-12-01' })
+  const perto = novoObjetivo({ id: 'perto', nome: 'Perto', valor_alvo_cents: 100000, data_alvo: '2027-02-01' })
+  const semPrazo = novoObjetivo({ id: 'sem', nome: 'Sem prazo', valor_alvo_cents: 0, data_alvo: null })
+  const pausado = novoObjetivo({ id: 'pausado', nome: 'Pausado', valor_alvo_cents: 100000, data_alvo: '2027-01-01', estado: 'pausado' })
+  const estado: GoalsState = { ...base, goals: [longe, semPrazo, pausado, perto] }
+  // «Perto» e «Longe» sem ritmo de poupança e com prazo = em risco;
+  // entre eles ganha o prazo mais próximo. Sem prazo fica depois.
+  assert.deepEqual(
+    objetivosEmDestaque(estado, agora).map((g) => g.id),
+    ['perto', 'longe', 'sem'],
+  )
+  assert.equal(rotuloPrazo(perto, agora), 'faltam 47 dias')
+  assert.equal(rotuloPrazo(semPrazo, agora), '')
 })
 
 console.log(`\n${passed} testes passaram.`)
