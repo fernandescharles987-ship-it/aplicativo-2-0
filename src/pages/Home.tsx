@@ -355,8 +355,8 @@ export default function HomePage({
           </span>
           <svg
             className="home-bankcard-waves"
-            width="26"
-            height="26"
+            width="24"
+            height="24"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -850,8 +850,8 @@ function Chevron() {
   return (
     <svg
       className="home-chevron"
-      width="16"
-      height="16"
+      width="15"
+      height="15"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -869,8 +869,8 @@ function Chevron() {
 function Icon({ children }: { children: ReactNode }) {
   return (
     <svg
-      width="19"
-      height="19"
+      width="17"
+      height="17"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
