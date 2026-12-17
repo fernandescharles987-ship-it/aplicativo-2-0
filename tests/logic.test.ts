@@ -6,6 +6,7 @@ import {
   localDoEvento, localDosDetalhes, detalhesComLocal, detalhesSemLocal,
   urlAppleMaps, urlGoogleMaps, semDuplicadosParaMapa, variantesGeocodificacao,
   urlRotaOsrm, interpretarRespostaRota, formatarDuracao,
+  interpretarRespostaNominatim, limparCacheAntiga,
 } from '../src/lib/maps'
 import {
   parseEur, formatEur, centsToInput, savedCents, spentCents, achievedCents,
@@ -236,6 +237,29 @@ check('variantes de geocodificação: nome de negócio cai para a morada', () =>
     ['EcoDrive, Casal de Cambra', 'EcoDrive, Casal de Cambra, Portugal'],
   )
   assert.deepEqual(variantesGeocodificacao('  '), [])
+})
+check('geocodificação: distingue encontrado, não encontrado e erro passageiro', () => {
+  // Resposta real do Nominatim para a morada da EcoDrive (2026-12-17).
+  assert.deepEqual(
+    interpretarRespostaNominatim(true, [{ lat: '38.7968792', lon: '-9.2286495' }]),
+    { tipo: 'encontrado', coords: { lat: 38.7968792, lng: -9.2286495 } },
+  )
+  // Nome de negócio desconhecido: resposta vazia é definitivo.
+  assert.deepEqual(interpretarRespostaNominatim(true, []), { tipo: 'nao-encontrado' })
+  // Serviço ocupado/limite de pedidos e respostas partidas: erro
+  // passageiro, que não fica em cache nem condena o local.
+  assert.deepEqual(interpretarRespostaNominatim(false, []), { tipo: 'erro' })
+  assert.deepEqual(interpretarRespostaNominatim(true, null), { tipo: 'erro' })
+  assert.deepEqual(interpretarRespostaNominatim(true, [{ lat: 'x', lon: 'y' }]), { tipo: 'erro' })
+})
+check('geocodificação: cache antiga só aproveita coordenadas encontradas', () => {
+  assert.deepEqual(
+    limparCacheAntiga({
+      'ecodrive, avenida de lisboa 127': { lat: 38.7968792, lng: -9.2286495 },
+      'local que falhou na rede': null,
+    }),
+    { 'ecodrive, avenida de lisboa 127': { lat: 38.7968792, lng: -9.2286495 } },
+  )
 })
 check('rota OSRM: URL a pé/carro com coordenadas lng,lat', () => {
   const origem = { lat: 38.7919, lng: -9.2186 }

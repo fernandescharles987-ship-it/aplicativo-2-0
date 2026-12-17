@@ -29,7 +29,7 @@ interface Props {
 interface EventoNoMapa {
   ev: CalEvent
   local: string
-  coords: Coordenadas | null | 'a-procurar'
+  coords: Coordenadas | null | 'a-procurar' | 'erro'
   distancia: number | null
 }
 
@@ -79,7 +79,7 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
   const [events, setEvents] = useState<CalEvent[] | null>(null)
   const [erro, setErro] = useState('')
   const [coordsPorLocal, setCoordsPorLocal] = useState<
-    Record<string, Coordenadas | null | 'a-procurar'>
+    Record<string, Coordenadas | null | 'a-procurar' | 'erro'>
   >({})
   const [minhaPosicao, setMinhaPosicao] = useState<Coordenadas | null>(null)
   const [estadoLocalizacao, setEstadoLocalizacao] = useState<EstadoLocalizacao>('idle')
@@ -164,9 +164,17 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
       setCoordsPorLocal((atual) =>
         local in atual ? atual : { ...atual, [local]: 'a-procurar' },
       )
-      geocodificar(local).then((coords) => {
+      geocodificar(local).then((resultado) => {
         if (!active) return
-        setCoordsPorLocal((atual) => ({ ...atual, [local]: coords }))
+        setCoordsPorLocal((atual) => ({
+          ...atual,
+          [local]:
+            resultado.tipo === 'encontrado'
+              ? resultado.coords
+              : resultado.tipo === 'erro'
+                ? 'erro'
+                : null,
+        }))
       })
     }
     return () => {
@@ -180,7 +188,7 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
       const local = localDoEvento(ev)
       const coords = local ? (coordsPorLocal[local] ?? 'a-procurar') : null
       const distancia =
-        minhaPosicao && coords && coords !== 'a-procurar'
+        minhaPosicao && coords && coords !== 'a-procurar' && coords !== 'erro'
           ? distanciaMetros(minhaPosicao, coords)
           : null
       return { ev, local, coords, distancia }
@@ -190,7 +198,7 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
   const noMapa = useMemo(() => {
     const comPino = itens.filter(
       (item): item is EventoNoMapa & { coords: Coordenadas } =>
-        item.coords !== null && item.coords !== 'a-procurar',
+        item.coords !== null && item.coords !== 'a-procurar' && item.coords !== 'erro',
     )
     // Com localização, do mais perto para o mais longe.
     if (minhaPosicao) {
@@ -207,7 +215,11 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
   const naoEncontrados = itens.filter(
     (item) => item.coords === null && item.local !== '',
   )
+  const falhados = itens.filter((item) => item.coords === 'erro')
   const aProcurar = itens.some((item) => item.coords === 'a-procurar')
+  const locaisPorProcurar = new Set(
+    itens.filter((item) => item.coords === 'a-procurar').map((item) => item.local),
+  ).size
   const selecionado = noMapa.find((item) => item.ev.id === selecionadoId) ?? null
 
   /* ---------- Rota pelas ruas até ao local escolhido ---------- */
@@ -422,6 +434,16 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
           aria-label="Atualizar eventos"
           onClick={() => {
             jaEnquadrouRef.current = false
+            // Locais falhados ou por procurar tentam-se outra vez;
+            // os pinos já encontrados ficam.
+            setCoordsPorLocal((atual) =>
+              Object.fromEntries(
+                Object.entries(atual).filter(
+                  ([, coords]) =>
+                    coords !== null && coords !== 'a-procurar' && coords !== 'erro',
+                ),
+              ),
+            )
             setRecarregar((v) => v + 1)
           }}
         >
@@ -482,7 +504,10 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
         ) : (
           <>
             {aProcurar && (
-              <p className="maps-note" role="status">A procurar os locais no mapa…</p>
+              <p className="maps-note" role="status">
+                A procurar os locais no mapa…
+                {locaisPorProcurar > 1 ? ` (faltam ${locaisPorProcurar})` : ''}
+              </p>
             )}
 
             {noMapa.length === 0 && !aProcurar && (
@@ -585,7 +610,7 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
               ))}
             </div>
 
-            {(naoEncontrados.length > 0 || semLocal.length > 0) && (
+            {(naoEncontrados.length > 0 || falhados.length > 0 || semLocal.length > 0) && (
               <section className="maps-sem-local" aria-label="Eventos sem local no mapa">
                 <h2>Sem local no mapa</h2>
                 {naoEncontrados.map((item) => (
@@ -593,6 +618,17 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
                     <strong>{item.ev.titulo}</strong> · {formatarQuando(item.ev)}
                     <br />
                     <span>Local não encontrado no mapa: «{item.local}».</span>
+                  </p>
+                ))}
+                {falhados.map((item) => (
+                  <p key={item.ev.id}>
+                    <strong>{item.ev.titulo}</strong> · {formatarQuando(item.ev)}
+                    <br />
+                    <span>
+                      Não foi possível procurar «{item.local}» no mapa agora
+                      (rede ou serviço lento). Toca no botão de atualizar, no
+                      topo, para tentar outra vez.
+                    </span>
                   </p>
                 ))}
                 {semLocal.map((item) => (

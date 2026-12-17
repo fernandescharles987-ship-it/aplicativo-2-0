@@ -257,17 +257,55 @@ export function formatarDuracao(segundos: number): string {
 
 /* ================= Geocodificação (Nominatim/OSM, com cache) ================= */
 
-const CACHE_KEY = 'aplicativo-2-0:mapas-geocodificacao'
+const CACHE_KEY = 'aplicativo-2-0:mapas-geocodificacao-v2'
+const CACHE_KEY_ANTIGA = 'aplicativo-2-0:mapas-geocodificacao'
 /** Nominatim pede no máximo 1 pedido/segundo: espaçamos os pedidos. */
 const INTERVALO_MS = 1100
+/**
+ * Limite por pedido ao Nominatim. Sem isto, um pedido pendurado na
+ * rede móvel deixava a aba presa em «A procurar os locais no mapa…»
+ * para sempre (visto por Fernandes em 2026-12-17). Com limite, cada
+ * variante resolve ou falha em segundos e a página chega sempre a
+ * um estado final: pino, «não encontrado» ou aviso de falha.
+ */
+const LIMITE_PEDIDO_MS = 8000
 
 type CacheGeocodificacao = Record<string, Coordenadas | null>
+
+/**
+ * Da cache antiga só se aproveitam coordenadas encontradas. Os
+ * «não encontrado» antigos podem ter sido falhas de rede guardadas
+ * por engano, que condenavam o local para sempre; esses tentam-se
+ * outra vez.
+ */
+export function limparCacheAntiga(cache: CacheGeocodificacao): CacheGeocodificacao {
+  const limpa: CacheGeocodificacao = {}
+  for (const [chave, coords] of Object.entries(cache)) {
+    if (coords && Number.isFinite(coords.lat) && Number.isFinite(coords.lng)) {
+      limpa[chave] = coords
+    }
+  }
+  return limpa
+}
 
 function lerCache(): CacheGeocodificacao {
   try {
     const raw = window.localStorage.getItem(CACHE_KEY)
-    const parsed = raw ? (JSON.parse(raw) as CacheGeocodificacao) : {}
-    return parsed && typeof parsed === 'object' ? parsed : {}
+    if (raw) {
+      const parsed = JSON.parse(raw) as CacheGeocodificacao
+      return parsed && typeof parsed === 'object' ? parsed : {}
+    }
+    const antiga = window.localStorage.getItem(CACHE_KEY_ANTIGA)
+    if (antiga) {
+      const parsed = JSON.parse(antiga) as CacheGeocodificacao
+      const migrada = limparCacheAntiga(
+        parsed && typeof parsed === 'object' ? parsed : {},
+      )
+      window.localStorage.setItem(CACHE_KEY, JSON.stringify(migrada))
+      window.localStorage.removeItem(CACHE_KEY_ANTIGA)
+      return migrada
+    }
+    return {}
   } catch {
     return {}
   }
@@ -287,20 +325,57 @@ function chaveCache(local: string): string {
 
 let ultimoPedido = 0
 let fila: Promise<unknown> = Promise.resolve()
+/** Pedidos em curso por local: chamadas repetidas partilham o mesmo. */
+const emCurso = new Map<string, Promise<ResultadoGeocodificacao>>()
+
+/**
+ * Resultado de geocodificar um local. «erro» é falha passageira
+ * (rede, limite de tempo, serviço ocupado): não fica em cache e a
+ * página avisa que pode tentar outra vez. «nao-encontrado» é
+ * definitivo: o Nominatim respondeu e não conhece o local.
+ */
+export type ResultadoGeocodificacao =
+  | { tipo: 'encontrado'; coords: Coordenadas }
+  | { tipo: 'nao-encontrado' }
+  | { tipo: 'erro' }
+
+/** Interpreta a resposta do Nominatim sem inventar coordenadas. */
+export function interpretarRespostaNominatim(
+  httpOk: boolean,
+  dados: unknown,
+): ResultadoGeocodificacao {
+  if (!httpOk) return { tipo: 'erro' }
+  if (!Array.isArray(dados)) return { tipo: 'erro' }
+  const primeiro = dados[0] as { lat?: string; lon?: string } | undefined
+  if (!primeiro) return { tipo: 'nao-encontrado' }
+  const lat = Number(primeiro.lat)
+  const lng = Number(primeiro.lon)
+  return Number.isFinite(lat) && Number.isFinite(lng)
+    ? { tipo: 'encontrado', coords: { lat, lng } }
+    : { tipo: 'erro' }
+}
 
 /**
  * Coordenadas de um local via Nominatim (OpenStreetMap), com cache
- * local para não repetir pedidos. Devolve null quando o local não é
- * encontrado — nunca inventa coordenadas. Erros de rede também dão
- * null, mas não ficam em cache (tenta outra vez na próxima abertura).
+ * local para não repetir pedidos e limite de tempo por pedido —
+ * resolve sempre, nunca fica pendurado. Só «encontrado» e
+ * «nao-encontrado» definitivo ficam em cache; falhas passageiras
+ * tentam-se outra vez na próxima abertura/atualização.
  */
-export function geocodificar(local: string): Promise<Coordenadas | null> {
+export function geocodificar(local: string): Promise<ResultadoGeocodificacao> {
   const chave = chaveCache(local)
-  if (!chave) return Promise.resolve(null)
+  if (!chave) return Promise.resolve({ tipo: 'nao-encontrado' })
   const cache = lerCache()
-  if (chave in cache) return Promise.resolve(cache[chave])
+  if (chave in cache) {
+    const coords = cache[chave]
+    return Promise.resolve(
+      coords ? { tipo: 'encontrado', coords } : { tipo: 'nao-encontrado' },
+    )
+  }
+  const existente = emCurso.get(chave)
+  if (existente) return existente
 
-  const pedir = async (consulta: string): Promise<Coordenadas | null> => {
+  const pedir = async (consulta: string): Promise<ResultadoGeocodificacao> => {
     const espera = ultimoPedido + INTERVALO_MS - Date.now()
     if (espera > 0) await new Promise((r) => setTimeout(r, espera))
     ultimoPedido = Date.now()
@@ -310,39 +385,49 @@ export function geocodificar(local: string): Promise<Coordenadas | null> {
       limit: '1',
       'accept-language': 'pt',
     })
-    let resposta: Response
+    const controlo = new AbortController()
+    const limite = window.setTimeout(() => controlo.abort(), LIMITE_PEDIDO_MS)
     try {
-      resposta = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, {
-        headers: { Accept: 'application/json' },
-      })
+      const resposta = await fetch(
+        `https://nominatim.openstreetmap.org/search?${params.toString()}`,
+        { headers: { Accept: 'application/json' }, signal: controlo.signal },
+      )
+      if (!resposta.ok) return { tipo: 'erro' }
+      return interpretarRespostaNominatim(
+        true,
+        await resposta.json().catch(() => null),
+      )
     } catch {
-      return null
+      // Rede em baixo ou limite de tempo: falha passageira.
+      return { tipo: 'erro' }
+    } finally {
+      window.clearTimeout(limite)
     }
-    if (!resposta.ok) return null
-    const dados = (await resposta.json().catch(() => [])) as {
-      lat?: string
-      lon?: string
-    }[]
-    const primeiro = Array.isArray(dados) ? dados[0] : undefined
-    const lat = Number(primeiro?.lat)
-    const lng = Number(primeiro?.lon)
-    return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null
   }
 
-  const tarefa = async (): Promise<Coordenadas | null> => {
-    let coords: Coordenadas | null = null
+  const tarefa = async (): Promise<ResultadoGeocodificacao> => {
+    let houveErro = false
     for (const variante of variantesGeocodificacao(local)) {
-      coords = await pedir(variante)
-      if (coords) break
+      const resultado = await pedir(variante)
+      if (resultado.tipo === 'encontrado') {
+        const atual = lerCache()
+        atual[chave] = resultado.coords
+        gravarCache(atual)
+        return resultado
+      }
+      if (resultado.tipo === 'erro') houveErro = true
     }
+    if (houveErro) return { tipo: 'erro' }
     const atual = lerCache()
-    atual[chave] = coords
+    atual[chave] = null
     gravarCache(atual)
-    return coords
+    return { tipo: 'nao-encontrado' }
   }
 
   // Pedidos em fila, um de cada vez, respeitando o intervalo.
   const resultado = fila.then(tarefa, tarefa)
   fila = resultado.catch(() => null)
+  emCurso.set(chave, resultado)
+  void resultado.finally(() => emCurso.delete(chave))
   return resultado
 }
