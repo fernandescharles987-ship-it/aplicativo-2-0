@@ -161,6 +161,100 @@ export function urlGoogleMaps(destino: Coordenadas): string {
   return `https://www.google.com/maps/dir/?${params.toString()}`
 }
 
+/* ================= Rota pelas ruas (OSRM/OpenStreetMap) =================
+ * Pedido de Fernandes, 2026-12-17: «O maps não mostra rotas».
+ * A rota é calculada pelo serviço público OSRM sobre dados
+ * OpenStreetMap (servidor FOSSGIS, gratuito, sem chave nem cartão):
+ * routed-foot para ir a pé e routed-car para ir de carro. Se o
+ * serviço falhar, devolve-se null e a página avisa com clareza,
+ * mantendo «Como chegar» — nunca se inventa uma rota. */
+
+export type ModoRota = 'pe' | 'carro'
+
+export interface Rota {
+  /** Pontos da rota pelas ruas, da origem ao destino. */
+  pontos: Coordenadas[]
+  /** Distância da rota em metros (pelas ruas, não em linha reta). */
+  distanciaM: number
+  /** Duração estimada em segundos. */
+  duracaoS: number
+}
+
+const SERVIDOR_ROTA: Record<ModoRota, string> = {
+  pe: 'https://routing.openstreetmap.de/routed-foot',
+  carro: 'https://routing.openstreetmap.de/routed-car',
+}
+
+/** URL do pedido de rota OSRM (coordenadas em lng,lat, como o OSRM pede). */
+export function urlRotaOsrm(origem: Coordenadas, destino: Coordenadas, modo: ModoRota): string {
+  const pontos = `${origem.lng},${origem.lat};${destino.lng},${destino.lat}`
+  return `${SERVIDOR_ROTA[modo]}/route/v1/driving/${pontos}?overview=full&geometries=geojson`
+}
+
+/**
+ * Interpreta a resposta do OSRM. Devolve null se não houver rota
+ * válida (sem rota, geometria vazia ou números inválidos).
+ */
+export function interpretarRespostaRota(dados: unknown): Rota | null {
+  if (!dados || typeof dados !== 'object') return null
+  const resposta = dados as {
+    code?: string
+    routes?: {
+      distance?: number
+      duration?: number
+      geometry?: { coordinates?: [number, number][] }
+    }[]
+  }
+  if (resposta.code !== 'Ok') return null
+  const rota = resposta.routes?.[0]
+  const coordenadas = rota?.geometry?.coordinates
+  if (!rota || !Array.isArray(coordenadas) || coordenadas.length < 2) return null
+  const pontos: Coordenadas[] = []
+  for (const par of coordenadas) {
+    const lng = Number(par?.[0])
+    const lat = Number(par?.[1])
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
+    pontos.push({ lat, lng })
+  }
+  const distanciaM = Number(rota.distance)
+  const duracaoS = Number(rota.duration)
+  if (!Number.isFinite(distanciaM) || distanciaM < 0) return null
+  if (!Number.isFinite(duracaoS) || duracaoS < 0) return null
+  return { pontos, distanciaM, duracaoS }
+}
+
+/** Rota pelas ruas da origem ao destino; null se o serviço falhar. */
+export async function obterRota(
+  origem: Coordenadas,
+  destino: Coordenadas,
+  modo: ModoRota,
+): Promise<Rota | null> {
+  const controlo = new AbortController()
+  const limite = window.setTimeout(() => controlo.abort(), 15000)
+  try {
+    const resposta = await fetch(urlRotaOsrm(origem, destino, modo), {
+      headers: { Accept: 'application/json' },
+      signal: controlo.signal,
+    })
+    if (!resposta.ok) return null
+    return interpretarRespostaRota(await resposta.json().catch(() => null))
+  } catch {
+    return null
+  } finally {
+    window.clearTimeout(limite)
+  }
+}
+
+/** «12 min», «1 h 05 min» — duração estimada da rota, pt-PT. */
+export function formatarDuracao(segundos: number): string {
+  if (!Number.isFinite(segundos) || segundos < 0) return ''
+  const minutos = Math.max(1, Math.round(segundos / 60))
+  if (minutos < 60) return `${minutos} min`
+  const horas = Math.floor(minutos / 60)
+  const resto = minutos % 60
+  return resto === 0 ? `${horas} h` : `${horas} h ${String(resto).padStart(2, '0')} min`
+}
+
 /* ================= Geocodificação (Nominatim/OSM, com cache) ================= */
 
 const CACHE_KEY = 'aplicativo-2-0:mapas-geocodificacao'

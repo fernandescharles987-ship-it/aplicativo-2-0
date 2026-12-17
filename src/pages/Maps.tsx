@@ -7,13 +7,17 @@ import { fetchGoogleEvents, getStoredGoogleToken } from '../lib/googleCalendar'
 import {
   distanciaMetros,
   formatarDistancia,
+  formatarDuracao,
   geocodificar,
   localDoEvento,
+  obterRota,
   rotuloProximidade,
   semDuplicadosParaMapa,
   urlAppleMaps,
   urlGoogleMaps,
   type Coordenadas,
+  type ModoRota,
+  type Rota,
 } from '../lib/maps'
 import { Spinner } from '../components/Loading'
 
@@ -30,6 +34,12 @@ interface EventoNoMapa {
 }
 
 type EstadoLocalizacao = 'idle' | 'a-pedir' | 'ok' | 'recusada' | 'indisponivel'
+
+interface EstadoRota {
+  chave: string
+  estado: 'a-calcular' | 'ok' | 'erro'
+  rota: Rota | null
+}
 
 const CENTRO_PADRAO: Coordenadas = { lat: 38.7223, lng: -9.1393 } // Lisboa
 
@@ -60,8 +70,10 @@ function escaparHtml(texto: string): string {
  * Aba Mapas (pedido de Fernandes, 2026-12-16): eventos do Calendário
  * com local marcados no mapa (Leaflet + OpenStreetMap, gratuito),
  * distância em linha reta a partir da localização atual dele (só
- * com permissão) e «Como chegar» para a app de mapas do telefone,
- * onde a rota/navegação é real. Só lê os eventos existentes.
+ * com permissão), rota real pelas ruas desenhada no mapa (OSRM
+ * gratuito, a pé ou de carro; pedido de 2026-12-17: «O maps não
+ * mostra rotas») e «Como chegar» para a app de mapas do telefone.
+ * Só lê os eventos existentes.
  */
 export default function MapsPage({ user, onOpenMenu }: Props) {
   const [events, setEvents] = useState<CalEvent[] | null>(null)
@@ -73,11 +85,14 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
   const [estadoLocalizacao, setEstadoLocalizacao] = useState<EstadoLocalizacao>('idle')
   const [selecionadoId, setSelecionadoId] = useState<string | null>(null)
   const [recarregar, setRecarregar] = useState(0)
+  const [modoRota, setModoRota] = useState<ModoRota>('pe')
+  const [estadoRota, setEstadoRota] = useState<EstadoRota | null>(null)
 
   const mapaRef = useRef<HTMLDivElement | null>(null)
   const mapaObjRef = useRef<L.Map | null>(null)
   const camadaRef = useRef<L.LayerGroup | null>(null)
   const jaEnquadrouRef = useRef(false)
+  const rotaEnquadradaRef = useRef('')
   const watchRef = useRef<number | null>(null)
 
   /* ---------- Eventos (app + Google ligado, sem duplicados) ---------- */
@@ -195,6 +210,54 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
   const aProcurar = itens.some((item) => item.coords === 'a-procurar')
   const selecionado = noMapa.find((item) => item.ev.id === selecionadoId) ?? null
 
+  /* ---------- Rota pelas ruas até ao local escolhido ---------- */
+  // Com localização e sem escolha, a rota vai para o local mais perto,
+  // para ele a ver logo sem mais toques.
+  useEffect(() => {
+    if (minhaPosicao && !selecionadoId && noMapa.length > 0) {
+      setSelecionadoId(noMapa[0].ev.id)
+    }
+  }, [minhaPosicao, selecionadoId, noMapa])
+
+  // Origem arredondada (~10 m): a rota só se recalcula quando ele se
+  // mexe de verdade, não a cada atualização do GPS.
+  const chaveRota =
+    selecionado && minhaPosicao
+      ? [
+          selecionado.ev.id,
+          modoRota,
+          minhaPosicao.lat.toFixed(4),
+          minhaPosicao.lng.toFixed(4),
+          selecionado.coords.lat.toFixed(5),
+          selecionado.coords.lng.toFixed(5),
+        ].join('|')
+      : ''
+
+  useEffect(() => {
+    if (!chaveRota || !selecionado || !minhaPosicao) {
+      setEstadoRota(null)
+      return
+    }
+    let active = true
+    setEstadoRota({ chave: chaveRota, estado: 'a-calcular', rota: null })
+    obterRota(minhaPosicao, selecionado.coords, modoRota).then((rota) => {
+      if (!active) return
+      setEstadoRota({
+        chave: chaveRota,
+        estado: rota ? 'ok' : 'erro',
+        rota,
+      })
+    })
+    return () => {
+      active = false
+    }
+    // selecionado/minhaPosicao entram pela chaveRota arredondada.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chaveRota])
+
+  const rotaAtual =
+    estadoRota && estadoRota.chave === chaveRota ? estadoRota : null
+
   /* ---------- Mapa Leaflet ---------- */
   useEffect(() => {
     if (!mapaRef.current || mapaObjRef.current) return
@@ -205,7 +268,7 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Rotas OSRM',
     }).addTo(mapa)
     camadaRef.current = L.layerGroup().addTo(mapa)
     mapaObjRef.current = mapa
@@ -264,17 +327,31 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
         )
         .addTo(camada)
       marcador.on('click', () => setSelecionadoId(item.ev.id))
-      if (ativo) {
-        marcador.openPopup()
-        if (minhaPosicao) {
-          L.polyline(
-            [
-              [minhaPosicao.lat, minhaPosicao.lng],
-              [item.coords.lat, item.coords.lng],
-            ],
-            { color: '#c94f26', weight: 3, dashArray: '6 8', opacity: 0.85 },
-          ).addTo(camada)
+      if (ativo) marcador.openPopup()
+    }
+
+    // Rota real pelas ruas até ao local escolhido. Enquanto calcula
+    // (ou se falhar), fica a linha reta a tracejado, assinalada como tal.
+    if (selecionado && minhaPosicao) {
+      if (rotaAtual?.estado === 'ok' && rotaAtual.rota) {
+        const linhaRota = rotaAtual.rota.pontos.map(
+          (p): L.LatLngExpression => [p.lat, p.lng],
+        )
+        L.polyline(linhaRota, { color: '#fffdf6', weight: 9, opacity: 0.9 }).addTo(camada)
+        L.polyline(linhaRota, { color: '#c94f26', weight: 5, opacity: 0.95 }).addTo(camada)
+        if (rotaEnquadradaRef.current !== rotaAtual.chave) {
+          rotaEnquadradaRef.current = rotaAtual.chave
+          jaEnquadrouRef.current = true
+          mapa.fitBounds(L.latLngBounds(linhaRota), { padding: [36, 36] })
         }
+      } else {
+        L.polyline(
+          [
+            [minhaPosicao.lat, minhaPosicao.lng],
+            [selecionado.coords.lat, selecionado.coords.lng],
+          ],
+          { color: '#c94f26', weight: 3, dashArray: '6 8', opacity: 0.7 },
+        ).addTo(camada)
       }
     }
 
@@ -283,7 +360,7 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
       if (pontos.length === 1) mapa.setView(pontos[0], 14)
       else mapa.fitBounds(L.latLngBounds(pontos), { padding: [36, 36] })
     }
-  }, [noMapa, minhaPosicao, selecionadoId])
+  }, [noMapa, minhaPosicao, selecionadoId, selecionado, rotaAtual])
 
   /* ---------- Localização atual (só com permissão dele) ---------- */
   function pedirLocalizacao() {
@@ -390,8 +467,9 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
         )}
         {minhaPosicao && (
           <p className="maps-note">
-            Distâncias em linha reta a partir de onde estás, do local mais perto
-            para o mais longe. Para a rota real, toca em «Como chegar».
+            A rota pelas ruas até ao local escolhido aparece desenhada no
+            mapa. As distâncias nos cartões são em linha reta, do local mais
+            perto para o mais longe.
           </p>
         )}
         {erro && <p className="error" role="alert">{erro}</p>}
@@ -415,6 +493,57 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
                   editar no Calendário e eles aparecem aqui com pino.
                 </p>
               </div>
+            )}
+
+            {selecionado && (
+              <section className="maps-rota" aria-label="Rota até ao local escolhido">
+                <div className="maps-rota-topo">
+                  <strong>Rota até «{selecionado.ev.titulo}»</strong>
+                  <div className="maps-rota-modos" role="group" aria-label="Como vais">
+                    <button
+                      type="button"
+                      className={modoRota === 'pe' ? 'maps-rota-modo-ativo' : ''}
+                      aria-pressed={modoRota === 'pe'}
+                      onClick={() => setModoRota('pe')}
+                    >
+                      A pé
+                    </button>
+                    <button
+                      type="button"
+                      className={modoRota === 'carro' ? 'maps-rota-modo-ativo' : ''}
+                      aria-pressed={modoRota === 'carro'}
+                      onClick={() => setModoRota('carro')}
+                    >
+                      Carro
+                    </button>
+                  </div>
+                </div>
+                {!minhaPosicao ? (
+                  <p>
+                    Para veres a rota desenhada no mapa, toca em «Usar a minha
+                    localização» — a rota parte de onde estás. Sem isso, usa
+                    «Como chegar» no cartão.
+                  </p>
+                ) : rotaAtual?.estado === 'a-calcular' || !rotaAtual ? (
+                  <p role="status">A calcular a rota pelas ruas…</p>
+                ) : rotaAtual.estado === 'ok' && rotaAtual.rota ? (
+                  <p role="status">
+                    <strong>
+                      {formatarDistancia(rotaAtual.rota.distanciaM)} · cerca de{' '}
+                      {formatarDuracao(rotaAtual.rota.duracaoS)}{' '}
+                      {modoRota === 'pe' ? 'a pé' : 'de carro'}
+                    </strong>{' '}
+                    pelas ruas, desenhada no mapa. Rota OSRM/OpenStreetMap;
+                    para navegação passo a passo, «Como chegar».
+                  </p>
+                ) : (
+                  <p role="status">
+                    Não foi possível calcular a rota agora (a linha a
+                    tracejado é só a linha reta). Tenta outra vez daqui a
+                    pouco ou usa «Como chegar» no cartão.
+                  </p>
+                )}
+              </section>
             )}
 
             <div className="maps-list">
@@ -455,15 +584,6 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
                 </article>
               ))}
             </div>
-
-            {selecionado && minhaPosicao && selecionado.distancia !== null && (
-              <p className="maps-note" role="status">
-                «{selecionado.ev.titulo}» está a{' '}
-                {formatarDistancia(selecionado.distancia)} em linha reta de ti (
-                {rotuloProximidade(selecionado.distancia)}). A linha a tracejado
-                no mapa é a linha reta; a rota pelas ruas abre em «Como chegar».
-              </p>
-            )}
 
             {(naoEncontrados.length > 0 || semLocal.length > 0) && (
               <section className="maps-sem-local" aria-label="Eventos sem local no mapa">

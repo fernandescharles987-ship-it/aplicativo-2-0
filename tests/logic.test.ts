@@ -5,6 +5,7 @@ import {
   distanciaMetros, formatarDistancia, rotuloProximidade,
   localDoEvento, localDosDetalhes, detalhesComLocal, detalhesSemLocal,
   urlAppleMaps, urlGoogleMaps, semDuplicadosParaMapa, variantesGeocodificacao,
+  urlRotaOsrm, interpretarRespostaRota, formatarDuracao,
 } from '../src/lib/maps'
 import {
   parseEur, formatEur, centsToInput, savedCents, spentCents, achievedCents,
@@ -235,6 +236,35 @@ check('variantes de geocodificação: nome de negócio cai para a morada', () =>
     ['EcoDrive, Casal de Cambra', 'EcoDrive, Casal de Cambra, Portugal'],
   )
   assert.deepEqual(variantesGeocodificacao('  '), [])
+})
+check('rota OSRM: URL a pé/carro com coordenadas lng,lat', () => {
+  const origem = { lat: 38.7919, lng: -9.2186 }
+  const destino = { lat: 38.7968792, lng: -9.2286495 } // EcoDrive, Av. de Lisboa 127
+  const aPe = urlRotaOsrm(origem, destino, 'pe')
+  assert.ok(aPe.startsWith('https://routing.openstreetmap.de/routed-foot/route/v1/driving/'))
+  assert.ok(aPe.includes('-9.2186,38.7919;-9.2286495,38.7968792'))
+  assert.ok(aPe.includes('geometries=geojson'))
+  assert.ok(urlRotaOsrm(origem, destino, 'carro').includes('routed-car'))
+})
+check('rota OSRM: interpreta resposta válida e rejeita inválida sem inventar', () => {
+  const rota = interpretarRespostaRota({
+    code: 'Ok',
+    routes: [{
+      distance: 1451.9, duration: 1161.7,
+      geometry: { coordinates: [[-9.218488, 38.791851], [-9.2286495, 38.7968792]] },
+    }],
+  })
+  assert.ok(rota)
+  assert.equal(rota.pontos.length, 2)
+  assert.deepEqual(rota.pontos[1], { lat: 38.7968792, lng: -9.2286495 })
+  assert.equal(Math.round(rota.distanciaM), 1452)
+  assert.equal(interpretarRespostaRota({ code: 'NoRoute', routes: [] }), null)
+  assert.equal(interpretarRespostaRota({ code: 'Ok', routes: [{ distance: 10, duration: 10, geometry: { coordinates: [[-9.2, 38.7]] } }] }), null)
+  assert.equal(interpretarRespostaRota(null), null)
+  assert.equal(interpretarRespostaRota('erro'), null)
+  assert.equal(formatarDuracao(1161.7), '19 min')
+  assert.equal(formatarDuracao(3600), '1 h')
+  assert.equal(formatarDuracao(3900), '1 h 05 min')
 })
 
 
