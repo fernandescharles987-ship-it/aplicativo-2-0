@@ -272,7 +272,7 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
               [minhaPosicao.lat, minhaPosicao.lng],
               [item.coords.lat, item.coords.lng],
             ],
-            { color: '#e50914', weight: 3, dashArray: '6 8', opacity: 0.85 },
+            { color: '#c94f26', weight: 3, dashArray: '6 8', opacity: 0.85 },
           ).addTo(camada)
         }
       }
