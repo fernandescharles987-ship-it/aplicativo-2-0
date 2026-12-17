@@ -3,12 +3,8 @@ import type { User } from '@supabase/supabase-js'
 import { fetchEvents, saveEvent, type CalEvent } from '../lib/calendar'
 import {
   COR_GOOGLE,
-  connectGoogleCalendar,
-  disconnectGoogleCalendar,
   fetchGoogleEvents,
-  getGoogleConnectionState,
   getStoredGoogleToken,
-  googleConfigured,
 } from '../lib/googleCalendar'
 import {
   achievedCents,
@@ -89,8 +85,8 @@ function rotuloDiaSelecionado(data: Date, agora: Date): string {
  * como tal — contas ainda não existem, nada de saldo inventado),
  * cartão bege do objetivo mais urgente a atravessar a fronteira
  * preto/branco e folha branca de cantos muito arredondados com
- * as ferramentas: próximo compromisso com contagem, ações
- * rápidas, resumo em números, eventos de hoje, tarefas de hoje
+ * as ferramentas: próximo compromisso com contagem,
+ * resumo em números, eventos de hoje, tarefas de hoje
  * com caixa para concluir, objetivos com totais e poupança
  * necessária e mini-calendário do mês. Navegação inferior em
  * pílula preta flutuante só nesta página (Início, Calendário,
@@ -117,10 +113,6 @@ export default function HomePage({
   const [agora, setAgora] = useState(() => new Date())
   const [diaSel, setDiaSel] = useState<Date | null>(null)
   const [aGravarTarefa, setAGravarTarefa] = useState('')
-  const [googleLigado, setGoogleLigado] = useState(
-    () => getGoogleConnectionState(user.id) !== null || getStoredGoogleToken(user.id) !== null,
-  )
-  const [googleBusy, setGoogleBusy] = useState('')
   const assinaturaRef = useRef('')
   const carregarRef = useRef<() => Promise<void>>(async () => {})
 
@@ -165,9 +157,6 @@ export default function HomePage({
       setEventosGoogle(doGoogle)
       setObjetivos(estadoObjetivos)
     }
-    setGoogleLigado(
-      getGoogleConnectionState(user.id) !== null || getStoredGoogleToken(user.id) !== null,
-    )
     setAgora(new Date())
     setErro('')
   }, [user])
@@ -273,35 +262,6 @@ export default function HomePage({
       setAviso('Não foi possível guardar a tarefa agora. Tenta outra vez.')
     } finally {
       setAGravarTarefa('')
-    }
-  }
-
-  /** Ligar/desligar o Google Calendar a partir da home (mesma ligação do Calendário). */
-  async function alternarGoogle() {
-    if (googleBusy) return
-    setAviso('')
-    try {
-      if (googleLigado) {
-        setGoogleBusy('A desligar…')
-        await disconnectGoogleCalendar(user.id)
-        setGoogleLigado(false)
-        assinaturaRef.current = ''
-        setEventosGoogle([])
-        setAviso('Google Calendar desligado neste dispositivo.')
-      } else {
-        setGoogleBusy('A ligar…')
-        await connectGoogleCalendar(user.id, true)
-        setGoogleLigado(true)
-        assinaturaRef.current = ''
-        await carregar()
-        setAviso('Google Calendar ligado. Os teus eventos do Google aparecem aqui e no Calendário.')
-      }
-    } catch (err) {
-      setAviso(
-        err instanceof Error ? err.message : 'Não foi possível ligar ao Google. Tenta outra vez.',
-      )
-    } finally {
-      setGoogleBusy('')
     }
   }
 
@@ -486,34 +446,6 @@ export default function HomePage({
           {aviso}
         </p>
       )}
-
-      {/* Ações rápidas */}
-      <nav className="home-actions" aria-label="Ações rápidas">
-        <button type="button" className="home-action home-action-main" onClick={onNovoEvento}>
-          <span className="home-action-icon"><IconPlus /></span>
-          Novo evento
-        </button>
-        <button type="button" className="home-action" onClick={onNovoObjetivo}>
-          <span className="home-action-icon"><IconTarget /></span>
-          Novo objetivo
-        </button>
-        <button type="button" className="home-action" onClick={onOpenMaps}>
-          <span className="home-action-icon"><IconMap /></span>
-          Mapas
-        </button>
-        {googleConfigured && (
-          <button
-            type="button"
-            className={`home-action${googleLigado ? ' home-action-on' : ''}`}
-            onClick={() => void alternarGoogle()}
-            disabled={Boolean(googleBusy)}
-            aria-pressed={googleLigado}
-          >
-            <span className="home-action-icon home-action-g" aria-hidden="true">G</span>
-            {googleBusy || (googleLigado ? 'Google ligado' : 'Ligar Google')}
-          </button>
-        )}
-      </nav>
 
       {/* Resumo em números */}
       <section className="home-stats" aria-label="Resumo">
