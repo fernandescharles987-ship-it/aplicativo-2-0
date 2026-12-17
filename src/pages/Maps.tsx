@@ -165,8 +165,10 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
     // esperar por pedidos. Só se procuram os primeiros locais dos
     // eventos mais próximos por abertura — uma lista enorme de
     // locais não pode deixar a aba minutos «a procurar» nem abusar
-    // do serviço gratuito; os restantes ficam assinalados.
-    const MAX_LOCAIS_POR_ABERTURA = 25
+    // do serviço gratuito; os restantes ficam assinalados. Dez
+    // locais, com arranques espaçados de ~1 s, resolvem em segundos;
+    // 25 podiam levar perto de um minuto de fila (2026-12-17).
+    const MAX_LOCAIS_POR_ABERTURA = 10
     let aProcurarNovos = 0
     for (const local of locaisUnicos) {
       const emCache = coordenadasEmCache(local)
@@ -203,8 +205,26 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
         }))
       })
     }
+    // Prazo final da aba: aconteça o que acontecer à rede, passados
+    // 25 s nada fica em «A procurar os locais» — o que ainda não
+    // resolveu passa a aviso de falha com botão de atualizar. Se a
+    // procura terminar depois, o resultado entra na mesma e
+    // substitui o aviso.
+    const prazoFinal = window.setTimeout(() => {
+      if (!active) return
+      setCoordsPorLocal((atual) => {
+        if (!Object.values(atual).includes('a-procurar')) return atual
+        return Object.fromEntries(
+          Object.entries(atual).map(([local, coords]) => [
+            local,
+            coords === 'a-procurar' ? 'erro' : coords,
+          ]),
+        )
+      })
+    }, 25_000)
     return () => {
       active = false
+      window.clearTimeout(prazoFinal)
     }
   }, [locaisUnicos, recarregar])
 

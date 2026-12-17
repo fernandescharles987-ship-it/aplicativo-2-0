@@ -90,4 +90,5 @@ export function startVersionCheck(): void {
   })
   window.addEventListener('pageshow', () => void verificarVersao())
   window.addEventListener('online', () => void verificarVersao())
+  window.addEventListener('focus', () => void verificarVersao())
 }
