@@ -5,6 +5,7 @@ import 'leaflet/dist/leaflet.css'
 import { fetchEvents, type CalEvent } from '../lib/calendar'
 import { fetchGoogleEvents, getStoredGoogleToken } from '../lib/googleCalendar'
 import {
+  coordenadasEmCache,
   distanciaMetros,
   formatarDistancia,
   formatarDuracao,
@@ -29,7 +30,7 @@ interface Props {
 interface EventoNoMapa {
   ev: CalEvent
   local: string
-  coords: Coordenadas | null | 'a-procurar' | 'erro'
+  coords: Coordenadas | null | 'a-procurar' | 'erro' | 'adiado'
   distancia: number | null
 }
 
@@ -79,7 +80,7 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
   const [events, setEvents] = useState<CalEvent[] | null>(null)
   const [erro, setErro] = useState('')
   const [coordsPorLocal, setCoordsPorLocal] = useState<
-    Record<string, Coordenadas | null | 'a-procurar' | 'erro'>
+    Record<string, Coordenadas | null | 'a-procurar' | 'erro' | 'adiado'>
   >({})
   const [minhaPosicao, setMinhaPosicao] = useState<Coordenadas | null>(null)
   const [estadoLocalizacao, setEstadoLocalizacao] = useState<EstadoLocalizacao>('idle')
@@ -160,9 +161,34 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
 
   useEffect(() => {
     let active = true
+    // Pinos já conhecidos (cache) entram no mesmo instante, sem
+    // esperar por pedidos. Só se procuram os primeiros locais dos
+    // eventos mais próximos por abertura — uma lista enorme de
+    // locais não pode deixar a aba minutos «a procurar» nem abusar
+    // do serviço gratuito; os restantes ficam assinalados.
+    const MAX_LOCAIS_POR_ABERTURA = 25
+    let aProcurarNovos = 0
     for (const local of locaisUnicos) {
+      const emCache = coordenadasEmCache(local)
+      if (emCache !== undefined) {
+        setCoordsPorLocal((atual) =>
+          local in atual && atual[local] !== 'a-procurar'
+            ? atual
+            : { ...atual, [local]: emCache },
+        )
+        continue
+      }
+      if (aProcurarNovos >= MAX_LOCAIS_POR_ABERTURA) {
+        setCoordsPorLocal((atual) =>
+          local in atual ? atual : { ...atual, [local]: 'adiado' },
+        )
+        continue
+      }
+      aProcurarNovos++
       setCoordsPorLocal((atual) =>
-        local in atual ? atual : { ...atual, [local]: 'a-procurar' },
+        local in atual && atual[local] !== 'adiado' && atual[local] !== 'erro'
+          ? atual
+          : { ...atual, [local]: 'a-procurar' },
       )
       geocodificar(local).then((resultado) => {
         if (!active) return
@@ -180,7 +206,7 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
     return () => {
       active = false
     }
-  }, [locaisUnicos])
+  }, [locaisUnicos, recarregar])
 
   const itens: EventoNoMapa[] = useMemo(() => {
     if (!events) return []
@@ -188,7 +214,7 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
       const local = localDoEvento(ev)
       const coords = local ? (coordsPorLocal[local] ?? 'a-procurar') : null
       const distancia =
-        minhaPosicao && coords && coords !== 'a-procurar' && coords !== 'erro'
+        minhaPosicao && coords && typeof coords === 'object'
           ? distanciaMetros(minhaPosicao, coords)
           : null
       return { ev, local, coords, distancia }
@@ -198,7 +224,7 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
   const noMapa = useMemo(() => {
     const comPino = itens.filter(
       (item): item is EventoNoMapa & { coords: Coordenadas } =>
-        item.coords !== null && item.coords !== 'a-procurar' && item.coords !== 'erro',
+        item.coords !== null && typeof item.coords === 'object',
     )
     // Com localização, do mais perto para o mais longe.
     if (minhaPosicao) {
@@ -216,6 +242,7 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
     (item) => item.coords === null && item.local !== '',
   )
   const falhados = itens.filter((item) => item.coords === 'erro')
+  const adiados = itens.filter((item) => item.coords === 'adiado')
   const aProcurar = itens.some((item) => item.coords === 'a-procurar')
   const locaisPorProcurar = new Set(
     itens.filter((item) => item.coords === 'a-procurar').map((item) => item.local),
@@ -439,8 +466,7 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
             setCoordsPorLocal((atual) =>
               Object.fromEntries(
                 Object.entries(atual).filter(
-                  ([, coords]) =>
-                    coords !== null && coords !== 'a-procurar' && coords !== 'erro',
+                  ([, coords]) => coords !== null && typeof coords === 'object',
                 ),
               ),
             )
@@ -505,8 +531,9 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
           <>
             {aProcurar && (
               <p className="maps-note" role="status">
-                A procurar os locais no mapa…
-                {locaisPorProcurar > 1 ? ` (faltam ${locaisPorProcurar})` : ''}
+                {noMapa.length > 0
+                  ? `A procurar mais locais no mapa… (faltam ${locaisPorProcurar}) Os pinos já encontrados estão no mapa.`
+                  : `A procurar os locais no mapa…${locaisPorProcurar > 1 ? ` (faltam ${locaisPorProcurar})` : ''}`}
               </p>
             )}
 
@@ -610,7 +637,7 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
               ))}
             </div>
 
-            {(naoEncontrados.length > 0 || falhados.length > 0 || semLocal.length > 0) && (
+            {(naoEncontrados.length > 0 || falhados.length > 0 || adiados.length > 0 || semLocal.length > 0) && (
               <section className="maps-sem-local" aria-label="Eventos sem local no mapa">
                 <h2>Sem local no mapa</h2>
                 {naoEncontrados.map((item) => (
@@ -628,6 +655,17 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
                       Não foi possível procurar «{item.local}» no mapa agora
                       (rede ou serviço lento). Toca no botão de atualizar, no
                       topo, para tentar outra vez.
+                    </span>
+                  </p>
+                ))}
+                {adiados.map((item) => (
+                  <p key={item.ev.id}>
+                    <strong>{item.ev.titulo}</strong> · {formatarQuando(item.ev)}
+                    <br />
+                    <span>
+                      «{item.local}» ainda não foi procurado (muitos locais
+                      de uma vez). Toca no botão de atualizar, no topo, para
+                      procurar os seguintes.
                     </span>
                   </p>
                 ))}

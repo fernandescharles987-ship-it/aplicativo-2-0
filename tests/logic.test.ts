@@ -6,7 +6,7 @@ import {
   localDoEvento, localDosDetalhes, detalhesComLocal, detalhesSemLocal,
   urlAppleMaps, urlGoogleMaps, semDuplicadosParaMapa, variantesGeocodificacao,
   urlRotaOsrm, interpretarRespostaRota, formatarDuracao,
-  interpretarRespostaNominatim, limparCacheAntiga,
+  interpretarRespostaNominatim, interpretarRespostaPhoton, limparCacheAntiga, pontuarLocal,
 } from '../src/lib/maps'
 import {
   parseEur, formatEur, centsToInput, savedCents, spentCents, achievedCents,
@@ -226,10 +226,12 @@ check('mapa junta cópia da app e do Google no mesmo horário, fica a com local'
   const gemeo = evMapa({ id: 'app3', origem: 'app' })
   assert.equal(semDuplicadosParaMapa([daApp, gemeo]).length, 2)
 })
-check('variantes de geocodificação: nome de negócio cai para a morada', () => {
+check('variantes de geocodificação: morada com número vem primeiro', () => {
+  // A morada é a variante que o Nominatim encontra; tentá-la
+  // primeiro poupa um pedido vazio (e o espaçamento de 1 s).
   assert.deepEqual(
-    variantesGeocodificacao('EcoDrive, Avenida de Lisboa 127, Casal de Cambra'),
-    ['EcoDrive, Avenida de Lisboa 127, Casal de Cambra', 'Avenida de Lisboa 127, Casal de Cambra', 'EcoDrive, Avenida de Lisboa 127, Casal de Cambra, Portugal'],
+    variantesGeocodificacao('EcoDrive, Avenida de Lisboa 127, 2605-033 Casal de Cambra'),
+    ['Avenida de Lisboa 127, 2605-033 Casal de Cambra', 'EcoDrive, Avenida de Lisboa 127, 2605-033 Casal de Cambra'],
   )
   // Sem morada com número, não se inventa outro sítio (nada de centro da vila).
   assert.deepEqual(
@@ -237,6 +239,37 @@ check('variantes de geocodificação: nome de negócio cai para a morada', () =>
     ['EcoDrive, Casal de Cambra', 'EcoDrive, Casal de Cambra, Portugal'],
   )
   assert.deepEqual(variantesGeocodificacao('  '), [])
+})
+check('mapa: entre cópias fica a morada mais completa, não a primeira', () => {
+  // Cenário real das aulas verdes: cópia da app com local curto,
+  // cópia do Google com morada completa. Ficar a da app deixava o
+  // evento sem pino, porque o nome do negócio não se encontra.
+  const daApp = evMapa({ id: 'app1', origem: 'app', detalhes: 'Local: EcoDrive, Casal de Cambra\nLevar Licença de Aprendizagem' })
+  const doGoogle = evMapa({ id: 'g1', origem: 'google', local: 'EcoDrive, Avenida de Lisboa 127, 2605-033 Casal de Cambra' })
+  assert.deepEqual(semDuplicadosParaMapa([daApp, doGoogle]).map((ev) => ev.id), ['g1'])
+  assert.ok(pontuarLocal('EcoDrive, Avenida de Lisboa 127, 2605-033 Casal de Cambra') > pontuarLocal('EcoDrive, Casal de Cambra'))
+  assert.equal(pontuarLocal(''), 0)
+})
+check('mapa: descrição curta do Google não é local; detalhes curtos da app são', () => {
+  assert.equal(
+    localDoEvento(evMapa({ origem: 'google', detalhes: 'Levar documentos' })),
+    '',
+  )
+  assert.equal(
+    localDoEvento(evMapa({ origem: 'app', detalhes: 'EcoDrive, Casal de Cambra' })),
+    'EcoDrive, Casal de Cambra',
+  )
+})
+check('geocodificação alternativa (Photon): interpreta GeoJSON sem inventar', () => {
+  assert.deepEqual(
+    interpretarRespostaPhoton(true, {
+      features: [{ geometry: { coordinates: [-9.2286495, 38.7968792] } }],
+    }),
+    { tipo: 'encontrado', coords: { lat: 38.7968792, lng: -9.2286495 } },
+  )
+  assert.deepEqual(interpretarRespostaPhoton(true, { features: [] }), { tipo: 'nao-encontrado' })
+  assert.deepEqual(interpretarRespostaPhoton(false, null), { tipo: 'erro' })
+  assert.deepEqual(interpretarRespostaPhoton(true, null), { tipo: 'erro' })
 })
 check('geocodificação: distingue encontrado, não encontrado e erro passageiro', () => {
   // Resposta real do Nominatim para a morada da EcoDrive (2026-12-17).

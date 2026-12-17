@@ -51,8 +51,12 @@ export function localDoEvento(ev: CalEvent): string {
   if (ev.local?.trim()) return ev.local.trim()
   const dosDetalhes = localDosDetalhes(ev.detalhes)
   if (dosDetalhes) return dosDetalhes
-  // Eventos antigos: detalhes curtos numa só linha costumam ser o
-  // sítio («EcoDrive, Casal de Cambra»). Notas longas não são local.
+  // Eventos antigos da app: detalhes curtos numa só linha costumam
+  // ser o sítio («EcoDrive, Casal de Cambra»). Nos eventos do Google
+  // os detalhes são a descrição — uma descrição curta («Levar
+  // documentos») não é um local e só entupia a fila de procura no
+  // mapa com pedidos inúteis (visto em 2026-12-17).
+  if (ev.origem === 'google') return ''
   const texto = ev.detalhes.trim()
   if (texto && !texto.includes('\n') && texto.length <= 90) return texto
   return ''
@@ -65,6 +69,23 @@ export function localDoEvento(ev: CalEvent): string {
  * nos dados do Calendário. Só junta cópias de origens diferentes
  * no mesmo horário exato; eventos distintos ficam todos.
  */
+/**
+ * Qualidade de um local para o mapa: morada com código postal e
+ * número encontra-se; só o nome do negócio («EcoDrive, Casal de
+ * Cambra») normalmente não. Serve para, entre cópias do mesmo
+ * compromisso, ficar a que tem a morada mais completa — antes
+ * ficava a primeira com qualquer local, e a cópia da app (local
+ * curto) escondia a do Google (morada completa), sem pino.
+ */
+export function pontuarLocal(local: string): number {
+  const limpo = local.trim()
+  if (!limpo) return 0
+  let pontos = Math.min(limpo.length, 60) / 60
+  if (/\d/.test(limpo)) pontos += 2
+  if (/\d{4}-\d{3}/.test(limpo)) pontos += 3
+  return pontos
+}
+
 export function semDuplicadosParaMapa(eventos: CalEvent[]): CalEvent[] {
   const grupos = new Map<string, CalEvent[]>()
   for (const ev of eventos) {
@@ -80,10 +101,12 @@ export function semDuplicadosParaMapa(eventos: CalEvent[]): CalEvent[] {
       resultado.push(...grupo)
       continue
     }
-    const melhor =
-      grupo.find((ev) => localDoEvento(ev)) ??
-      grupo.find((ev) => ev.origem === 'google') ??
-      grupo[0]
+    const melhor = [...grupo].sort((a, b) => {
+      const diferenca = pontuarLocal(localDoEvento(b)) - pontuarLocal(localDoEvento(a))
+      if (diferenca !== 0) return diferenca
+      // Empate: a cópia do Google traz o local no campo próprio.
+      return (b.origem === 'google' ? 1 : 0) - (a.origem === 'google' ? 1 : 0)
+    })[0]
     resultado.push(melhor)
   }
   return resultado.sort((a, b) => a.data_inicio.localeCompare(b.data_inicio))
@@ -99,13 +122,16 @@ export function semDuplicadosParaMapa(eventos: CalEvent[]): CalEvent[] {
 export function variantesGeocodificacao(local: string): string[] {
   const limpo = local.trim()
   if (!limpo) return []
-  const variantes = [limpo]
   const segmentos = limpo.split(',').map((s) => s.trim()).filter(Boolean)
-  if (segmentos.length > 1) {
-    const resto = segmentos.slice(1).join(', ')
-    if (/\d/.test(resto)) variantes.push(resto)
+  const resto = segmentos.length > 1 ? segmentos.slice(1).join(', ') : ''
+  // Morada com número primeiro: é a variante que o Nominatim
+  // encontra. Antes tentava-se o nome completo primeiro e gastava-se
+  // um pedido (com o espaçamento de 1 s) numa resposta vazia.
+  const variantes =
+    resto && /\d/.test(resto) ? [resto, limpo] : [limpo]
+  if (!/\d/.test(limpo) && !/portugal/i.test(limpo)) {
+    variantes.push(`${limpo}, Portugal`)
   }
-  if (!/portugal/i.test(limpo)) variantes.push(`${limpo}, Portugal`)
   return [...new Set(variantes)]
 }
 
@@ -268,7 +294,7 @@ const INTERVALO_MS = 1100
  * variante resolve ou falha em segundos e a página chega sempre a
  * um estado final: pino, «não encontrado» ou aviso de falha.
  */
-const LIMITE_PEDIDO_MS = 8000
+const LIMITE_PEDIDO_MS = 6000
 
 type CacheGeocodificacao = Record<string, Coordenadas | null>
 
@@ -323,10 +349,40 @@ function chaveCache(local: string): string {
   return local.trim().toLowerCase().replace(/\s+/g, ' ')
 }
 
-let ultimoPedido = 0
-let fila: Promise<unknown> = Promise.resolve()
+let proximoSlot = 0
 /** Pedidos em curso por local: chamadas repetidas partilham o mesmo. */
 const emCurso = new Map<string, Promise<ResultadoGeocodificacao>>()
+
+/**
+ * Reserva o próximo instante de arranque de um pedido ao Nominatim
+ * (no máximo 1/segundo, como o serviço pede). Os pedidos podem
+ * sobrepor-se no tempo — só os arranques são espaçados. Antes era
+ * uma fila estritamente sequencial: com rede lenta, cada local
+ * esperava o anterior terminar (até 3 variantes × limite de tempo)
+ * e a aba ficava minutos em «A procurar os locais» (2026-12-17).
+ */
+async function aguardarSlot(): Promise<void> {
+  const agora = Date.now()
+  const inicio = Math.max(agora, proximoSlot)
+  proximoSlot = inicio + INTERVALO_MS
+  const espera = inicio - agora
+  if (espera > 0) await new Promise((r) => setTimeout(r, espera))
+}
+
+/**
+ * Coordenadas já em cache para um local, sem pedidos: coordenadas,
+ * null (não encontrado definitivo) ou undefined (ainda não
+ * procurado). Permite mostrar os pinos conhecidos no mesmo instante
+ * em que a aba abre.
+ */
+export function coordenadasEmCache(
+  local: string,
+): Coordenadas | null | undefined {
+  const chave = chaveCache(local)
+  if (!chave) return null
+  const cache = lerCache()
+  return chave in cache ? cache[chave] : undefined
+}
 
 /**
  * Resultado de geocodificar um local. «erro» é falha passageira
@@ -356,6 +412,30 @@ export function interpretarRespostaNominatim(
 }
 
 /**
+ * Interpreta a resposta do Photon (geocodificador gratuito sobre
+ * OpenStreetMap, sem chave), usado como alternativa quando o
+ * Nominatim falha ou está a limitar pedidos. GeoJSON: coordenadas
+ * em [lng, lat]. Sem inventar coordenadas.
+ */
+export function interpretarRespostaPhoton(
+  httpOk: boolean,
+  dados: unknown,
+): ResultadoGeocodificacao {
+  if (!httpOk) return { tipo: 'erro' }
+  const features = (dados as { features?: unknown } | null)?.features
+  if (!Array.isArray(features)) return { tipo: 'erro' }
+  const primeiro = features[0] as
+    | { geometry?: { coordinates?: [number, number] } }
+    | undefined
+  if (!primeiro) return { tipo: 'nao-encontrado' }
+  const lng = Number(primeiro.geometry?.coordinates?.[0])
+  const lat = Number(primeiro.geometry?.coordinates?.[1])
+  return Number.isFinite(lat) && Number.isFinite(lng)
+    ? { tipo: 'encontrado', coords: { lat, lng } }
+    : { tipo: 'erro' }
+}
+
+/**
  * Coordenadas de um local via Nominatim (OpenStreetMap), com cache
  * local para não repetir pedidos e limite de tempo por pedido —
  * resolve sempre, nunca fica pendurado. Só «encontrado» e
@@ -376,9 +456,7 @@ export function geocodificar(local: string): Promise<ResultadoGeocodificacao> {
   if (existente) return existente
 
   const pedir = async (consulta: string): Promise<ResultadoGeocodificacao> => {
-    const espera = ultimoPedido + INTERVALO_MS - Date.now()
-    if (espera > 0) await new Promise((r) => setTimeout(r, espera))
-    ultimoPedido = Date.now()
+    await aguardarSlot()
     const params = new URLSearchParams({
       q: consulta,
       format: 'jsonv2',
@@ -405,28 +483,62 @@ export function geocodificar(local: string): Promise<ResultadoGeocodificacao> {
     }
   }
 
+  const pedirPhoton = async (
+    consulta: string,
+  ): Promise<ResultadoGeocodificacao> => {
+    const params = new URLSearchParams({ q: consulta, limit: '1' })
+    const controlo = new AbortController()
+    const limite = window.setTimeout(() => controlo.abort(), LIMITE_PEDIDO_MS)
+    try {
+      const resposta = await fetch(
+        `https://photon.komoot.io/api/?${params.toString()}`,
+        { headers: { Accept: 'application/json' }, signal: controlo.signal },
+      )
+      if (!resposta.ok) return { tipo: 'erro' }
+      return interpretarRespostaPhoton(
+        true,
+        await resposta.json().catch(() => null),
+      )
+    } catch {
+      return { tipo: 'erro' }
+    } finally {
+      window.clearTimeout(limite)
+    }
+  }
+
+  const guardar = (coords: Coordenadas | null) => {
+    const atual = lerCache()
+    atual[chave] = coords
+    gravarCache(atual)
+  }
+
   const tarefa = async (): Promise<ResultadoGeocodificacao> => {
+    const variantes = variantesGeocodificacao(local)
     let houveErro = false
-    for (const variante of variantesGeocodificacao(local)) {
+    for (const variante of variantes) {
       const resultado = await pedir(variante)
       if (resultado.tipo === 'encontrado') {
-        const atual = lerCache()
-        atual[chave] = resultado.coords
-        gravarCache(atual)
+        guardar(resultado.coords)
         return resultado
       }
       if (resultado.tipo === 'erro') houveErro = true
     }
-    if (houveErro) return { tipo: 'erro' }
-    const atual = lerCache()
-    atual[chave] = null
-    gravarCache(atual)
+    if (houveErro) {
+      // Nominatim a falhar/limitar: tenta o Photon com a melhor
+      // variante antes de desistir, para o pino aparecer na mesma.
+      const alternativa = await pedirPhoton(variantes[0] ?? local)
+      if (alternativa.tipo === 'encontrado') {
+        guardar(alternativa.coords)
+        return alternativa
+      }
+      return { tipo: 'erro' }
+    }
+    guardar(null)
     return { tipo: 'nao-encontrado' }
   }
 
-  // Pedidos em fila, um de cada vez, respeitando o intervalo.
-  const resultado = fila.then(tarefa, tarefa)
-  fila = resultado.catch(() => null)
+  // Arranques espaçados pelo aguardarSlot; as tarefas sobrepõem-se.
+  const resultado = tarefa()
   emCurso.set(chave, resultado)
   void resultado.finally(() => emCurso.delete(chave))
   return resultado
