@@ -2531,3 +2531,136 @@ input,select,textarea{color-scheme:light}
   min-height:38px;padding:7px 14px;font-size:0.88rem;font-weight:650;
 }
 .maps-rota-modos button.maps-rota-modo-ativo{background:var(--seal,#c94f26);color:#fffdf6}
+
+/* ===== Aba Contas (modelo 1 aprovado no Figma, 2026-12-18) =====
+   Cartão verde-garrafa de saldo total, contas em cartões-folha com
+   sombra dura, botão lacre «+ Nova conta», extrato recente e pílula
+   de navegação — estilo caderno, como o resto do site. */
+.accounts-page{
+  min-height:100dvh;background:var(--rings),var(--paper);color:var(--ink);
+  display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);
+  overflow-x:hidden;
+}
+.accounts-header{
+  display:flex;align-items:center;gap:3.68px;padding:7.36px 9.2px;flex:0 0 auto;
+  background:rgba(244,238,225,.94);border-bottom:1.5px solid var(--ink);
+}
+.accounts-header h1{
+  flex:1;min-width:0;font-family:var(--font-display);letter-spacing:-.01em;
+  font-size:1.147rem;font-weight:600;margin:0;padding:5.52px 7.36px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.accounts-header-brand{display:inline-flex;flex:none;padding-right:7.36px}
+.accounts-main{
+  flex:1;width:100%;max-width:515.2px;margin:0 auto;
+  padding:14.72px 14.72px calc(103.04px + env(safe-area-inset-bottom));
+}
+.accounts-main .gcal-local-note{border-radius:11.96px;margin-bottom:12.88px}
+.accounts-total{
+  background:linear-gradient(150deg,#1e4a3e,#14624e);color:#f4eee1;
+  border:1.5px solid var(--ink);border-radius:14.72px;
+  box-shadow:4px 4px 0 var(--seal);
+  padding:18.4px;display:flex;flex-direction:column;gap:2.76px;
+}
+.accounts-total-label{
+  color:rgba(244,238,225,.72);text-transform:uppercase;
+  letter-spacing:.13em;font-size:.66rem;font-weight:700;
+}
+.accounts-total-value{
+  font-family:var(--font-display);letter-spacing:-.01em;font-weight:600;
+  font-size:2.3rem;line-height:1.12;overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums;
+}
+.accounts-total-sub{color:rgba(244,238,225,.82);font-size:0.865rem}
+.accounts-list{
+  list-style:none;margin:16.56px 0 0;padding:0;
+  display:flex;flex-direction:column;gap:11.04px;
+}
+.account-card{
+  width:100%;display:flex;align-items:center;gap:12.88px;text-align:left;cursor:pointer;
+  background:var(--card);border:1.5px solid var(--line-strong);border-radius:12px;
+  box-shadow:3px 3px 0 rgba(23,53,46,.14);
+  padding:15.64px;color:var(--ink);min-width:0;
+}
+.account-card:active{background:var(--surface-2)}
+.account-icon{
+  flex:0 0 auto;width:47.84px;height:47.84px;border-radius:14.72px;
+  display:flex;align-items:center;justify-content:center;
+}
+.account-card-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.account-card-body strong{font-size:0.987rem;overflow-wrap:anywhere}
+.account-card-body small{color:var(--muted);font-size:0.827rem}
+.account-balance{
+  flex:0 0 auto;font-weight:700;font-size:1.015rem;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right;
+}
+.account-balance-neg{color:var(--seal-dark)}
+.accounts-empty{
+  margin-top:16.56px;background:var(--card);border:1.5px dashed var(--line-strong);
+  border-radius:14.72px;padding:27.6px 20.24px;text-align:center;
+  display:flex;flex-direction:column;align-items:center;gap:7.36px;
+}
+.accounts-empty-icon{
+  width:62.56px;height:62.56px;border-radius:50%;
+  background:var(--seal-soft);color:var(--seal-dark);
+  display:flex;align-items:center;justify-content:center;
+}
+.accounts-empty h2{
+  margin:5.52px 0 0;font-size:1.109rem;
+  font-family:var(--font-display);letter-spacing:-.01em;font-weight:600;
+}
+.accounts-empty p{margin:0;color:var(--muted);font-size:0.884rem;line-height:1.45}
+.accounts-new-btn{
+  width:100%;min-height:49.68px;margin-top:16.56px;cursor:pointer;
+  background:var(--seal);color:#fffdf6;font-weight:700;font-size:0.94rem;
+  border:1.5px solid var(--ink);border-radius:11.04px;
+  box-shadow:3px 3px 0 rgba(23,53,46,.85);padding:12.88px 16.56px;
+}
+.accounts-new-btn:active{transform:scale(.985)}
+.accounts-statement{margin-top:23.92px}
+.accounts-statement h2{
+  font-family:var(--font-display);letter-spacing:-.01em;font-weight:600;
+  font-size:1.053rem;margin:0 0 7.36px;
+}
+.accounts-statement-empty{
+  margin:0;background:var(--card);border:1.5px dashed var(--line-strong);
+  border-radius:12px;padding:15.64px;color:var(--muted);
+  font-size:0.884rem;line-height:1.45;
+}
+.accounts-statement-list{
+  list-style:none;margin:0;padding:2px 15.64px;
+  background:var(--card);border:1.5px solid var(--line-strong);border-radius:12px;
+  box-shadow:3px 3px 0 rgba(23,53,46,.14);
+  display:flex;flex-direction:column;
+}
+.accounts-statement-list li{
+  display:flex;align-items:center;gap:11.04px;padding:11.04px 0;
+  border-bottom:1px solid var(--line);min-width:0;
+}
+.accounts-statement-list li:last-child{border-bottom:0}
+.accounts-statement-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.accounts-statement-text strong{font-weight:600;overflow-wrap:anywhere}
+.accounts-statement-text small{color:var(--muted);font-size:0.771rem;overflow-wrap:anywhere}
+.accounts-statement-in,.accounts-statement-out{
+  flex:0 0 auto;font-weight:700;font-variant-numeric:tabular-nums;
+}
+.accounts-statement-in{color:#0f7a55}
+.accounts-statement-out{color:var(--seal-dark)}
+.accounts-sheet-brand{display:inline-flex;flex:none}
+.accounts-save-btn{width:100%;margin-top:20.24px}
+.accounts-page .gcal-sheet-error{
+  background:#f9e3da;border:1.5px solid rgba(201,79,38,.55);color:var(--seal-dark);
+}
+.accounts-page .gcal-sheet-delete{
+  border:1.5px solid rgba(201,79,38,.6);background:#f9e3da;color:var(--seal-dark);
+}
+.accounts-page .gcal-sheet-delete-confirm button{
+  background:var(--surface-2);color:var(--ink);border:1.5px solid var(--line-strong);
+}
+.accounts-page .gcal-sheet-delete-confirm .gcal-sheet-delete-yes{
+  background:#b3261e;border-color:var(--ink);color:#fffdf6;
+}
+.accounts-page .gcal-sheet-hint{color:var(--muted)}
+@media (prefers-reduced-motion:reduce){
+  .accounts-new-btn:active{transform:none}
+}

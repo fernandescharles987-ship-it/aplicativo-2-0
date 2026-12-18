@@ -384,3 +384,132 @@ create policy "own goal photos delete"
   on public.goal_photos for delete
   to authenticated
   using (auth.uid() = user_id);
+
+-- ============================================================
+-- Contas (aba Contas, modelo 1 aprovado por Fernandes em
+-- 2026-12-18): contas + movimentos (saldo inicial e ajustes).
+-- Executar uma vez no painel: SQL Editor → colar → Run.
+-- Depois expor as tabelas na Data API (Integrations → Data API
+-- → Exposed tables: accounts e account_movements).
+-- Enquanto não for executado/exposto, a app guarda as contas só
+-- no dispositivo (fallback local honesto) e sincroniza na
+-- entrada seguinte. Valores em cêntimos; o saldo de cada conta
+-- é a soma dos movimentos (saldo inicial + ajustes).
+-- ============================================================
+
+create table if not exists public.accounts (
+  id uuid primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  nome text not null default '',
+  tipo text not null default 'ordem'
+    check (tipo in ('ordem', 'poupanca', 'dinheiro', 'outra')),
+  saldo_inicial_cents bigint not null default 0,
+  cor text not null default '#14624e',
+  icone text not null default 'banco',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists accounts_user_idx
+  on public.accounts (user_id, created_at);
+
+alter table public.accounts enable row level security;
+
+-- Cada utilizador só vê e altera as suas próprias contas.
+drop policy if exists "own accounts select" on public.accounts;
+create policy "own accounts select"
+  on public.accounts for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+drop policy if exists "own accounts insert" on public.accounts;
+create policy "own accounts insert"
+  on public.accounts for insert
+  to authenticated
+  with check (auth.uid() = user_id);
+
+drop policy if exists "own accounts update" on public.accounts;
+create policy "own accounts update"
+  on public.accounts for update
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "own accounts delete" on public.accounts;
+create policy "own accounts delete"
+  on public.accounts for delete
+  to authenticated
+  using (auth.uid() = user_id);
+
+create or replace function public.accounts_touch_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists accounts_touch_updated_at on public.accounts;
+create trigger accounts_touch_updated_at
+  before update on public.accounts
+  for each row execute function public.accounts_touch_updated_at();
+
+create table if not exists public.account_movements (
+  id uuid primary key,
+  account_id uuid not null references public.accounts (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  valor_cents bigint not null,
+  descricao text not null default '',
+  tipo text not null default 'ajuste'
+    check (tipo in ('saldo_inicial', 'ajuste')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists account_movements_user_account_idx
+  on public.account_movements (user_id, account_id, created_at);
+
+alter table public.account_movements enable row level security;
+
+-- Cada utilizador só vê e altera os seus próprios movimentos.
+drop policy if exists "own account movements select" on public.account_movements;
+create policy "own account movements select"
+  on public.account_movements for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+drop policy if exists "own account movements insert" on public.account_movements;
+create policy "own account movements insert"
+  on public.account_movements for insert
+  to authenticated
+  with check (auth.uid() = user_id);
+
+drop policy if exists "own account movements update" on public.account_movements;
+create policy "own account movements update"
+  on public.account_movements for update
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "own account movements delete" on public.account_movements;
+create policy "own account movements delete"
+  on public.account_movements for delete
+  to authenticated
+  using (auth.uid() = user_id);
+
+create or replace function public.account_movements_touch_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists account_movements_touch_updated_at on public.account_movements;
+create trigger account_movements_touch_updated_at
+  before update on public.account_movements
+  for each row execute function public.account_movements_touch_updated_at();

@@ -19,6 +19,10 @@ import {
   resumoObjetivosHome,
 } from '../src/lib/home'
 import { membroDesde, metodoEntrada } from '../src/lib/profileSummary'
+import {
+  ajusteParaSaldoCents, extratoRecente, novaConta, novoMovimentoConta,
+  saldoContaCents, saldoTotalCents, type AccountMovement,
+} from '../src/lib/accounts'
 
 let passed = 0
 function check(nome: string, fn: () => void) {
@@ -467,5 +471,36 @@ check('perfil: membro desde só com data válida da conta', () => {
   assert.equal(membroDesde({ created_at: 'não é data' }), null)
   assert.equal(membroDesde({}), null)
 })
+
+/* Contas: saldo é a soma dos movimentos; extrato sem inventar */
+{
+  const ordem = novaConta({ nome: 'Conta à ordem', saldo_inicial_cents: 90000 })
+  const poupanca = novaConta({ nome: 'Poupança', tipo: 'poupanca', saldo_inicial_cents: 100000 })
+  const movs: AccountMovement[] = [
+    { ...novoMovimentoConta(ordem.id, 90000, 'saldo_inicial'), created_at: '2026-12-18T00:00:00Z' },
+    { ...novoMovimentoConta(poupanca.id, 100000, 'saldo_inicial'), created_at: '2026-12-18T00:01:00Z' },
+    { ...novoMovimentoConta(ordem.id, -39000, 'ajuste'), created_at: '2026-12-18T00:02:00Z' },
+    // Movimento de conta apagada não entra no total nem no extrato.
+    { ...novoMovimentoConta('apagada', 50000, 'ajuste'), created_at: '2026-12-18T00:03:00Z' },
+  ]
+  const estado = { accounts: [ordem, poupanca], movements: movs }
+  check('contas: saldo por conta e total real somado', () => {
+    assert.equal(saldoContaCents(ordem.id, movs), 51000)
+    assert.equal(saldoContaCents(poupanca.id, movs), 100000)
+    assert.equal(saldoTotalCents(estado), 151000)
+    assert.equal(saldoTotalCents({ accounts: [], movements: [] }), 0)
+  })
+  check('contas: extrato recente ordenado, com nome da conta e limite', () => {
+    const extrato = extratoRecente(estado, 2)
+    assert.deepEqual(extrato.map((x) => x.movimento.valor_cents), [-39000, 100000])
+    assert.equal(extrato[0].contaNome, 'Conta à ordem')
+    assert.equal(extratoRecente({ accounts: [], movements: [] }).length, 0)
+  })
+  check('contas: ajuste para o saldo pretendido', () => {
+    assert.equal(ajusteParaSaldoCents(51000, 60000), 9000)
+    assert.equal(ajusteParaSaldoCents(51000, 51000), 0)
+    assert.equal(ajusteParaSaldoCents(51000, -1000), -52000)
+  })
+}
 
 console.log(`\n${passed} testes passaram.`)

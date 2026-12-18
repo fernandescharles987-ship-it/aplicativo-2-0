@@ -4,6 +4,7 @@ import { supabase } from './lib/supabase'
 import { fetchProfile, initialProfile, type ProfileData } from './lib/profile'
 import { fetchEvents } from './lib/calendar'
 import { fetchGoals } from './lib/goals'
+import { fetchAccounts } from './lib/accounts'
 import {
   SESSION_EXPIRED_MESSAGE,
   clearActivity,
@@ -25,14 +26,14 @@ type ProfileState =
 
 /**
  * Antes de terminar a sessão por inatividade, tenta confirmar as
- * alterações pendentes deste utilizador (perfil, Calendário e
- * Objetivos sincronizam os pendentes ao ler). Com limite de tempo
+ * alterações pendentes deste utilizador (perfil, Calendário,
+ * Objetivos e Contas sincronizam os pendentes ao ler). Com limite de tempo
  * para não prender o ecrã: o que não confirmar continua marcado
  * como pendente, chaveado por utilizador, e sincroniza na próxima
  * entrada da mesma conta — nunca aparece noutra conta.
  */
 async function tentarConfirmarPendentes(user: User): Promise<void> {
-  const tarefas = Promise.allSettled([fetchProfile(user), fetchEvents(user), fetchGoals(user)])
+  const tarefas = Promise.allSettled([fetchProfile(user), fetchEvents(user), fetchGoals(user), fetchAccounts(user)])
   const limite = new Promise<void>((resolve) => window.setTimeout(resolve, 8_000))
   await Promise.race([tarefas, limite])
 }

@@ -7,6 +7,7 @@ import ProfileSetupPage from './ProfileSetup'
 import CalendarPage from './Calendar'
 import GoalsPage from './Goals'
 import HomePage from './Home'
+import AccountsPage from './Accounts'
 // Aba Mapas (Leaflet) só carrega quando é aberta: o login fica leve.
 const MapsPage = lazy(() => import('./Maps'))
 
@@ -17,7 +18,7 @@ interface Props {
   profileAviso?: string
 }
 
-type View = 'home' | 'profile' | 'calendar' | 'goals' | 'maps'
+type View = 'home' | 'profile' | 'calendar' | 'goals' | 'maps' | 'accounts'
 
 interface MenuItem {
   label: string
@@ -47,7 +48,6 @@ interface DrawerSection {
  */
 const MENU_ITEMS: MenuItem[] = [
   { label: 'Relatórios', icon: <IconChart /> },
-  { label: 'Contas', icon: <IconWallet /> },
   { label: 'Transações', icon: <IconSwap /> },
   { label: 'Cartões', icon: <IconCard /> },
 ]
@@ -70,6 +70,7 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
   const [pedidoNovoEvento, setPedidoNovoEvento] = useState(false)
   const [pedidoNovoObjetivo, setPedidoNovoObjetivo] = useState(false)
   const [openingMaps, setOpeningMaps] = useState(false)
+  const [openingAccounts, setOpeningAccounts] = useState(false)
   const [error, setError] = useState('')
   const closeTimer = useRef<number | null>(null)
 
@@ -135,6 +136,15 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
     setOpeningMaps(false)
   }
 
+  async function goAccounts() {
+    closeMenu()
+    if (view === 'accounts') return
+    setOpeningAccounts(true)
+    await waitMinimum(Date.now())
+    setView('accounts')
+    setOpeningAccounts(false)
+  }
+
   useEffect(() => {
     if (!menuMounted) return
     function onKey(e: KeyboardEvent) {
@@ -186,13 +196,19 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
     },
     {
       label: 'Finanças',
-      entries: MENU_ITEMS.map((item, i) => ({
-        id: `fin-${item.label}`,
-        label: item.label,
-        icon: item.icon,
-        ring: i % 2 === 1,
-        disabled: true,
-      })),
+      entries: [
+        { id: 'fin-Relatórios', label: 'Relatórios', icon: <IconChart />, disabled: true },
+        {
+          id: 'accounts', label: 'Contas', icon: <IconWallet />, ring: true,
+          active: view === 'accounts', disabled: openingAccounts, onClick: goAccounts,
+        },
+        ...MENU_ITEMS.slice(1).map((item) => ({
+          id: `fin-${item.label}`,
+          label: item.label,
+          icon: item.icon,
+          disabled: true,
+        })),
+      ],
     },
     {
       label: 'Geral',
@@ -227,7 +243,7 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
 
   return (
     <div className="blank-page">
-      {view !== 'calendar' && view !== 'goals' && view !== 'maps' && (
+      {view !== 'calendar' && view !== 'goals' && view !== 'maps' && view !== 'accounts' && (
       <button
         type="button"
         className="menu-button"
@@ -284,6 +300,16 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
         <Suspense fallback={<WaitingOverlay text="A abrir os mapas…" />}>
           <MapsPage user={user} onOpenMenu={openMenu} />
         </Suspense>
+      )}
+
+      {view === 'accounts' && (
+        <AccountsPage
+          user={user}
+          onOpenMenu={openMenu}
+          onOpenHome={goHome}
+          onOpenCalendar={() => void goCalendar()}
+          onOpenGoals={() => void goGoals()}
+        />
       )}
 
       {view === 'calendar' && (
@@ -413,6 +439,7 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
       {openingCalendar && <WaitingOverlay text="A abrir o calendário…" />}
       {openingGoals && <WaitingOverlay text="A abrir os objetivos…" />}
       {openingMaps && <WaitingOverlay text="A abrir os mapas…" />}
+      {openingAccounts && <WaitingOverlay text="A abrir as contas…" />}
       {signingOut && <WaitingOverlay text="A sair…" />}
     </div>
   )

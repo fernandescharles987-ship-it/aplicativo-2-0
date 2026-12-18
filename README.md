@@ -62,8 +62,8 @@ npm run preview   # http://localhost:4174
   cabeçalho com foto/nome/email/membro desde, resumo real de
   objetivos/eventos/Google Calendar, dados pessoais, conta e
   sessão de 10 minutos com sair), Início,
-  Calendário, Objetivos e Mapas clicáveis e os restantes
-  itens visíveis ainda sem aba; «Sair» no fundo.
+  Calendário, Objetivos, Mapas e Contas clicáveis e os
+  restantes itens visíveis ainda sem aba; «Sair» no fundo.
 - **Aba Mapas** (pedida por Fernandes em 2026-12-16): eventos
   próximos do Calendário com local marcados no mapa
   (Leaflet + OpenStreetMap, gratuito, com atribuição;
@@ -77,6 +77,20 @@ npm run preview   # http://localhost:4174
   (e há alternativa Google Maps). Eventos sem local ou com
   local não encontrado ficam listados honestamente em
   «Sem local no mapa». Só lê os eventos existentes.
+- **Aba Contas** (modelo 1 desenhado no Figma e aprovado por
+  Fernandes em 2026-12-18): cartão verde-garrafa de saldo total
+  real, contas em cartões-folha com sombra dura, botão lacre
+  «+ Nova conta», extrato recente dos movimentos reais (saldo
+  inicial e ajustes de saldo; sem transações inventadas) e
+  pílula de navegação. Criar/editar/apagar conta (nome, tipo,
+  saldo inicial/atual, ícone e cor); o saldo de cada conta é a
+  soma dos movimentos. Tabelas `accounts` e
+  `account_movements` no Supabase novo (valores em cêntimos,
+  RLS por utilizador; SQL em `supabase/schema.sql` — executar o
+  bloco «Contas» e expor as duas tabelas na Data API). Enquanto
+  o SQL não for executado/exposto, guarda só no dispositivo
+  (fallback local honesto) e sincroniza na entrada seguinte.
+  Sem dados de exemplo na conta dele.
 - **Aba Calendário** estilo referência: vistas Agenda, Dia,
   3 dias, Semana e Mês, criar Evento/Tarefa/Aniversário,
   feriados de Portugal, tabela `calendar_events` no Supabase
@@ -135,7 +149,7 @@ npm run preview   # http://localhost:4174
   com a página escondida/fechada conta: ao voltar após mais de
   10 minutos, termina logo sem mostrar dados. Antes de sair,
   tenta confirmar alterações pendentes (perfil/Calendário/
-  Objetivos); o que não confirmar fica pendente, chaveado por
+  Objetivos/Contas); o que não confirmar fica pendente, chaveado por
   utilizador, para a próxima entrada da mesma conta. Vale para
   login por email e Google (`src/lib/sessionActivity.ts`).
   Página de login com composição equilibrada no ecrã inteiro
@@ -320,7 +334,7 @@ movimentos, fases e fotos — e qualquer área futura):
 Implementação: `src/lib/syncMerge.ts` (reconciliação
 servidor↔cache), `src/lib/confirmedWrite.ts` (escrita/eliminação
 confirmadas e condicionais) e as bibliotecas de cada área
-(`profile.ts`, `calendar.ts`, `goals.ts`). Preferências só do
+(`profile.ts`, `calendar.ts`, `goals.ts`, `accounts.ts`). Preferências só do
 dispositivo (filtros do calendário, ligação/token do Google
 Calendar, sessão) não são dados da conta e ficam locais.
 
