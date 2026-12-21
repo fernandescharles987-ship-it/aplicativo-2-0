@@ -414,30 +414,36 @@ export default function HomePage({
       {/* Folha branca com as ferramentas */}
       <div className="home-sheet">
 
-      {/* Semana em círculos + afazeres do dia para confirmar
-          (estilo do vídeo Pillora aprovado por Fernandes,
-          2026-12-21; recriação própria, dados reais) */}
-      <section className="home-week" aria-label="Semana e afazeres do dia">
-        <div className="home-card-head">
-          <h2>{rotuloDiaSelecionado(diaEscolhido, agora)}</h2>
-          {confirmaveisDia.length > 0 && (
-            <span className="home-card-count">
-              {confirmaveisDia.filter((t) => t.concluida).length}/{confirmaveisDia.length} confirmadas
-            </span>
-          )}
-          <button type="button" className="home-link" onClick={onOpenCalendar}>
-            Calendário
-          </button>
+      {/* Timeline (screenshot que Fernandes mandou em
+          2026-12-21): cartão branco «Timeline», semana em
+          círculos e cartão beringela do afazer com botão
+          grande de confirmar; dados reais dele. */}
+      <section className="home-week home-timeline" aria-label="Timeline">
+        <div className="home-timeline-head">
+          <h2>Timeline</h2>
+          <span className="home-timeline-icons">
+            <button type="button" aria-label="Novo evento" onClick={onNovoEvento}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2Z"/></svg>
+            </button>
+            <button type="button" aria-label="Abrir calendário" onClick={onOpenCalendar}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="7" cy="7" r="2.6"/><circle cx="17" cy="7" r="2.6"/><circle cx="7" cy="17" r="2.6"/><circle cx="17" cy="17" r="2.6"/></svg>
+            </button>
+          </span>
+        </div>
+        <div className="home-timeline-letters" aria-hidden="true">
+          {LETRAS_SEMANA.map((l, i) => <span key={i}>{l}</span>)}
         </div>
         <div className="home-week-strip" role="group" aria-label="Dias da semana">
-          {semana.map((dia, i) => {
+          {semana.map((dia) => {
             const selecionado = dia.data.getTime() === diaEscolhido.getTime()
+            const passado = dia.data.getTime() < new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()).getTime()
             return (
               <button
                 key={dia.data.getTime()}
                 type="button"
                 className={[
                   'home-week-day',
+                  passado ? 'home-week-past' : '',
                   dia.hoje ? 'home-week-today' : '',
                   selecionado ? 'home-week-sel' : '',
                 ].filter(Boolean).join(' ')}
@@ -449,7 +455,6 @@ export default function HomePage({
                 }`}
                 onClick={() => setDiaSel(dia.data)}
               >
-                <span className="home-week-letter" aria-hidden="true">{LETRAS_SEMANA[i]}</span>
                 <span className="home-week-num">{dia.data.getDate()}</span>
                 {dia.nAfazeres > 0 && <span className="home-week-dot" aria-hidden="true" />}
               </button>
@@ -468,70 +473,79 @@ export default function HomePage({
             <span />
           </div>
         ) : eventosDiaEscolhido.length === 0 ? (
-          <p className="home-empty">Sem afazeres neste dia.</p>
+          <div className="home-timeline-card">
+            <div className="home-timeline-card-top">
+              <span className="home-timeline-pill">{rotuloDiaSelecionado(diaEscolhido, agora)}</span>
+            </div>
+            <p className="home-timeline-empty">Sem afazeres neste dia.</p>
+          </div>
         ) : (
-          <ul className="home-list home-day-list">
-            {eventosDiaEscolhido.map((ev) => {
-              const estado = estadoConfirmacao(ev, agora)
-              const confEm = ev.concluida ? confirmadoEm(ev) : null
-              const local = localDoEvento(ev)
-              const sub = [
-                rotuloHora(ev),
-                local,
-                estado === 'perguntar' && ev.tipo === 'evento'
-                  ? 'Já realizaste?'
-                  : estado === 'a-decorrer'
-                    ? `Termina às ${fmtHora.format(new Date(ev.data_fim))}`
-                    : estado === 'confirmado'
-                      ? confEm
-                        ? `Confirmado às ${fmtHora.format(new Date(confEm))}`
-                        : 'Confirmado'
-                      : estado === 'google'
-                        ? 'Evento do Google Calendar'
-                        : '',
-              ]
-                .filter(Boolean)
-                .join(' · ')
-              return (
-                <li key={ev.id} className="home-day-task">
-                  <span
-                    className="home-row-bar"
-                    style={{ background: ev.origem === 'google' ? COR_GOOGLE : ev.cor }}
-                    aria-hidden="true"
-                  />
-                  <span className="home-row-main">
-                    <span className={`home-row-title${ev.concluida ? ' home-task-done' : ''}`}>
-                      {ev.origem === 'google' ? 'G · ' : ''}
-                      {ev.titulo}
-                    </span>
-                    <span className="home-row-sub">{sub}</span>
+          eventosDiaEscolhido.map((ev) => {
+            const estado = estadoConfirmacao(ev, agora)
+            const confEm = ev.concluida ? confirmadoEm(ev) : null
+            const local = localDoEvento(ev)
+            const sub = [
+              local,
+              estado === 'perguntar' && ev.tipo === 'evento'
+                ? 'Já realizaste?'
+                : estado === 'a-decorrer'
+                  ? `A decorrer · termina às ${fmtHora.format(new Date(ev.data_fim))}`
+                  : estado === 'confirmado'
+                    ? confEm
+                      ? `Confirmado às ${fmtHora.format(new Date(confEm))}`
+                      : 'Confirmado'
+                    : estado === 'google'
+                      ? 'Evento do Google Calendar'
+                      : '',
+            ].filter(Boolean).join(' · ')
+            const podeConfirmar = estado === 'perguntar' || estado === 'confirmado'
+            return (
+              <article key={ev.id} className="home-timeline-card">
+                <div className="home-timeline-card-top">
+                  <span className="home-timeline-pill">{rotuloDiaSelecionado(diaEscolhido, agora)}</span>
+                  <span className="home-timeline-pill home-timeline-time">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>
+                    {ev.todo_dia || ev.tipo === 'aniversario' ? 'Todo o dia' : fmtHora.format(new Date(ev.data_inicio))}
                   </span>
-                  {estado === 'perguntar' || estado === 'confirmado' ? (
-                    <button
-                      type="button"
-                      className={`home-confirm-btn${ev.concluida ? ' home-confirm-done' : ''}`}
-                      aria-pressed={ev.concluida}
-                      aria-label={
-                        ev.concluida
-                          ? `Desfazer confirmação de «${ev.titulo}»`
-                          : `Confirmar que já realizaste «${ev.titulo}»`
-                      }
-                      disabled={aGravarTarefa === ev.id}
-                      onClick={() => void alternarConfirmacao(ev)}
-                    >
-                      {aGravarTarefa === ev.id ? 'A guardar…' : ev.concluida ? '✓ Feito' : 'Confirmar'}
-                    </button>
-                  ) : estado === 'a-decorrer' ? (
-                    <span className="home-state-chip">A decorrer</span>
-                  ) : estado === 'antes' ? (
-                    <span className="home-state-chip">
-                      {ev.todo_dia ? 'Todo o dia' : `Às ${fmtHora.format(new Date(ev.data_inicio))}`}
-                    </span>
-                  ) : null}
-                </li>
-              )
-            })}
-          </ul>
+                </div>
+                <div className="home-timeline-main">
+                  <span className="home-timeline-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+                    <small>{rotuloHora(ev)}</small>
+                  </span>
+                  <span className="home-timeline-text">
+                    <strong className={ev.concluida ? 'home-task-done' : ''}>
+                      {ev.origem === 'google' ? 'G · ' : ''}{ev.titulo}
+                    </strong>
+                    {sub && <small>{sub}</small>}
+                  </span>
+                </div>
+                {podeConfirmar ? (
+                  <button
+                    type="button"
+                    className={`home-timeline-btn${ev.concluida ? ' home-timeline-btn-done' : ''}`}
+                    aria-pressed={ev.concluida}
+                    aria-label={ev.concluida ? `Desfazer confirmação de «${ev.titulo}»` : `Confirmar que já realizaste «${ev.titulo}»`}
+                    disabled={aGravarTarefa === ev.id}
+                    onClick={() => void alternarConfirmacao(ev)}
+                  >
+                    <span className="home-timeline-check" aria-hidden="true">✓</span>
+                    {aGravarTarefa === ev.id ? 'A guardar…' : ev.concluida ? 'Feito' : 'Confirmar'}
+                  </button>
+                ) : (
+                  <button type="button" className="home-timeline-btn" disabled>
+                    <span className="home-timeline-check" aria-hidden="true">✓</span>
+                    {estado === 'a-decorrer' ? 'A decorrer' : estado === 'antes' ? `Às ${fmtHora.format(new Date(ev.data_inicio))}` : 'Confirmar'}
+                  </button>
+                )}
+              </article>
+            )
+          })
+        )}
+        {confirmaveisDia.length > 0 && (
+          <p className="home-timeline-count">
+            {confirmaveisDia.filter((t) => t.concluida).length}/{confirmaveisDia.length} confirmadas
+          </p>
         )}
       </section>
 

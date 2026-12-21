@@ -3124,3 +3124,30 @@ input,select,textarea{color-scheme:light}
   flex:0 0 auto;border-radius:999px;background:#f0e9fb;color:var(--plum);
   font-size:.78rem;font-weight:700;padding:7px 12px;white-space:nowrap;
 }
+
+/* Timeline do screenshot de Fernandes (2026-12-21) */
+.home-timeline{padding:18px 16px 16px;border-radius:28px}
+.home-timeline-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.home-timeline-head h2{margin:0;font-size:1.12rem;font-weight:650;color:var(--ink)}
+.home-timeline-icons{display:flex;gap:8px}
+.home-timeline-icons button{width:38px;height:38px;border:0;border-radius:50%;background:#f3f0f8;color:var(--plum);display:grid;place-items:center;cursor:pointer}
+.home-timeline-letters{display:grid;grid-template-columns:repeat(7,1fr);gap:5.64px;margin-bottom:7px;text-align:center;font-size:.78rem;font-weight:600;color:var(--ink-2)}
+.home-timeline .home-week-day{min-height:0;aspect-ratio:1;border-radius:50%;padding:0;background:#f4f2f7}
+.home-timeline .home-week-past{background:repeating-linear-gradient(45deg,#f4f2f7 0 3px,#e9e5f0 3px 4px);color:#8b829e}
+.home-timeline .home-week-sel{background:var(--plum);color:#fff}
+.home-timeline .home-week-num{font-size:.92rem}
+.home-timeline-card{margin-top:16px;background:linear-gradient(160deg,#341a5e,#241040);color:#fff;border-radius:24px;padding:16px;box-shadow:0 14px 30px rgba(36,16,64,.35)}
+.home-timeline-card-top{display:flex;justify-content:space-between;gap:10px;margin-bottom:16px}
+.home-timeline-pill{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.13);border-radius:999px;padding:7px 14px;font-size:.85rem;font-weight:650}
+.home-timeline-main{display:flex;align-items:center;gap:14px}
+.home-timeline-icon{flex:0 0 auto;width:64px;min-height:64px;border-radius:16px;background:rgba(255,255,255,.10);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--lilac)}
+.home-timeline-icon small{font-size:.68rem;font-weight:650;color:#fff;text-align:center;padding:0 4px}
+.home-timeline-text{display:flex;flex-direction:column;gap:4px;min-width:0}
+.home-timeline-text strong{font-size:1.02rem;line-height:1.25}
+.home-timeline-text small{color:rgba(255,255,255,.75);font-size:.82rem;line-height:1.35}
+.home-timeline-btn{margin-top:16px;width:100%;border:0;cursor:pointer;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-weight:650;font-size:.95rem;padding:13px 18px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:inset 0 -1px 0 rgba(255,255,255,.35)}
+.home-timeline-btn:disabled{opacity:.75;cursor:default}
+.home-timeline-btn-done{background:#149664}
+.home-timeline-check{width:22px;height:22px;border-radius:50%;background:#fff;color:var(--plum);display:grid;place-items:center;font-size:.8rem;font-weight:800}
+.home-timeline-empty{margin:4px 0 2px;color:rgba(255,255,255,.85)}
+.home-timeline-count{margin:10px 2px 0;font-size:.8rem;color:var(--muted);text-align:right}
