@@ -475,3 +475,29 @@ Calendar, sessão) não são dados da conta e ficam locais.
    pessoas.
 3. Construir o resto do programa passo a passo; quando
    estiver pronto, decidir se substitui o site principal.
+
+## Migração para o domínio oficial (2026-12-21)
+
+Fernandes decidiu: o Aplicativo 2.0 passa a projeto oficial em
+https://charlesfernandes.online (Hostinger Single já paga), o
+projeto 1 que lá estava fica guardado em
+`~/workspace/arquivo-projeto-1/` (código, bundle Git, cópia do
+que estava no ar e instruções de reposição; repo privado e
+Supabase original intactos) e deixa-se de usar o GitHub Pages
+como morada (fica só como reserva até ele confirmar no domínio).
+
+Preparação feita: build de produção com base `/`
+(`npm run build`), `.htaccess` com fallback SPA, cache fresca
+para `index.html`/`version.json`, cache longa para assets com
+hash e `geolocation=(self)` para a aba Mapas; título/robots sem
+marca de teste. Zip de deploy (conteúdo do `dist/` para extrair
+em `public_html`): `~/workspace/aplicativo-2.0-deploy-charlesfernandes.zip`.
+
+Falta para concluir (painéis, sessão dele): Supabase
+`financas-2-0` → Site URL `https://charlesfernandes.online` e
+Redirect URL `https://charlesfernandes.online/**`; Google Cloud
+`financas-517612` → origem JavaScript
+`https://charlesfernandes.online` nos clientes «Aplicativo 2.0
+Login» e «Aplicativo 2.0 Calendar»; upload/extração do zip no
+hPanel com backup prévio do `public_html`; verificar ao vivo e
+ele testar login email/Google, dados e calendário no domínio.

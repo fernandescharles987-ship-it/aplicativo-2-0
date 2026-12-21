@@ -16,8 +16,8 @@
   "name": "aplicativo-2-0",
   "private": true,
   "scripts": {
-    "build": "tsc -b && vite build",
-    "build:pages": "tsc -b && vite build --mode pages && cp dist/index.html dist/404.html",
+    "build": "tsc -b && vite build && node scripts/check-base.mjs /",
+    "build:pages": "tsc -b && vite build --mode pages && node scripts/check-base.mjs /aplicativo-2-0/ && cp dist/index.html dist/404.html",
     "dev": "vite --host 0.0.0.0 --port 5174",
     "preview": "vite preview --host 0.0.0.0 --port 4174",
     "test": "node scripts/run-tests.mjs"
