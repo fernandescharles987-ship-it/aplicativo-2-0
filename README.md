@@ -362,7 +362,38 @@ Calendar, sessão) não são dados da conta e ficam locais.
 - **«Azulejo»** (4.ª direção, 2026-12-14): branco azulado,
   azul cobalto e mostarda; losango de mosaico como marca.
   Recuperável no histórico da `main` (commit `d3c234b`).
-- **Atual (2026-12-14, última refação pedida por Fernandes)**:
+- **«Caderno» aplicado ao site atual (2026-12-17)** e depois
+  Contas no mesmo estilo (2026-12-18). Estado completo desse
+  estilo guardado na branch **`caderno-2026-12-17`** (commit
+  `e5ee342`), além do Favorito 2 original. Para repor: publicar
+  o código dessa branch (build `build:pages` + push `main` e
+  `gh-pages` a partir dela) — só visual, dados intactos.
+- **Atual — estilo roxo tipo Pillora (2026-12-21)**: Fernandes
+  enviou um reel com o redesign de uma app de medicamentos
+  (Pillora) e aprovou «Aplica este estilo no Aplicativo 2.0».
+  Recriação própria inspirada no aspeto, sem copiar código nem
+  marca: gradiente lilás/roxo no topo a passar a branco, folha
+  branca de cantos muito arredondados, cartões brancos ou
+  roxo-beringela com sombras suaves (cartão destacado de cada
+  ecrã beringela com texto branco), botões e chips em cápsula,
+  barra inferior flutuante roxo-escura com separador ativo em
+  círculo branco, menu lateral em vidro roxo-escuro com item
+  ativo em cápsula branca, login tipo onboarding em gradiente
+  lilás→beringela com formulário em cartão branco, sans-serif
+  limpa sem serifas (saiu o Newsreader). Logótipo FP mantido,
+  cores adaptadas (placa beringela, traço lilás, ponto
+  vermelho). Feriados verde-água, Google laranja, erros
+  vermelhos e sucesso verde distinguíveis; cores escolhidas
+  por ele em objetivos/eventos intactas. Só visual sobre os
+  ecrãs existentes — sem ecrãs/abas novos; sincronização,
+  sessão de 10 min e login intactos. Âmbito daqui para a
+  frente: só visual e estruturação do que já existe, passo a
+  passo, sem ecrãs novos sem pedido expresso de Fernandes.
+  Escala visual ligeiramente reduzida a pedido dele em
+  2026-12-14 (tipografia, controlos, cartões, ícones e
+  espaçamentos cerca de 6–8% menores; campos de texto mantidos
+  a 16px para evitar zoom automático no iPhone).
+- **Estrutura (2026-12-14, última refação pedida por Fernandes)**:
   estrutura reposta tal como estava aprovada antes das passagens
   «profissionais» — login, primeiros dados, home em branco com
   menu lateral (Início, Calendário e Objetivos clicáveis;

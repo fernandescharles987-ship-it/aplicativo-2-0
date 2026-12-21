@@ -396,8 +396,8 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
         const linhaRota = rotaAtual.rota.pontos.map(
           (p): L.LatLngExpression => [p.lat, p.lng],
         )
-        L.polyline(linhaRota, { color: '#fffdf6', weight: 9, opacity: 0.9 }).addTo(camada)
-        L.polyline(linhaRota, { color: '#c94f26', weight: 5, opacity: 0.95 }).addTo(camada)
+        L.polyline(linhaRota, { color: '#ffffff', weight: 9, opacity: 0.9 }).addTo(camada)
+        L.polyline(linhaRota, { color: '#7c4de0', weight: 5, opacity: 0.95 }).addTo(camada)
         if (rotaEnquadradaRef.current !== rotaAtual.chave) {
           rotaEnquadradaRef.current = rotaAtual.chave
           jaEnquadrouRef.current = true
@@ -409,7 +409,7 @@ export default function MapsPage({ user, onOpenMenu }: Props) {
             [minhaPosicao.lat, minhaPosicao.lng],
             [selecionado.coords.lat, selecionado.coords.lng],
           ],
-          { color: '#c94f26', weight: 3, dashArray: '6 8', opacity: 0.7 },
+          { color: '#7c4de0', weight: 3, dashArray: '6 8', opacity: 0.7 },
         ).addTo(camada)
       }
     }
