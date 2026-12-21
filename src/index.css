@@ -3163,3 +3163,14 @@ input,select,textarea{color-scheme:light}
 .home-timeline-text small{font-size:.76rem}
 .home-timeline-btn{margin-top:11px;padding:10px 14px;font-size:.88rem}
 .home-timeline-check{width:19px;height:19px;font-size:.72rem}
+
+/* Timeline: cartão roxo ainda mais pequeno (Fernandes, 2026-12-21) */
+.home-timeline-card{margin-top:10px;padding:10px;border-radius:18px}
+.home-timeline-card-top{margin-bottom:8px}
+.home-timeline-pill{padding:4px 10px;font-size:.74rem}
+.home-timeline-main{gap:10px}
+.home-timeline-icon{width:44px;min-height:44px;border-radius:12px}
+.home-timeline-text strong{font-size:.89rem}
+.home-timeline-text small{font-size:.72rem}
+.home-timeline-btn{margin-top:9px;padding:8px 12px;font-size:.84rem}
+.home-timeline-check{width:17px;height:17px;font-size:.68rem}
