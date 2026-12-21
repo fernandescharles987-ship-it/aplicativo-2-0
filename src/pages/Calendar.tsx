@@ -40,7 +40,7 @@ const MESES = [
   'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
 ]
 const MESES_CURTO = ['jan.', 'fev.', 'mar.', 'abr.', 'mai.', 'jun.', 'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.']
-const LETRAS_DIA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'] // domingo → sábado, como na referência
+const DIAS_SEMANA_SEG = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'] // segunda → domingo, como na referência de Fernandes
 const DIAS_CURTO = ['dom.', 'seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.']
 const DIAS_LONGO = [
   'domingo', 'segunda-feira', 'terça-feira', 'quarta-feira',
@@ -175,7 +175,6 @@ export default function CalendarPage({
   const [query, setQuery] = useState('')
   const [editor, setEditor] = useState<{ ev: CalEvent; isNew: boolean } | null>(null)
   const [busyText, setBusyText] = useState('')
-  const [slideDir, setSlideDir] = useState(0)
   // Google Calendar do próprio utilizador (multiutilizador: token e
   // eventos são só dele; ver src/lib/googleCalendar.ts).
   const [googleEvents, setGoogleEvents] = useState<CalEvent[]>([])
@@ -207,7 +206,7 @@ export default function CalendarPage({
     failures: number
     nextAllowed: number
   }>({ inFlight: null, lastAttempt: 0, failures: 0, nextAllowed: 0 })
-  const touchX = useRef<number | null>(null)
+  const mesesScrollRef = useRef<HTMLDivElement>(null)
   const chipsRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -693,13 +692,18 @@ export default function CalendarPage({
     })
   }
 
-  function mudarMes(delta: number) {
-    setSlideDir(delta)
-    setCursor((c) => new Date(c.getFullYear(), c.getMonth() + delta, 1))
+  function irParaMes(ano: number, mes: number) {
+    setCursor(new Date(ano, mes, 1))
+    requestAnimationFrame(() => {
+      mesesScrollRef.current
+        ?.querySelector(`[data-mes="${ano}-${mes}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
   }
 
   function irParaHoje() {
-    setCursor(hoje)
+    if (view === 'mes') irParaMes(hoje.getFullYear(), hoje.getMonth())
+    else setCursor(hoje)
   }
 
   function abrirDia(dia: Date) {
@@ -1041,25 +1045,20 @@ export default function CalendarPage({
                   role="tab"
                   aria-selected={cursor.getFullYear() === chip.ano && cursor.getMonth() === chip.mes}
                   className={`gcal-chip${cursor.getFullYear() === chip.ano && cursor.getMonth() === chip.mes ? ' gcal-chip-active' : ''}`}
-                  onClick={() => {
-                    setSlideDir(chip.ano! * 12 + chip.mes! > cursor.getFullYear() * 12 + cursor.getMonth() ? 1 : -1)
-                    setCursor(new Date(chip.ano!, chip.mes!, 1))
-                  }}
+                  onClick={() => irParaMes(chip.ano!, chip.mes!)}
                 >
                   {chip.label}
                 </button>
               ),
             )}
           </div>
-          <MonthGrid
-            cursor={cursor}
+          <MonthsScroll
             hoje={hoje}
-            slideDir={slideDir}
+            cursor={cursor}
+            scrollRef={mesesScrollRef}
             itemsDoDia={itemsDoDia}
             onDay={abrirDia}
             onEvent={abrirEvento}
-            onSwipe={mudarMes}
-            touchX={touchX}
           />
         </>
       ) : view === 'agenda' ? (
@@ -1143,100 +1142,160 @@ export default function CalendarPage({
   )
 }
 
-/* ================= Vista Mês ================= */
+/* ================= Vista Mês: meses seguidos =================
+   Formato pedido por Fernandes (2026-12-21) a partir das screenshots
+   do portal de férias que ele enviou: meses empilhados para baixo,
+   cabeçalho escuro com mês/ano, seg–dom, cada dia num cartão grande
+   arredondado com número grande e linha pequena por baixo. Recriação
+   própria na identidade roxa da app, sem marca nem código de terceiros. */
 
-function MonthGrid({
-  cursor, hoje, slideDir, itemsDoDia, onDay, onEvent, onSwipe, touchX,
+function resumoDia(items: Item[]): string {
+  if (items.length === 0) return 'livre'
+  const feriado = items.find((i) => i.kind === 'feriado')
+  const eventos = items.filter((i) => i.kind === 'evento').length
+  if (feriado && eventos === 0) return 'Fer'
+  if (feriado) return `Fer · ${eventos}`
+  return eventos === 1 ? '1 afazer' : `${eventos} afazeres`
+}
+
+function MonthsScroll({
+  hoje, cursor, scrollRef, itemsDoDia, onDay, onEvent,
 }: {
-  cursor: Date
   hoje: Date
-  slideDir: number
+  cursor: Date
+  scrollRef: React.RefObject<HTMLDivElement>
   itemsDoDia: (d: Date) => Item[]
   onDay: (d: Date) => void
   onEvent: (ev: CalEvent) => void
-  onSwipe: (delta: number) => void
-  touchX: React.MutableRefObject<number | null>
 }) {
-  const primeiro = new Date(cursor.getFullYear(), cursor.getMonth(), 1)
-  const inicio = somarDias(primeiro, -primeiro.getDay()) // domingo anterior
-  const dias = Array.from({ length: 42 }, (_, i) => somarDias(inicio, i))
-  const key = `${cursor.getFullYear()}-${cursor.getMonth()}`
+  // Do mês passado a +14 meses, como os chips: dá para descer
+  // janeiro → fevereiro → março… sem trocar de página.
+  const meses = Array.from({ length: 16 }, (_, i) =>
+    new Date(hoje.getFullYear(), hoje.getMonth() - 1 + i, 1),
+  )
+  const cursorKey = `${cursor.getFullYear()}-${cursor.getMonth()}`
+
+  // Ao entrar na vista, começa no mês do cursor (hoje, por defeito).
+  useEffect(() => {
+    scrollRef.current
+      ?.querySelector(`[data-mes="${cursorKey}"]`)
+      ?.scrollIntoView({ block: 'start' })
+    // Só na montagem: navegar depois é por scroll/chips.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   return (
-    <section
-      className="gcal-month"
-      aria-label={`Calendário de ${MESES[cursor.getMonth()]} de ${cursor.getFullYear()}`}
-      onTouchStart={(e) => {
-        touchX.current = e.touches[0].clientX
-      }}
-      onTouchEnd={(e) => {
-        if (touchX.current === null) return
-        const dx = e.changedTouches[0].clientX - touchX.current
-        touchX.current = null
-        if (Math.abs(dx) > 55) onSwipe(dx < 0 ? 1 : -1)
-      }}
-    >
-      <div className="gcal-weekdays" aria-hidden="true">
-        {LETRAS_DIA.map((l, i) => (
-          <span key={i}>{l}</span>
-        ))}
-      </div>
-      <div key={key} className={`gcal-grid${slideDir > 0 ? ' gcal-slide-next' : slideDir < 0 ? ' gcal-slide-prev' : ''}`}>
-        {dias.map((dia) => {
-          const items = itemsDoDia(dia)
-          const doMes = dia.getMonth() === cursor.getMonth()
-          const ehHoje = mesmoDia(dia, hoje)
-          return (
-            <div
-              key={chaveDia(dia)}
-              className={`gcal-cell${doMes ? '' : ' gcal-cell-outside'}`}
-              role="button"
-              tabIndex={0}
-              aria-label={`${dataLonga(dia)}${ehHoje ? ' (hoje)' : ''}${items.length ? `, ${items.length} item(ns)` : ''}`}
-              onClick={() => onDay(dia)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  onDay(dia)
-                }
-              }}
-            >
-              <span className={`gcal-day-num${ehHoje ? ' gcal-day-today' : ''}`}>{dia.getDate()}</span>
-              <span className="gcal-bands">
-                {items.slice(0, 3).map((item, i) =>
-                  item.kind === 'feriado' ? (
-                    <span key={`f-${i}`} className="gcal-band" style={{ background: COR_FERIADO }}>
-                      {item.nome}
-                    </span>
-                  ) : (
-                    <button
-                      key={item.ev.id}
-                      type="button"
-                      className={`gcal-band${item.ev.concluida ? ' gcal-band-done' : ''}`}
-                      style={{ background: item.ev.cor }}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onEvent(item.ev)
-                      }}
-                    >
-                      {item.ev.origem === 'google'
-                        ? 'G · '
-                        : item.ev.tipo === 'tarefa'
-                          ? '✓ '
-                          : item.ev.tipo === 'aniversario'
-                            ? '🎂 '
-                            : ''}
-                      {item.ev.titulo}
-                    </button>
-                  ),
-                )}
-                {items.length > 3 && <span className="gcal-band-more">+{items.length - 3}</span>}
-              </span>
+    <div className="gcal-months" ref={scrollRef}>
+      {meses.map((mes) => {
+        const ano = mes.getFullYear()
+        const m = mes.getMonth()
+        const ultimoDia = new Date(ano, m + 1, 0).getDate()
+        const brancos = (mes.getDay() + 6) % 7 // segunda-feira primeiro
+        return (
+          <section
+            key={`${ano}-${m}`}
+            data-mes={`${ano}-${m}`}
+            className="gcal-month-card"
+            aria-label={`Calendário de ${MESES[m]} de ${ano}`}
+          >
+            <h2 className="gcal-month-head">
+              {MESES[m].charAt(0).toUpperCase() + MESES[m].slice(1)} {ano}
+            </h2>
+            <div className="gcal-weekdays" aria-hidden="true">
+              {DIAS_SEMANA_SEG.map((d) => (
+                <span key={d}>{d}</span>
+              ))}
             </div>
-          )
-        })}
-      </div>
-    </section>
+            <div className="gcal-grid">
+              {Array.from({ length: brancos }, (_, i) => (
+                <span key={`b-${i}`} className="gcal-cell-blank" aria-hidden="true" />
+              ))}
+              {Array.from({ length: ultimoDia }, (_, i) => {
+                const dia = new Date(ano, m, i + 1)
+                const items = itemsDoDia(dia)
+                const ehHoje = mesmoDia(dia, hoje)
+                const temFeriado = items.some((it) => it.kind === 'feriado')
+                const temGoogle = items.some(
+                  (it) => it.kind === 'evento' && it.ev.origem === 'google',
+                )
+                const destaque = !temFeriado && items.length > 0
+                return (
+                  <div
+                    key={chaveDia(dia)}
+                    className={`gcal-cell${temFeriado ? ' gcal-cell-feriado' : destaque ? ' gcal-cell-destaque' : ''}${ehHoje ? ' gcal-cell-hoje' : ''}`}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${dataLonga(dia)}${ehHoje ? ' (hoje)' : ''}${items.length ? `, ${items.length} item(ns)` : ', livre'}`}
+                    onClick={() => onDay(dia)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        onDay(dia)
+                      }
+                    }}
+                  >
+                    <span className="gcal-day-num">{dia.getDate()}</span>
+                    <span className="gcal-day-sub">{ehHoje ? 'hoje' : resumoDia(items)}</span>
+                    {items.length > 0 && (
+                      <span className="gcal-day-dots" aria-hidden="true">
+                        {items.slice(0, 4).map((item, j) => (
+                          <i
+                            key={j}
+                            style={{
+                              background:
+                                item.kind === 'feriado'
+                                  ? COR_FERIADO
+                                  : item.ev.origem === 'google'
+                                    ? COR_GOOGLE
+                                    : item.ev.cor,
+                            }}
+                          />
+                        ))}
+                      </span>
+                    )}
+                    {temGoogle && <span className="gcal-day-google" aria-hidden="true">G</span>}
+                    <span className="gcal-bands">
+                      {items.slice(0, 2).map((item, j) =>
+                        item.kind === 'feriado' ? (
+                          <span key={`f-${j}`} className="gcal-band" style={{ background: COR_FERIADO }}>
+                            {item.nome}
+                          </span>
+                        ) : (
+                          <button
+                            key={item.ev.id}
+                            type="button"
+                            className={`gcal-band${item.ev.concluida ? ' gcal-band-done' : ''}`}
+                            style={{
+                              background: item.ev.origem === 'google' ? COR_GOOGLE : item.ev.cor,
+                            }}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              onEvent(item.ev)
+                            }}
+                          >
+                            {item.ev.origem === 'google'
+                              ? 'G · '
+                              : item.ev.tipo === 'tarefa'
+                                ? '✓ '
+                                : item.ev.tipo === 'aniversario'
+                                  ? '🎂 '
+                                  : ''}
+                            {item.ev.titulo}
+                          </button>
+                        ),
+                      )}
+                      {items.length > 2 && (
+                        <span className="gcal-band-more">+{items.length - 2}</span>
+                      )}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        )
+      })}
+    </div>
   )
 }
 

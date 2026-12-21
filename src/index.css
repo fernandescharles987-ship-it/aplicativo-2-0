@@ -3229,3 +3229,65 @@ input,select,textarea{color-scheme:light}
 .home-greeting{min-height:38px;display:flex;align-items:center}
 .home-date{margin-top:1px}
 .home-balance-label{margin-top:10px}
+
+/* ===== Calendário: meses seguidos (Fernandes, 2026-12-21) =====
+   Formato das screenshots dele, recriado na identidade roxa:
+   meses empilhados, cabeçalho beringela, cartões grandes. */
+.gcal-months{
+  flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:4px 10px calc(96px + env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;gap:16px;
+}
+.gcal-month-card{
+  background:#fff;border-radius:20px;box-shadow:var(--soft-sm);
+  padding:0 8px 10px;overflow:hidden;flex:0 0 auto;scroll-margin-top:8px;
+}
+.gcal-month-head{
+  margin:0 -8px;padding:13px 10px;text-align:center;color:#fff;
+  background:linear-gradient(165deg,#3d1e66,#2a1445);
+  font-size:1.08rem;font-weight:750;letter-spacing:-.01em;
+}
+.gcal-month-card .gcal-weekdays{border-bottom:0;padding:8px 2px 4px}
+.gcal-month-card .gcal-weekdays span{
+  color:var(--muted);font-size:.78rem;font-weight:700;padding:2px 0;
+}
+.gcal-month-card .gcal-grid{
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));
+  grid-template-rows:none;gap:5px;flex:none;
+}
+.gcal-cell-blank{min-height:64px}
+.gcal-month-card .gcal-cell{
+  position:relative;border:1px solid rgba(190,150,30,.28);border-radius:12px;
+  background:#fff8d6;color:#6d4e08;min-height:64px;padding:7px 3px 5px;
+  display:flex;flex-direction:column;align-items:center;gap:1px;
+  overflow:hidden;cursor:pointer;
+}
+.gcal-month-card .gcal-cell:active{background:#fdf0b8}
+.gcal-month-card .gcal-day-num{
+  width:auto;height:auto;border-radius:0;background:transparent!important;
+  font-size:1.12rem;font-weight:750;line-height:1.1;color:#6d4e08;
+}
+.gcal-day-sub{font-size:.62rem;font-weight:650;line-height:1.15;color:inherit;opacity:.85;text-align:center}
+.gcal-cell-destaque{background:#fbd9de!important;border-color:rgba(217,45,78,.35)!important;color:#8f1d3a!important}
+.gcal-cell-destaque:active{background:#f7c3cc!important}
+.gcal-cell-destaque .gcal-day-num{color:#8f1d3a}
+.gcal-cell-feriado{
+  background:#e2f4ef!important;color:#0f5f52!important;
+  border:2px solid #159a7c!important;
+}
+.gcal-cell-feriado:active{background:#cdeee4!important}
+.gcal-cell-feriado .gcal-day-num{color:#0f5f52}
+.gcal-cell-hoje{box-shadow:inset 0 0 0 2.5px var(--plum)}
+.gcal-cell-hoje .gcal-day-sub{font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.gcal-day-dots{display:flex;gap:3px;margin-top:3px}
+.gcal-day-dots i{width:6px;height:6px;border-radius:50%;display:block;box-shadow:inset 0 0 0 1px rgba(36,20,51,.18)}
+.gcal-day-google{
+  position:absolute;top:3px;right:4px;font-size:.58rem;font-weight:800;
+  color:#9a5b00;background:#fde9c8;border-radius:999px;padding:1px 4px;line-height:1.2;
+}
+.gcal-month-card .gcal-bands{width:100%;margin-top:3px}
+.gcal-month-card .gcal-band{font-size:.56rem;border-radius:5px;padding:2px 3px}
+.gcal-month-card .gcal-band-more{color:inherit;font-size:.6rem;text-align:center}
+@media (prefers-reduced-motion:reduce){
+  .gcal-months{scroll-behavior:auto}
+}
