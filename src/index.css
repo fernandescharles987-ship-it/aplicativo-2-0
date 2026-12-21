@@ -3200,3 +3200,9 @@ input,select,textarea{color-scheme:light}
 .home-timeline-btn{margin-top:8px;padding:6px 11px;font-size:.8rem}
 .home-timeline-check{width:15px;height:15px;font-size:.62rem}
 .home-timeline-count{margin-top:7px;font-size:.74rem}
+
+/* Timeline: dias da semana mais pequenos (Fernandes, 2026-12-21) */
+.home-timeline-letters,.home-timeline .home-week-strip{width:90%;margin-left:auto;margin-right:auto}
+.home-timeline-letters{font-size:.7rem;margin-bottom:4px}
+.home-timeline .home-week-strip{gap:5px;row-gap:6px}
+.home-timeline .home-week-num{font-size:.84rem}
