@@ -509,7 +509,7 @@ check('perfil: membro desde só com data válida da conta', () => {
 }
 
 
-check('faixa da semana: segunda a domingo, hoje marcado, afazeres contados', () => {
+check('faixa de duas semanas: segunda a domingo x2, hoje marcado, afazeres contados', () => {
   const agora = new Date(2026, 11, 21, 9, 40) // segunda-feira, 21 dez 2026
   const evs = [
     evMapa({ id: 'aula', data_inicio: '2026-12-21T19:00:00', data_fim: '2026-12-21T20:00:00' }),
@@ -519,7 +519,7 @@ check('faixa da semana: segunda a domingo, hoje marcado, afazeres contados', () 
     evMapa({ id: 'fora', data_inicio: '2026-12-28T19:00:00', data_fim: '2026-12-28T20:00:00' }),
   ]
   const semana = semanaAtual(evs, agora)
-  assert.equal(semana.length, 7)
+  assert.equal(semana.length, 14)
   assert.equal(semana[0].data.getDay(), 1)
   assert.equal(semana[0].data.getDate(), 21)
   assert.equal(semana[0].hoje, true)
@@ -528,6 +528,9 @@ check('faixa da semana: segunda a domingo, hoje marcado, afazeres contados', () 
   assert.equal(semana[1].nAfazeres, 1)
   assert.equal(semana[6].data.getDate(), 27)
   assert.equal(semana[6].nAfazeres, 0)
+  assert.equal(semana[7].data.getDate(), 28)
+  assert.equal(semana[7].nAfazeres, 1)
+  assert.equal(semana[13].data.getDate(), 3)
   // Domingo pertence à semana que começou na segunda anterior.
   const domingo = semanaAtual(evs, new Date(2026, 11, 27, 10))
   assert.equal(domingo[0].data.getDate(), 21)

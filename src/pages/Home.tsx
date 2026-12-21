@@ -134,7 +134,7 @@ export default function HomePage({
     const inicioMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1)
     const fimMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1)
     const limite = new Date(
-      Math.max(fimMes.getTime(), inicioHoje.getTime() + 9 * 24 * 60 * 60 * 1000),
+      Math.max(fimMes.getTime(), inicioHoje.getTime() + 16 * 24 * 60 * 60 * 1000),
     )
     const [{ events: daApp }, estadoObjetivos] = await Promise.all([
       fetchEvents(user),

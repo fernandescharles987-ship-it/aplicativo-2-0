@@ -324,7 +324,7 @@ export function semanaAtual(eventos: CalEvent[], agora: Date): DiaSemanaHome[] {
   const recuo = (hoje.getDay() + 6) % 7 // segunda = 0
   const segunda = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - recuo)
   const limpos = semDuplicadosHome(eventos)
-  return Array.from({ length: 7 }, (_, i) => {
+  return Array.from({ length: 14 }, (_, i) => {
     const data = new Date(segunda.getFullYear(), segunda.getMonth(), segunda.getDate() + i)
     const doDia = limpos.filter((ev) => eventoNoDiaHome(ev, data))
     return {

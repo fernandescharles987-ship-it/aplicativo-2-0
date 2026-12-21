@@ -3174,3 +3174,11 @@ input,select,textarea{color-scheme:light}
 .home-timeline-text small{font-size:.72rem}
 .home-timeline-btn{margin-top:9px;padding:8px 12px;font-size:.84rem}
 .home-timeline-check{width:17px;height:17px;font-size:.68rem}
+
+/* Timeline: dias maiores, duas semanas; cartão mais pequeno (Fernandes, 2026-12-21) */
+.home-timeline .home-week-strip{gap:7px;row-gap:9px}
+.home-timeline .home-week-num{font-size:1.02rem;font-weight:800}
+.home-timeline-letters{font-size:.86rem}
+.home-timeline-card{padding:9px}
+.home-timeline-icon{width:40px;min-height:40px}
+.home-timeline-btn{padding:7px 12px}
