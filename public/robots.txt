@@ -1,3 +1,0 @@
-# Morada de teste do Aplicativo 2.0 — não indexar.
-User-agent: *
-Disallow: /
