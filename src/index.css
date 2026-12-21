@@ -3182,3 +3182,21 @@ input,select,textarea{color-scheme:light}
 .home-timeline-card{padding:9px}
 .home-timeline-icon{width:40px;min-height:40px}
 .home-timeline-btn{padding:7px 12px}
+
+/* Timeline inteira mais pequena (Fernandes, 2026-12-21) */
+.home-timeline{padding:13px 13px 12px;border-radius:24px}
+.home-timeline-head{margin-bottom:9px}
+.home-timeline-head h2{font-size:1rem}
+.home-timeline-icons button{width:32px;height:32px}
+.home-timeline-letters{font-size:.76rem;margin-bottom:5px}
+.home-timeline .home-week-strip{gap:6px;row-gap:7px}
+.home-timeline .home-week-num{font-size:.92rem}
+.home-timeline-card{margin-top:9px;padding:8px;border-radius:16px}
+.home-timeline-card-top{margin-bottom:7px}
+.home-timeline-pill{padding:3px 9px;font-size:.71rem}
+.home-timeline-icon{width:36px;min-height:36px;border-radius:10px}
+.home-timeline-text strong{font-size:.85rem}
+.home-timeline-text small{font-size:.69rem}
+.home-timeline-btn{margin-top:8px;padding:6px 11px;font-size:.8rem}
+.home-timeline-check{width:15px;height:15px;font-size:.62rem}
+.home-timeline-count{margin-top:7px;font-size:.74rem}
