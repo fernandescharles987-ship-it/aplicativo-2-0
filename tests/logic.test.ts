@@ -16,7 +16,7 @@ import {
 import {
   saudacao, eventosDoDia, proximosEventos, objetivosEmDestaque, rotuloPrazo,
   tarefasDoDia, resumoHome, proximoEvento, rotuloContagem, miniCalendario,
-  resumoObjetivosHome,
+  resumoObjetivosHome, semanaAtual,
 } from '../src/lib/home'
 import { membroDesde, metodoEntrada } from '../src/lib/profileSummary'
 import {
@@ -502,5 +502,31 @@ check('perfil: membro desde só com data válida da conta', () => {
     assert.equal(ajusteParaSaldoCents(51000, -1000), -52000)
   })
 }
+
+
+check('faixa da semana: segunda a domingo, hoje marcado, afazeres contados', () => {
+  const agora = new Date(2026, 11, 21, 9, 40) // segunda-feira, 21 dez 2026
+  const evs = [
+    evMapa({ id: 'aula', data_inicio: '2026-12-21T19:00:00', data_fim: '2026-12-21T20:00:00' }),
+    evMapa({ id: 't-aberta', tipo: 'tarefa', data_inicio: '2026-12-21T09:00:00', data_fim: '2026-12-21T10:00:00' }),
+    evMapa({ id: 't-feita', tipo: 'tarefa', concluida: true, data_inicio: '2026-12-21T08:00:00', data_fim: '2026-12-21T08:30:00' }),
+    evMapa({ id: 'amanha', data_inicio: '2026-12-22T19:00:00', data_fim: '2026-12-22T20:00:00' }),
+    evMapa({ id: 'fora', data_inicio: '2026-12-28T19:00:00', data_fim: '2026-12-28T20:00:00' }),
+  ]
+  const semana = semanaAtual(evs, agora)
+  assert.equal(semana.length, 7)
+  assert.equal(semana[0].data.getDay(), 1)
+  assert.equal(semana[0].data.getDate(), 21)
+  assert.equal(semana[0].hoje, true)
+  assert.equal(semana[0].nAfazeres, 2)
+  assert.equal(semana[0].nFeitas, 1)
+  assert.equal(semana[1].nAfazeres, 1)
+  assert.equal(semana[6].data.getDate(), 27)
+  assert.equal(semana[6].nAfazeres, 0)
+  // Domingo pertence à semana que começou na segunda anterior.
+  const domingo = semanaAtual(evs, new Date(2026, 11, 27, 10))
+  assert.equal(domingo[0].data.getDate(), 21)
+  assert.equal(domingo[6].hoje, true)
+})
 
 console.log(`\n${passed} testes passaram.`)

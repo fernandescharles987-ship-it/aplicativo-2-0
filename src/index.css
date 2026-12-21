@@ -3068,3 +3068,52 @@ input,select,textarea{color-scheme:light}
 @media (prefers-reduced-motion:reduce){
   .accounts-new-btn:active,.auth-btn:active{transform:none}
 }
+
+/* ===== Home: semana em círculos + confirmar afazeres do dia
+   (pedido de Fernandes, 2026-12-21, a partir do vídeo Pillora;
+   recriação própria) ===== */
+.home-week{
+  background:#fff;border-radius:26px;box-shadow:var(--soft-sm);
+  padding:16px 16px 10px;
+}
+.home-week .home-card-head{margin-bottom:12px}
+.home-week-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.home-week-day{
+  position:relative;border:0;cursor:pointer;background:#f6f2fc;color:var(--ink);
+  border-radius:999px;min-height:58px;padding:8px 0 10px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  font:inherit;
+}
+.home-week-day:active{opacity:.75}
+.home-week-letter{font-size:.66rem;font-weight:700;color:var(--muted);text-transform:uppercase}
+.home-week-num{font-size:1rem;font-weight:750;line-height:1.15}
+.home-week-dot{
+  position:absolute;bottom:6px;left:50%;transform:translateX(-50%);
+  width:5px;height:5px;border-radius:50%;background:var(--violet);
+}
+.home-week-today{box-shadow:inset 0 0 0 1.5px var(--violet)}
+.home-week-sel{background:var(--plum);color:#fff;box-shadow:0 10px 24px rgba(42,20,69,.35)}
+.home-week-sel .home-week-letter{color:var(--lilac)}
+.home-week-sel .home-week-dot{background:var(--lilac)}
+.home-holiday{
+  display:flex;align-items:center;gap:9px;margin:12px 0 0;
+  font-size:.84rem;font-weight:650;color:#0f766e;
+}
+.home-holiday .home-row-bar{min-height:20px}
+.home-day-list{margin-top:6px}
+.home-day-task{
+  display:flex;align-items:center;gap:12px;padding:10px 2px;min-height:52px;
+}
+.home-confirm-btn{
+  flex:0 0 auto;border:0;cursor:pointer;border-radius:999px;
+  background:var(--violet);color:#fff;font:inherit;
+  font-size:.84rem;font-weight:700;padding:10px 18px;min-height:42px;
+  box-shadow:0 8px 20px rgba(124,77,224,.35);
+}
+.home-confirm-btn:active{opacity:.8}
+.home-confirm-btn:disabled{opacity:.55;cursor:wait}
+.home-confirm-done{background:#149664;box-shadow:0 8px 20px rgba(20,150,100,.30)}
+.home-week .home-empty{padding-bottom:12px}
+@media (prefers-reduced-motion:reduce){
+  .home-confirm-btn:active,.home-week-day:active{opacity:1}
+}

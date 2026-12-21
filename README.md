@@ -393,6 +393,23 @@ Calendar, sessão) não são dados da conta e ficam locais.
   2026-12-14 (tipografia, controlos, cartões, ícones e
   espaçamentos cerca de 6–8% menores; campos de texto mantidos
   a 16px para evitar zoom automático no iPhone).
+- **Home: semana em círculos + confirmar afazeres (2026-12-21)**:
+  Fernandes aprovou a paleta Pillora e pediu também a parte do
+  vídeo em que, ao iniciar sessão, a página inicial mostra o
+  calendário da semana e confirmar os afazeres do dia. No topo
+  da folha branca da home, logo abaixo do cartão principal:
+  faixa da semana atual (segunda a domingo) em cápsulas/círculos
+  com letra do dia e número, hoje/ dia selecionado em
+  roxo-beringela, ponto nos dias com afazeres; toque num dia
+  mostra os afazeres reais desse dia (eventos e tarefas do
+  Calendário, Google laranja só leitura, feriado verde-água).
+  Tarefas confirmam-se ali mesmo com botão cápsula violeta
+  «Confirmar» (depois «✓ Feito» verde, desfazível), reutilizando
+  a escrita confirmada pelo servidor de sempre. Substitui a
+  antiga lista «Hoje»/«Tarefas de hoje»/mini-calendário do mês,
+  sem duplicar; restantes ferramentas da home (próximo
+  compromisso, resumo, objetivos) intactas. Sem ecrãs/abas
+  novos; «Sem afazeres neste dia» quando o dia está vazio.
 - **Estrutura (2026-12-14, última refação pedida por Fernandes)**:
   estrutura reposta tal como estava aprovada antes das passagens
   «profissionais» — login, primeiros dados, home em branco com

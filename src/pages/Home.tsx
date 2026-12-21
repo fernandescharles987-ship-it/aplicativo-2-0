@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { fetchEvents, saveEvent, type CalEvent } from '../lib/calendar'
+import { COR_FERIADO, feriadosEntre, fetchEvents, saveEvent, type CalEvent } from '../lib/calendar'
 import {
   COR_GOOGLE,
   fetchGoogleEvents,
@@ -19,7 +19,6 @@ import { localDoEvento } from '../lib/maps'
 import { BrandMark } from '../components/Loading'
 import {
   eventosSemTarefasDoDia,
-  miniCalendario,
   objetivosEmDestaque,
   proximoEvento,
   resumoHome,
@@ -27,6 +26,7 @@ import {
   rotuloContagem,
   rotuloPrazo,
   saudacao,
+  semanaAtual,
   tarefasDoDia,
 } from '../lib/home'
 
@@ -48,7 +48,6 @@ const fmtDataLonga = new Intl.DateTimeFormat('pt-PT', {
   day: 'numeric',
   month: 'long',
 })
-const fmtMes = new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric' })
 const fmtDiaCurto = new Intl.DateTimeFormat('pt-PT', {
   weekday: 'short',
   day: 'numeric',
@@ -86,9 +85,12 @@ function rotuloDiaSelecionado(data: Date, agora: Date): string {
  * cartão bege do objetivo mais urgente a atravessar a fronteira
  * preto/branco e folha branca de cantos muito arredondados com
  * as ferramentas: próximo compromisso com contagem,
- * resumo em números, eventos de hoje, tarefas de hoje
- * com caixa para concluir, objetivos com totais e poupança
- * necessária e mini-calendário do mês. Navegação inferior em
+ * faixa da semana em círculos com os afazeres do dia
+ * selecionado para confirmar ali mesmo (pedido de Fernandes,
+ * 2026-12-21, a partir do vídeo Pillora; substitui a antiga
+ * lista de hoje/tarefas/mini-calendário, sem duplicar),
+ * resumo em números e objetivos com totais e poupança
+ * necessária. Navegação inferior em
  * pílula preta flutuante só nesta página (Início, Calendário,
  * Objetivos, Mapas); o menu lateral continua a ser a navegação
  * completa. Só dados reais; atualiza sozinha como o resto.
@@ -119,7 +121,7 @@ export default function HomePage({
   const carregar = useCallback(async () => {
     const hoje = new Date()
     const inicioHoje = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate())
-    // Janela Google: mês inteiro (mini-calendário) e próximos dias.
+    // Janela Google: mês inteiro (faixa da semana) e próximos dias.
     const inicioMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1)
     const fimMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1)
     const limite = new Date(
@@ -197,14 +199,6 @@ export default function HomePage({
     () => (eventosApp ? [...eventosApp, ...eventosGoogle] : null),
     [eventosApp, eventosGoogle],
   )
-  const hoje = useMemo(
-    () => (eventos ? eventosSemTarefasDoDia(eventos, agora) : []),
-    [eventos, agora],
-  )
-  const tarefas = useMemo(
-    () => (eventos ? tarefasDoDia(eventos, agora) : []),
-    [eventos, agora],
-  )
   const resumo = useMemo(
     () => (eventos ? resumoHome(eventos, agora) : null),
     [eventos, agora],
@@ -221,8 +215,8 @@ export default function HomePage({
     () => (objetivos ? resumoObjetivosHome(objetivos, agora) : null),
     [objetivos, agora],
   )
-  const mini = useMemo(
-    () => (eventos ? miniCalendario(eventos, agora) : []),
+  const semana = useMemo(
+    () => semanaAtual(eventos ?? [], agora),
     [eventos, agora],
   )
   const diaEscolhido = diaSel ?? new Date(agora.getFullYear(), agora.getMonth(), agora.getDate())
@@ -242,6 +236,12 @@ export default function HomePage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [eventos, diaEscolhido.getTime()],
   )
+  const feriadosDia = useMemo(
+    () => feriadosEntre(diaEscolhido, diaEscolhido),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [diaEscolhido.getTime()],
+  )
+  const tarefasDia = eventosDiaEscolhido.filter((ev) => ev.tipo === 'tarefa')
   const aCarregar = eventos === null && objetivos === null && !erro
 
   /** Concluir/desfazer tarefa aqui mesmo, com a mesma escrita confirmada do Calendário. */
@@ -385,6 +385,115 @@ export default function HomePage({
 
       {/* Folha branca com as ferramentas */}
       <div className="home-sheet">
+
+      {/* Semana em círculos + afazeres do dia para confirmar
+          (estilo do vídeo Pillora aprovado por Fernandes,
+          2026-12-21; recriação própria, dados reais) */}
+      <section className="home-week" aria-label="Semana e afazeres do dia">
+        <div className="home-card-head">
+          <h2>{rotuloDiaSelecionado(diaEscolhido, agora)}</h2>
+          {tarefasDia.length > 0 && (
+            <span className="home-card-count">
+              {tarefasDia.filter((t) => t.concluida).length}/{tarefasDia.length} confirmadas
+            </span>
+          )}
+          <button type="button" className="home-link" onClick={onOpenCalendar}>
+            Calendário
+          </button>
+        </div>
+        <div className="home-week-strip" role="group" aria-label="Dias da semana">
+          {semana.map((dia, i) => {
+            const selecionado = dia.data.getTime() === diaEscolhido.getTime()
+            return (
+              <button
+                key={dia.data.getTime()}
+                type="button"
+                className={[
+                  'home-week-day',
+                  dia.hoje ? 'home-week-today' : '',
+                  selecionado ? 'home-week-sel' : '',
+                ].filter(Boolean).join(' ')}
+                aria-pressed={selecionado}
+                aria-label={`${rotuloDiaSelecionado(dia.data, agora)}, ${dia.data.getDate()}${
+                  dia.nAfazeres > 0
+                    ? `, ${dia.nAfazeres} ${dia.nAfazeres === 1 ? 'afazer' : 'afazeres'}`
+                    : ', sem afazeres'
+                }`}
+                onClick={() => setDiaSel(dia.data)}
+              >
+                <span className="home-week-letter" aria-hidden="true">{LETRAS_SEMANA[i]}</span>
+                <span className="home-week-num">{dia.data.getDate()}</span>
+                {dia.nAfazeres > 0 && <span className="home-week-dot" aria-hidden="true" />}
+              </button>
+            )
+          })}
+        </div>
+        {feriadosDia.map((f) => (
+          <p key={f.data} className="home-holiday">
+            <span className="home-row-bar" style={{ background: COR_FERIADO }} aria-hidden="true" />
+            Feriado · {f.nome}
+          </p>
+        ))}
+        {aCarregar ? (
+          <div className="home-skeletons" aria-label="A carregar os afazeres do dia">
+            <span />
+            <span />
+          </div>
+        ) : eventosDiaEscolhido.length === 0 ? (
+          <p className="home-empty">Sem afazeres neste dia.</p>
+        ) : (
+          <ul className="home-list home-day-list">
+            {eventosDiaEscolhido.map((ev) =>
+              ev.tipo === 'tarefa' ? (
+                <li key={ev.id} className="home-day-task">
+                  <span className="home-row-main">
+                    <span className={`home-row-title${ev.concluida ? ' home-task-done' : ''}`}>
+                      {ev.titulo}
+                    </span>
+                    <span className="home-row-sub">{rotuloHora(ev)}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className={`home-confirm-btn${ev.concluida ? ' home-confirm-done' : ''}`}
+                    aria-pressed={ev.concluida}
+                    aria-label={
+                      ev.concluida
+                        ? `Desfazer confirmação de «${ev.titulo}»`
+                        : `Confirmar «${ev.titulo}»`
+                    }
+                    disabled={aGravarTarefa === ev.id}
+                    onClick={() => void alternarTarefa(ev)}
+                  >
+                    {aGravarTarefa === ev.id ? 'A guardar…' : ev.concluida ? '✓ Feito' : 'Confirmar'}
+                  </button>
+                </li>
+              ) : (
+                <li key={ev.id}>
+                  <button type="button" className="home-row" onClick={onOpenCalendar}>
+                    <span
+                      className="home-row-bar"
+                      style={{ background: ev.origem === 'google' ? COR_GOOGLE : ev.cor }}
+                      aria-hidden="true"
+                    />
+                    <span className="home-row-main">
+                      <span className="home-row-title">
+                        {ev.origem === 'google' ? 'G · ' : ''}
+                        {ev.titulo}
+                      </span>
+                      <span className="home-row-sub">
+                        {rotuloHora(ev)}
+                        {localDoEvento(ev) ? ` · ${localDoEvento(ev)}` : ''}
+                      </span>
+                    </span>
+                    <Chevron />
+                  </button>
+                </li>
+              ),
+            )}
+          </ul>
+        )}
+      </section>
+
       {/* Próximo compromisso com contagem */}
       <section className="home-next" aria-label="Próximo compromisso">
         {aCarregar ? (
@@ -462,108 +571,6 @@ export default function HomePage({
           <span>próximos 7 dias</span>
         </div>
       </section>
-
-      {/* Hoje (eventos; tarefas têm bloco próprio) */}
-      <section className="home-card" aria-label="Hoje">
-        <div className="home-card-head">
-          <h2>Hoje</h2>
-          <button type="button" className="home-link" onClick={onOpenCalendar}>
-            Calendário
-          </button>
-        </div>
-        {aCarregar ? (
-          <div className="home-skeletons" aria-label="A carregar os eventos de hoje">
-            <span />
-            <span />
-          </div>
-        ) : hoje.length === 0 ? (
-          <p className="home-empty">Sem eventos hoje.</p>
-        ) : (
-          <ul className="home-timeline">
-            {hoje.map((ev) => {
-              const local = localDoEvento(ev)
-              const passado =
-                !ev.todo_dia &&
-                ev.tipo !== 'aniversario' &&
-                new Date(ev.data_fim).getTime() <= agora.getTime()
-              return (
-                <li key={ev.id} className={passado ? 'home-past' : undefined}>
-                  <span className="home-time">
-                    {ev.todo_dia || ev.tipo === 'aniversario'
-                      ? 'Dia todo'
-                      : fmtHora.format(new Date(ev.data_inicio))}
-                  </span>
-                  <span className="home-timeline-body">
-                    <button type="button" className="home-row" onClick={onOpenCalendar}>
-                      <span
-                        className="home-row-bar"
-                        style={{ background: ev.origem === 'google' ? COR_GOOGLE : ev.cor }}
-                        aria-hidden="true"
-                      />
-                      <span className="home-row-main">
-                        <span className="home-row-title">
-                          {ev.origem === 'google' ? 'G · ' : ''}
-                          {ev.titulo}
-                        </span>
-                        <span className="home-row-sub">
-                          {rotuloHora(ev)}
-                          {local ? ` · ${local}` : ''}
-                        </span>
-                      </span>
-                      <Chevron />
-                    </button>
-                    {local && (
-                      <button type="button" className="home-map-btn" onClick={onOpenMaps}>
-                        Ver no mapa
-                      </button>
-                    )}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </section>
-
-      {/* Tarefas de hoje, concluir aqui mesmo */}
-      {!aCarregar && tarefas.length > 0 && (
-        <section className="home-card" aria-label="Tarefas de hoje">
-          <div className="home-card-head">
-            <h2>Tarefas de hoje</h2>
-            <span className="home-card-count">
-              {tarefas.filter((t) => t.concluida).length}/{tarefas.length} feitas
-            </span>
-          </div>
-          <ul className="home-list">
-            {tarefas.map((ev) => (
-              <li key={ev.id} className="home-task">
-                <button
-                  type="button"
-                  className={`home-check${ev.concluida ? ' home-check-done' : ''}`}
-                  aria-pressed={ev.concluida}
-                  aria-label={
-                    ev.concluida
-                      ? `Marcar «${ev.titulo}» por fazer`
-                      : `Marcar «${ev.titulo}» concluída`
-                  }
-                  disabled={aGravarTarefa === ev.id}
-                  onClick={() => void alternarTarefa(ev)}
-                >
-                  {ev.concluida ? '✓' : ''}
-                </button>
-                <span className="home-row-main">
-                  <span
-                    className={`home-row-title${ev.concluida ? ' home-task-done' : ''}`}
-                  >
-                    {ev.titulo}
-                  </span>
-                  <span className="home-row-sub">{rotuloHora(ev)}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       {/* Objetivos: totais, urgente e destaque */}
       <section className="home-card" aria-label="Objetivos">
@@ -657,82 +664,6 @@ export default function HomePage({
               })}
             </ul>
           </>
-        )}
-      </section>
-
-      {/* Mini-calendário do mês */}
-      <section className="home-card" aria-label="Calendário do mês">
-        <div className="home-card-head">
-          <h2>{capitalizar(fmtMes.format(agora))}</h2>
-          <button type="button" className="home-link" onClick={onOpenCalendar}>
-            Calendário
-          </button>
-        </div>
-        <div className="home-mini-head" aria-hidden="true">
-          {LETRAS_SEMANA.map((letra, i) => (
-            <span key={i}>{letra}</span>
-          ))}
-        </div>
-        <div className="home-mini">
-          {mini.map((celula) => {
-            const selecionado = celula.data.getTime() === diaEscolhido.getTime()
-            return (
-              <button
-                key={celula.data.getTime()}
-                type="button"
-                disabled={!celula.noMes}
-                className={[
-                  'home-mini-day',
-                  celula.noMes ? '' : 'home-mini-out',
-                  celula.hoje ? 'home-mini-today' : '',
-                  selecionado ? 'home-mini-sel' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                aria-pressed={selecionado}
-                aria-label={`${celula.data.getDate()} de ${fmtMes.format(celula.data)}${
-                  celula.nEventos > 0
-                    ? `, ${celula.nEventos} ${celula.nEventos === 1 ? 'evento' : 'eventos'}`
-                    : ', sem eventos'
-                }`}
-                onClick={() => setDiaSel(celula.data)}
-              >
-                {celula.data.getDate()}
-                {celula.nEventos > 0 && <span className="home-mini-dot" aria-hidden="true" />}
-              </button>
-            )
-          })}
-        </div>
-        <p className="home-mini-label">{rotuloDiaSelecionado(diaEscolhido, agora)}</p>
-        {aCarregar ? (
-          <div className="home-skeletons" aria-label="A carregar o dia">
-            <span />
-          </div>
-        ) : eventosDiaEscolhido.length === 0 ? (
-          <p className="home-empty">Sem eventos neste dia.</p>
-        ) : (
-          <ul className="home-list">
-            {eventosDiaEscolhido.map((ev) => (
-              <li key={ev.id}>
-                <button type="button" className="home-row" onClick={onOpenCalendar}>
-                  <span
-                    className="home-row-bar"
-                    style={{ background: ev.origem === 'google' ? COR_GOOGLE : ev.cor }}
-                    aria-hidden="true"
-                  />
-                  <span className="home-row-main">
-                    <span className="home-row-title">
-                      {ev.origem === 'google' ? 'G · ' : ''}
-                      {ev.titulo}
-                      {ev.tipo === 'tarefa' && ev.concluida ? ' ✓' : ''}
-                    </span>
-                    <span className="home-row-sub">{rotuloHora(ev)}</span>
-                  </span>
-                  <Chevron />
-                </button>
-              </li>
-            ))}
-          </ul>
         )}
       </section>
 

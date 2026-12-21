@@ -302,3 +302,36 @@ export function rotuloPrazo(goal: Goal, agora = new Date()): string {
   const meses = Math.round(dias / 30.44)
   return meses <= 1 ? 'falta cerca de 1 mês' : `faltam cerca de ${meses} meses`
 }
+
+export interface DiaSemanaHome {
+  data: Date
+  hoje: boolean
+  /** Afazeres por confirmar nesse dia (eventos + tarefas abertas, sem duplicados). */
+  nAfazeres: number
+  /** Tarefas desse dia já confirmadas. */
+  nFeitas: number
+}
+
+/**
+ * Semana atual (segunda a domingo) para a faixa em círculos da
+ * home, no estilo do vídeo Pillora que Fernandes aprovou
+ * (2026-12-21): hoje em destaque, toque num dia mostra os
+ * afazeres desse dia. Contagens dos dados reais, sem duplicado
+ * app/Google; tarefas confirmadas não contam como por fazer.
+ */
+export function semanaAtual(eventos: CalEvent[], agora: Date): DiaSemanaHome[] {
+  const hoje = inicioDia(agora)
+  const recuo = (hoje.getDay() + 6) % 7 // segunda = 0
+  const segunda = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - recuo)
+  const limpos = semDuplicadosParaMapa(eventos)
+  return Array.from({ length: 7 }, (_, i) => {
+    const data = new Date(segunda.getFullYear(), segunda.getMonth(), segunda.getDate() + i)
+    const doDia = limpos.filter((ev) => eventoNoDiaHome(ev, data))
+    return {
+      data,
+      hoje: data.getTime() === hoje.getTime(),
+      nAfazeres: doDia.filter((ev) => !(ev.tipo === 'tarefa' && ev.concluida)).length,
+      nFeitas: doDia.filter((ev) => ev.tipo === 'tarefa' && ev.concluida).length,
+    }
+  })
+}
