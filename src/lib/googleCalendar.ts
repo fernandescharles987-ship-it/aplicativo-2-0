@@ -1,4 +1,4 @@
-import { chaveDia, type CalEvent } from './calendar'
+import { chaveDia, detalhesSemConfirmacao, type CalEvent } from './calendar'
 import { localDosDetalhes } from './maps'
 
 /**
@@ -527,7 +527,7 @@ function calEventToGoogle(ev: CalEvent): Record<string, unknown> {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const body: Record<string, unknown> = {
     summary: ev.tipo === 'aniversario' ? `🎂 ${ev.titulo}` : ev.titulo,
-    description: ev.detalhes || undefined,
+    description: detalhesSemConfirmacao(ev.detalhes) || undefined,
     location: ev.local?.trim() || localDosDetalhes(ev.detalhes) || undefined,
   }
   if (ev.todo_dia || ev.tipo === 'aniversario') {

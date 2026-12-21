@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { reconcile } from '../src/lib/syncMerge'
-import { feriadosDoAno, chaveDia, type CalEvent } from '../src/lib/calendar'
+import {
+  feriadosDoAno, chaveDia, confirmadoEm, detalhesComConfirmacao,
+  detalhesSemConfirmacao, type CalEvent,
+} from '../src/lib/calendar'
 import {
   distanciaMetros, formatarDistancia, rotuloProximidade,
   localDoEvento, localDosDetalhes, detalhesComLocal, detalhesSemLocal,
@@ -16,7 +19,7 @@ import {
 import {
   saudacao, eventosDoDia, proximosEventos, objetivosEmDestaque, rotuloPrazo,
   tarefasDoDia, resumoHome, proximoEvento, rotuloContagem, miniCalendario,
-  resumoObjetivosHome, semanaAtual,
+  resumoObjetivosHome, semanaAtual, estadoConfirmacao, semDuplicadosHome,
 } from '../src/lib/home'
 import { membroDesde, metodoEntrada } from '../src/lib/profileSummary'
 import {
@@ -344,7 +347,9 @@ check('eventos de hoje: sem duplicado app/Google e sem tarefa concluída', () =>
   const amanha = evMapa({ id: 'a2', data_inicio: '2026-12-17T19:00:00', data_fim: '2026-12-17T20:00:00' })
   const aniversario = evMapa({ id: 'an1', tipo: 'aniversario', todo_dia: true, data_inicio: '2020-12-16T00:00:00', data_fim: '2020-12-16T23:59:00' })
   const hoje = eventosDoDia([aulaApp, aulaGoogle, feita, amanha, aniversario], dia)
-  assert.deepEqual(hoje.map((ev) => ev.id), ['an1', 'g1'])
+  // Fica a cópia da app (confirmável na home), com o local do Google.
+  assert.deepEqual(hoje.map((ev) => ev.id), ['an1', 'a1'])
+  assert.equal(hoje[1].local, 'EcoDrive, Avenida de Lisboa 127, Casal de Cambra')
 })
 check('próximos dias: janela de 7 dias, ordenados e com limite', () => {
   const agora = new Date(2026, 11, 16, 18)
@@ -527,6 +532,52 @@ check('faixa da semana: segunda a domingo, hoje marcado, afazeres contados', () 
   const domingo = semanaAtual(evs, new Date(2026, 11, 27, 10))
   assert.equal(domingo[0].data.getDate(), 21)
   assert.equal(domingo[6].hoje, true)
+})
+
+
+/* Confirmar atividades na home (2026-12-21): só depois da hora de fim */
+check('confirmação de evento: antes, a decorrer, depois do fim', () => {
+  const aula = evMapa({ id: 'aula', data_inicio: '2026-12-21T19:00:00', data_fim: '2026-12-21T20:00:00' })
+  assert.equal(estadoConfirmacao(aula, new Date(2026, 11, 21, 18, 59)), 'antes')
+  assert.equal(estadoConfirmacao(aula, new Date(2026, 11, 21, 19, 30)), 'a-decorrer')
+  assert.equal(estadoConfirmacao(aula, new Date(2026, 11, 21, 20, 0)), 'perguntar')
+  assert.equal(estadoConfirmacao(aula, new Date(2026, 11, 21, 21, 15)), 'perguntar')
+  assert.equal(estadoConfirmacao({ ...aula, concluida: true }, new Date(2026, 11, 21, 21)), 'confirmado')
+  // Dia passado por confirmar continua a perguntar; dia futuro não.
+  assert.equal(estadoConfirmacao(aula, new Date(2026, 11, 22, 9)), 'perguntar')
+  assert.equal(estadoConfirmacao(aula, new Date(2026, 11, 20, 9)), 'antes')
+})
+check('confirmação: tarefa a qualquer hora, todo o dia no fim, aniversário nunca, Google honesto', () => {
+  const tarefa = evMapa({ id: 't', tipo: 'tarefa', data_inicio: '2026-12-21T09:00:00', data_fim: '2026-12-21T10:00:00' })
+  assert.equal(estadoConfirmacao(tarefa, new Date(2026, 11, 21, 8)), 'perguntar')
+  const diaTodo = evMapa({ id: 'd', todo_dia: true, data_inicio: '2026-12-21T00:00:00', data_fim: '2026-12-22T00:00:00' })
+  assert.equal(estadoConfirmacao(diaTodo, new Date(2026, 11, 21, 15)), 'a-decorrer')
+  assert.equal(estadoConfirmacao(diaTodo, new Date(2026, 11, 22, 9)), 'perguntar')
+  const anos = evMapa({ id: 'a', tipo: 'aniversario', todo_dia: true, data_inicio: '2026-12-21T00:00:00', data_fim: '2026-12-22T00:00:00' })
+  assert.equal(estadoConfirmacao(anos, new Date(2026, 11, 23, 9)), 'nao-aplicavel')
+  const google = evMapa({ id: 'g', origem: 'google', data_inicio: '2026-12-21T19:00:00', data_fim: '2026-12-21T20:00:00' })
+  assert.equal(estadoConfirmacao(google, new Date(2026, 11, 21, 21)), 'google')
+})
+check('marca de confirmação nos detalhes: entra, sai e não vira local', () => {
+  const com = detalhesComConfirmacao('Local: EcoDrive', '2026-12-21T20:05:00.000Z')
+  assert.equal(confirmadoEm(evMapa({ detalhes: com })), '2026-12-21T20:05:00.000Z')
+  assert.equal(detalhesSemConfirmacao(com), 'Local: EcoDrive')
+  assert.equal(detalhesComConfirmacao(com, null), 'Local: EcoDrive')
+  assert.equal(confirmadoEm(evMapa({ detalhes: 'sem marca' })), null)
+  // Só a marca: não é tratada como local do evento.
+  assert.equal(localDoEvento(evMapa({ detalhes: 'Confirmado: 2026-12-21T20:05:00.000Z' })), '')
+})
+check('home: duplicado app/Google fica a cópia da app com o local do Google', () => {
+  const app = evMapa({ id: 'app', data_inicio: '2026-12-21T19:00:00', data_fim: '2026-12-21T20:00:00', detalhes: 'Local: EcoDrive, Casal de Cambra' })
+  const google = evMapa({ id: 'g', origem: 'google', data_inicio: '2026-12-21T19:00:00', data_fim: '2026-12-21T20:00:00', local: 'EcoDrive, Avenida de Lisboa 127, 2605-033 Casal de Cambra' })
+  const limpos = semDuplicadosHome([google, app])
+  assert.equal(limpos.length, 1)
+  assert.equal(limpos[0].id, 'app')
+  assert.equal(localDoEvento(limpos[0]), 'EcoDrive, Avenida de Lisboa 127, 2605-033 Casal de Cambra')
+  // Evento confirmado conta como feito na faixa da semana.
+  const semana = semanaAtual([{ ...app, concluida: true }], new Date(2026, 11, 21, 21))
+  assert.equal(semana[0].nAfazeres, 0)
+  assert.equal(semana[0].nFeitas, 1)
 })
 
 console.log(`\n${passed} testes passaram.`)

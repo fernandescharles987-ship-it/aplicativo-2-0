@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { COR_FERIADO, feriadosEntre, fetchEvents, saveEvent, type CalEvent } from '../lib/calendar'
+import {
+  confirmadoEm,
+  COR_FERIADO,
+  detalhesComConfirmacao,
+  feriadosEntre,
+  fetchEvents,
+  saveEvent,
+  type CalEvent,
+} from '../lib/calendar'
 import {
   COR_GOOGLE,
   fetchGoogleEvents,
@@ -18,6 +26,7 @@ import {
 import { localDoEvento } from '../lib/maps'
 import { BrandMark } from '../components/Loading'
 import {
+  estadoConfirmacao,
   eventosSemTarefasDoDia,
   objetivosEmDestaque,
   proximoEvento,
@@ -147,7 +156,7 @@ export default function HomePage({
       }
     }
     const assinatura = JSON.stringify([
-      daApp.map((ev) => [ev.id, ev.data_inicio, ev.data_fim, ev.titulo, ev.tipo, ev.concluida, ev.local ?? '']),
+      daApp.map((ev) => [ev.id, ev.data_inicio, ev.data_fim, ev.titulo, ev.tipo, ev.concluida, ev.detalhes, ev.local ?? '']),
       doGoogle.map((ev) => [ev.id, ev.data_inicio, ev.titulo]),
       estadoObjetivos.goals.map((g) => [g.id, g.updated_at]),
       estadoObjetivos.movements.length,
@@ -241,16 +250,35 @@ export default function HomePage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [diaEscolhido.getTime()],
   )
-  const tarefasDia = eventosDiaEscolhido.filter((ev) => ev.tipo === 'tarefa')
+  const confirmaveisDia = eventosDiaEscolhido.filter((ev) =>
+    ['confirmado', 'perguntar', 'a-decorrer', 'antes'].includes(estadoConfirmacao(ev, agora)),
+  )
   const aCarregar = eventos === null && objetivos === null && !erro
 
-  /** Concluir/desfazer tarefa aqui mesmo, com a mesma escrita confirmada do Calendário. */
-  async function alternarTarefa(ev: CalEvent) {
+  /**
+   * Confirmar/desfazer aqui mesmo que a atividade já foi
+   * realizada (evento depois da hora de fim, ou tarefa), com a
+   * mesma escrita confirmada do Calendário: `concluida` + hora
+   * da confirmação nos detalhes, guardados no servidor.
+   */
+  async function alternarConfirmacao(ev: CalEvent) {
     if (!eventosApp || aGravarTarefa) return
     setAGravarTarefa(ev.id)
     setAviso('')
     try {
-      const res = await saveEvent(user, { ...ev, concluida: !ev.concluida }, eventosApp)
+      const confirmar = !ev.concluida
+      const res = await saveEvent(
+        user,
+        {
+          ...ev,
+          concluida: confirmar,
+          detalhes: detalhesComConfirmacao(
+            ev.detalhes,
+            confirmar ? new Date().toISOString() : null,
+          ),
+        },
+        eventosApp,
+      )
       assinaturaRef.current = ''
       setEventosApp(res.events)
       if (res.conflito) setAviso(res.conflito)
@@ -259,7 +287,7 @@ export default function HomePage({
           'Guardado neste dispositivo, a aguardar confirmação do servidor. Sincroniza sozinho quando a ligação voltar.',
         )
     } catch {
-      setAviso('Não foi possível guardar a tarefa agora. Tenta outra vez.')
+      setAviso('Não foi possível guardar a confirmação agora. Tenta outra vez.')
     } finally {
       setAGravarTarefa('')
     }
@@ -303,7 +331,7 @@ export default function HomePage({
       </header>
 
       {/* Cartão bege do objetivo mais urgente, a atravessar a
-          fronteira preto/branco (logotipo FP próprio) */}
+          fronteira preto/branco (logótipo próprio) */}
       <button
         type="button"
         className="home-bankcard"
@@ -392,9 +420,9 @@ export default function HomePage({
       <section className="home-week" aria-label="Semana e afazeres do dia">
         <div className="home-card-head">
           <h2>{rotuloDiaSelecionado(diaEscolhido, agora)}</h2>
-          {tarefasDia.length > 0 && (
+          {confirmaveisDia.length > 0 && (
             <span className="home-card-count">
-              {tarefasDia.filter((t) => t.concluida).length}/{tarefasDia.length} confirmadas
+              {confirmaveisDia.filter((t) => t.concluida).length}/{confirmaveisDia.length} confirmadas
             </span>
           )}
           <button type="button" className="home-link" onClick={onOpenCalendar}>
@@ -443,53 +471,66 @@ export default function HomePage({
           <p className="home-empty">Sem afazeres neste dia.</p>
         ) : (
           <ul className="home-list home-day-list">
-            {eventosDiaEscolhido.map((ev) =>
-              ev.tipo === 'tarefa' ? (
+            {eventosDiaEscolhido.map((ev) => {
+              const estado = estadoConfirmacao(ev, agora)
+              const confEm = ev.concluida ? confirmadoEm(ev) : null
+              const local = localDoEvento(ev)
+              const sub = [
+                rotuloHora(ev),
+                local,
+                estado === 'perguntar' && ev.tipo === 'evento'
+                  ? 'Já realizaste?'
+                  : estado === 'a-decorrer'
+                    ? `Termina às ${fmtHora.format(new Date(ev.data_fim))}`
+                    : estado === 'confirmado'
+                      ? confEm
+                        ? `Confirmado às ${fmtHora.format(new Date(confEm))}`
+                        : 'Confirmado'
+                      : estado === 'google'
+                        ? 'Evento do Google Calendar'
+                        : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')
+              return (
                 <li key={ev.id} className="home-day-task">
+                  <span
+                    className="home-row-bar"
+                    style={{ background: ev.origem === 'google' ? COR_GOOGLE : ev.cor }}
+                    aria-hidden="true"
+                  />
                   <span className="home-row-main">
                     <span className={`home-row-title${ev.concluida ? ' home-task-done' : ''}`}>
+                      {ev.origem === 'google' ? 'G · ' : ''}
                       {ev.titulo}
                     </span>
-                    <span className="home-row-sub">{rotuloHora(ev)}</span>
+                    <span className="home-row-sub">{sub}</span>
                   </span>
-                  <button
-                    type="button"
-                    className={`home-confirm-btn${ev.concluida ? ' home-confirm-done' : ''}`}
-                    aria-pressed={ev.concluida}
-                    aria-label={
-                      ev.concluida
-                        ? `Desfazer confirmação de «${ev.titulo}»`
-                        : `Confirmar «${ev.titulo}»`
-                    }
-                    disabled={aGravarTarefa === ev.id}
-                    onClick={() => void alternarTarefa(ev)}
-                  >
-                    {aGravarTarefa === ev.id ? 'A guardar…' : ev.concluida ? '✓ Feito' : 'Confirmar'}
-                  </button>
-                </li>
-              ) : (
-                <li key={ev.id}>
-                  <button type="button" className="home-row" onClick={onOpenCalendar}>
-                    <span
-                      className="home-row-bar"
-                      style={{ background: ev.origem === 'google' ? COR_GOOGLE : ev.cor }}
-                      aria-hidden="true"
-                    />
-                    <span className="home-row-main">
-                      <span className="home-row-title">
-                        {ev.origem === 'google' ? 'G · ' : ''}
-                        {ev.titulo}
-                      </span>
-                      <span className="home-row-sub">
-                        {rotuloHora(ev)}
-                        {localDoEvento(ev) ? ` · ${localDoEvento(ev)}` : ''}
-                      </span>
+                  {estado === 'perguntar' || estado === 'confirmado' ? (
+                    <button
+                      type="button"
+                      className={`home-confirm-btn${ev.concluida ? ' home-confirm-done' : ''}`}
+                      aria-pressed={ev.concluida}
+                      aria-label={
+                        ev.concluida
+                          ? `Desfazer confirmação de «${ev.titulo}»`
+                          : `Confirmar que já realizaste «${ev.titulo}»`
+                      }
+                      disabled={aGravarTarefa === ev.id}
+                      onClick={() => void alternarConfirmacao(ev)}
+                    >
+                      {aGravarTarefa === ev.id ? 'A guardar…' : ev.concluida ? '✓ Feito' : 'Confirmar'}
+                    </button>
+                  ) : estado === 'a-decorrer' ? (
+                    <span className="home-state-chip">A decorrer</span>
+                  ) : estado === 'antes' ? (
+                    <span className="home-state-chip">
+                      {ev.todo_dia ? 'Todo o dia' : `Às ${fmtHora.format(new Date(ev.data_inicio))}`}
                     </span>
-                    <Chevron />
-                  </button>
+                  ) : null}
                 </li>
-              ),
-            )}
+              )
+            })}
           </ul>
         )}
       </section>

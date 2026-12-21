@@ -1,4 +1,4 @@
-import type { CalEvent } from './calendar'
+import { detalhesSemConfirmacao, type CalEvent } from './calendar'
 
 /**
  * Aba Mapas (pedido de Fernandes, 2026-12-16): eventos do Calendário
@@ -57,7 +57,7 @@ export function localDoEvento(ev: CalEvent): string {
   // documentos») não é um local e só entupia a fila de procura no
   // mapa com pedidos inúteis (visto em 2026-12-17).
   if (ev.origem === 'google') return ''
-  const texto = ev.detalhes.trim()
+  const texto = detalhesSemConfirmacao(ev.detalhes).trim()
   if (texto && !texto.includes('\n') && texto.length <= 90) return texto
   return ''
 }

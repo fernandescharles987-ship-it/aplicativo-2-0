@@ -6,7 +6,10 @@ import {
   COR_PADRAO,
   CORES,
   chaveDia,
+  confirmadoEm,
   deleteEvent,
+  detalhesComConfirmacao,
+  detalhesSemConfirmacao,
   fetchEvents,
   feriadosEntre,
   novoId,
@@ -821,7 +824,16 @@ export default function CalendarPage({
   }
 
   async function alternarConcluida(ev: CalEvent) {
-    const res = await saveEvent(user, { ...ev, concluida: !ev.concluida }, events)
+    const confirmar = !ev.concluida
+    const res = await saveEvent(
+      user,
+      {
+        ...ev,
+        concluida: confirmar,
+        detalhes: detalhesComConfirmacao(ev.detalhes, confirmar ? new Date().toISOString() : null),
+      },
+      events,
+    )
     if (res.conflito) setSyncNotice(res.conflito)
     setEvents(res.events)
     setLocalOnly(res.localOnly)
@@ -1340,7 +1352,7 @@ function ItemCard({
           {mostrarData ? `${ini.getDate()} de ${MESES[ini.getMonth()]} · ` : ''}
           {quando}
           {ev.origem === 'google' ? ' · Google' : ev.google_event_id ? ' · Google ✓' : ''}
-          {ev.detalhes ? ` · ${ev.detalhes}` : ''}
+          {detalhesSemConfirmacao(ev.detalhes) ? ` · ${detalhesSemConfirmacao(ev.detalhes)}` : ''}
         </span>
       </span>
     </div>
@@ -1588,7 +1600,9 @@ function EventEditor({
 }) {
   const [tipo, setTipo] = useState<CalTipo>(initial.tipo)
   const [titulo, setTitulo] = useState(initial.titulo)
-  const [detalhes, setDetalhes] = useState(() => detalhesSemLocal(initial.detalhes))
+  const [detalhes, setDetalhes] = useState(() =>
+    detalhesSemConfirmacao(detalhesSemLocal(initial.detalhes)),
+  )
   const [local, setLocal] = useState(() => initial.local ?? localDosDetalhes(initial.detalhes))
   const [todoDia, setTodoDia] = useState(initial.todo_dia)
   const [dataIni, setDataIni] = useState(paraInputData(initial.data_inicio))
@@ -1647,13 +1661,23 @@ function EventEditor({
         ...initial,
       tipo,
       titulo: titulo.trim(),
-      detalhes: detalhesComLocal(detalhes, local),
+      // A marca de confirmação (home) não se edita aqui: volta a
+      // entrar se o evento/tarefa continuar confirmado.
+      detalhes: detalhesComConfirmacao(
+        detalhesComLocal(detalhes, local),
+        (tipo === 'tarefa' ? concluida : tipo === 'evento' && initial.concluida)
+          ? confirmadoEm(initial)
+          : null,
+      ),
       data_inicio: inicio.toISOString(),
       data_fim: fim.toISOString(),
       todo_dia: tipo === 'aniversario' ? true : todoDia,
       cor,
       notificacao_minutos: notif === '' ? null : Number(notif),
-        concluida: tipo === 'tarefa' ? concluida : false,
+        // Evento confirmado na home continua confirmado ao editar;
+        // aniversário nunca se confirma (repete todos os anos).
+        concluida:
+          tipo === 'tarefa' ? concluida : tipo === 'evento' ? initial.concluida : false,
       },
       sincronizarGoogle && tipo !== 'tarefa',
     )
@@ -1881,7 +1905,9 @@ function GoogleEventSheet({ ev, onClose }: { ev: CalEvent; onClose: () => void }
         </div>
         <h2 className="gcal-google-title">{ev.titulo}</h2>
         <p className="gcal-sheet-hint">🕐 {quando}</p>
-        {ev.detalhes && <p className="gcal-sheet-hint">📝 {ev.detalhes}</p>}
+        {detalhesSemConfirmacao(ev.detalhes) && (
+          <p className="gcal-sheet-hint">📝 {detalhesSemConfirmacao(ev.detalhes)}</p>
+        )}
         <p className="gcal-sheet-hint">
           Evento do teu Google Calendar — aqui é só leitura por agora. Para editar ou apagar,
           usa o Google Calendar.

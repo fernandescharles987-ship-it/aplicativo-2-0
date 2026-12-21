@@ -493,6 +493,34 @@ export async function deleteEvent(
   return { events: next, localOnly: false }
 }
 
+/* ===== Confirmação de realização (home, pedido 2026-12-21) =====
+   Confirmar que uma atividade já foi realizada usa a coluna
+   `concluida` que já existe (sem schema novo): grava no servidor
+   com a mesma escrita condicional/confirmada de sempre. A hora
+   da confirmação vive numa linha «Confirmado: <ISO>» dos
+   detalhes (como o «Local: …»), escondida na interface e nunca
+   enviada ao Google Calendar. */
+
+const LINHA_CONFIRMADO = /^\s*confirmado\s*:\s*(\S+)\s*$/im
+
+/** Hora ISO da confirmação guardada nos detalhes, ou null. */
+export function confirmadoEm(ev: CalEvent): string | null {
+  const m = ev.detalhes.match(LINHA_CONFIRMADO)
+  return m && !Number.isNaN(Date.parse(m[1])) ? m[1] : null
+}
+
+/** Detalhes sem a linha «Confirmado: …» (para mostrar/editar). */
+export function detalhesSemConfirmacao(detalhes: string): string {
+  return detalhes.replace(LINHA_CONFIRMADO, '').replace(/\n{3,}/g, '\n\n').trim()
+}
+
+/** Junta (ou remove, com null) a linha de confirmação aos detalhes. */
+export function detalhesComConfirmacao(detalhes: string, iso: string | null): string {
+  const resto = detalhesSemConfirmacao(detalhes)
+  if (!iso) return resto
+  return resto ? `${resto}\nConfirmado: ${iso}` : `Confirmado: ${iso}`
+}
+
 export function novoId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID()
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {

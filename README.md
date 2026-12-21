@@ -410,6 +410,28 @@ Calendar, sessão) não são dados da conta e ficam locais.
   sem duplicar; restantes ferramentas da home (próximo
   compromisso, resumo, objetivos) intactas. Sem ecrãs/abas
   novos; «Sem afazeres neste dia» quando o dia está vazio.
+- **Confirmar atividades, logótipo novo e escala menor
+  (2026-12-21)**: clarificação de Fernandes — na home, atividades
+  do Calendário com hora de início e fim (ex.: escola de condução
+  19h00–20h00) perguntam «Já realizaste?» depois da hora de
+  terminar, com botão «Confirmar» de acesso rápido; antes disso
+  mostram o estado («Às 19h00» / «A decorrer · Termina às
+  20h00»), sem confirmar cedo demais. Confirmado passa a
+  «✓ Feito» com a hora da confirmação, desfazível, guardado no
+  servidor na coluna `concluida` existente + linha técnica
+  «Confirmado: <ISO>» nos detalhes (escondida na interface, nunca
+  enviada ao Google; editar o evento não apaga a confirmação).
+  Duplicado app/Google: fica a cópia da app (confirmável) com o
+  local da cópia do Google. Eventos só do Google são de só
+  leitura: mostram-se como tal, sem botão a fingir. Aniversários
+  não se confirmam. Contador do dia = eventos + tarefas
+  confirmáveis. Logótipo novo a pedido dele: três barras a subir
+  (lilás/branco/violeta) em placa beringela com ponto coral —
+  login, menu, home, perfil, splash e favicon; o FP antigo fica
+  recuperável em `docs/logotipo-fp-antigo.svg` e na branch
+  `logotipo-fp-2026-12-21`. Tudo um pouquinho mais pequeno
+  (~6%: letras, gráficos, cartões e botões em todo o site;
+  campos de texto mantidos a 16px contra o zoom do iPhone).
 - **Estrutura (2026-12-14, última refação pedida por Fernandes)**:
   estrutura reposta tal como estava aprovada antes das passagens
   «profissionais» — login, primeiros dados, home em branco com

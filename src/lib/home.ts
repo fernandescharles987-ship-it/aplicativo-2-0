@@ -1,5 +1,5 @@
 import type { CalEvent } from './calendar'
-import { semDuplicadosParaMapa } from './maps'
+import { localDoEvento, pontuarLocal } from './maps'
 import {
   diasAte,
   goalStatus,
@@ -61,7 +61,7 @@ function ordenarEventos(evs: CalEvent[]): CalEvent[] {
  */
 export function eventosDoDia(eventos: CalEvent[], dia: Date): CalEvent[] {
   return ordenarEventos(
-    semDuplicadosParaMapa(eventos).filter(
+    semDuplicadosHome(eventos).filter(
       (ev) => eventoNoDiaHome(ev, dia) && !(ev.tipo === 'tarefa' && ev.concluida),
     ),
   )
@@ -86,7 +86,7 @@ export function proximosEventos(
 ): EventoProximo[] {
   const hoje = inicioDia(agora)
   const resultado: EventoProximo[] = []
-  const limpos = semDuplicadosParaMapa(eventos).filter(
+  const limpos = semDuplicadosHome(eventos).filter(
     (ev) => !(ev.tipo === 'tarefa' && ev.concluida),
   )
   for (let i = 1; i <= dias; i++) {
@@ -140,7 +140,7 @@ export function eventosSemTarefasDoDia(eventos: CalEvent[], dia: Date): CalEvent
  * as do Google são eventos de só leitura e não entram.
  */
 export function tarefasDoDia(eventos: CalEvent[], dia: Date): CalEvent[] {
-  return semDuplicadosParaMapa(eventos)
+  return semDuplicadosHome(eventos)
     .filter((ev) => ev.tipo === 'tarefa' && ev.origem !== 'google' && eventoNoDiaHome(ev, dia))
     .sort((a, b) => {
       if (a.concluida !== b.concluida) return a.concluida ? 1 : -1
@@ -160,7 +160,7 @@ export interface ResumoHome {
 /** Contagens reais para a faixa de resumo da home. */
 export function resumoHome(eventos: CalEvent[], agora: Date): ResumoHome {
   const hoje = inicioDia(agora)
-  const limpos = semDuplicadosParaMapa(eventos).filter(
+  const limpos = semDuplicadosHome(eventos).filter(
     (ev) => !(ev.tipo === 'tarefa' && ev.concluida),
   )
   let proximos7Dias = 0
@@ -188,7 +188,7 @@ export interface ProximoEvento {
  * têm contagem, por isso ficam fora. null sem nada à frente.
  */
 export function proximoEvento(eventos: CalEvent[], agora: Date): ProximoEvento | null {
-  const candidatos = semDuplicadosParaMapa(eventos)
+  const candidatos = semDuplicadosHome(eventos)
     .filter(
       (ev) =>
         !ev.todo_dia &&
@@ -238,7 +238,7 @@ export function miniCalendario(eventos: CalEvent[], agora: Date): DiaMiniCalenda
   const inicio = new Date(ano, mes, 1 - recuo)
   const diasNoMes = new Date(ano, mes + 1, 0).getDate()
   const totalCelulas = Math.ceil((recuo + diasNoMes) / 7) * 7
-  const limpos = semDuplicadosParaMapa(eventos).filter(
+  const limpos = semDuplicadosHome(eventos).filter(
     (ev) => !(ev.tipo === 'tarefa' && ev.concluida),
   )
   const hoje = inicioDia(agora)
@@ -308,7 +308,7 @@ export interface DiaSemanaHome {
   hoje: boolean
   /** Afazeres por confirmar nesse dia (eventos + tarefas abertas, sem duplicados). */
   nAfazeres: number
-  /** Tarefas desse dia já confirmadas. */
+  /** Afazeres desse dia já confirmados (eventos + tarefas). */
   nFeitas: number
 }
 
@@ -323,15 +323,83 @@ export function semanaAtual(eventos: CalEvent[], agora: Date): DiaSemanaHome[] {
   const hoje = inicioDia(agora)
   const recuo = (hoje.getDay() + 6) % 7 // segunda = 0
   const segunda = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - recuo)
-  const limpos = semDuplicadosParaMapa(eventos)
+  const limpos = semDuplicadosHome(eventos)
   return Array.from({ length: 7 }, (_, i) => {
     const data = new Date(segunda.getFullYear(), segunda.getMonth(), segunda.getDate() + i)
     const doDia = limpos.filter((ev) => eventoNoDiaHome(ev, data))
     return {
       data,
       hoje: data.getTime() === hoje.getTime(),
-      nAfazeres: doDia.filter((ev) => !(ev.tipo === 'tarefa' && ev.concluida)).length,
-      nFeitas: doDia.filter((ev) => ev.tipo === 'tarefa' && ev.concluida).length,
+      nAfazeres: doDia.filter((ev) => ev.tipo !== 'aniversario' && !ev.concluida).length,
+      nFeitas: doDia.filter((ev) => ev.tipo !== 'aniversario' && ev.concluida).length,
     }
   })
+}
+
+/**
+ * O mesmo compromisso pode existir na app e no Google (ex.: aulas
+ * verdes). Na home fica a cópia da APP — é nela que a confirmação
+ * de realização se guarda no servidor — aproveitando o local da
+ * cópia do Google quando é mais completo. Eventos só do Google
+ * ficam (só leitura). Não toca nos dados.
+ */
+export function semDuplicadosHome(eventos: CalEvent[]): CalEvent[] {
+  const grupos = new Map<string, CalEvent[]>()
+  for (const ev of eventos) {
+    const chave = `${ev.data_inicio}|${ev.data_fim}`
+    const grupo = grupos.get(chave)
+    if (grupo) grupo.push(ev)
+    else grupos.set(chave, [ev])
+  }
+  const resultado: CalEvent[] = []
+  for (const grupo of grupos.values()) {
+    const daApp = grupo.filter((ev) => ev.origem !== 'google')
+    const doGoogle = grupo.filter((ev) => ev.origem === 'google')
+    if (daApp.length === 0 || doGoogle.length === 0) {
+      resultado.push(...grupo)
+      continue
+    }
+    const melhorLocalGoogle = [...doGoogle].sort(
+      (a, b) => pontuarLocal(localDoEvento(b)) - pontuarLocal(localDoEvento(a)),
+    )[0]
+    for (const ev of daApp) {
+      resultado.push(
+        pontuarLocal(localDoEvento(melhorLocalGoogle)) > pontuarLocal(localDoEvento(ev))
+          ? { ...ev, local: localDoEvento(melhorLocalGoogle) }
+          : ev,
+      )
+    }
+  }
+  return resultado.sort((a, b) => a.data_inicio.localeCompare(b.data_inicio))
+}
+
+export type EstadoConfirmacao =
+  | 'confirmado'
+  | 'perguntar'
+  | 'a-decorrer'
+  | 'antes'
+  | 'google'
+  | 'nao-aplicavel'
+
+/**
+ * Estado de confirmação de um afazer na home (clarificação de
+ * Fernandes, 2026-12-21): atividades com hora de início e fim
+ * (ex.: escola de condução 19h00–20h00) só pedem confirmação
+ * DEPOIS da hora de terminar — aí a home pergunta «Já
+ * realizaste?»; antes mostra o estado, sem confirmar cedo
+ * demais. Tarefas confirmam-se a qualquer hora, como antes.
+ * Aniversários repetem todos os anos: não se confirmam. Eventos
+ * só do Google são de só leitura e não têm onde guardar a
+ * confirmação na app: estado honesto, sem botão a fingir.
+ */
+export function estadoConfirmacao(ev: CalEvent, agora: Date): EstadoConfirmacao {
+  if (ev.tipo === 'aniversario') return 'nao-aplicavel'
+  if (ev.concluida) return 'confirmado'
+  if (ev.origem === 'google') return 'google'
+  if (ev.tipo === 'tarefa') return 'perguntar'
+  const inicio = new Date(ev.data_inicio).getTime()
+  const fim = new Date(ev.data_fim).getTime()
+  if (agora.getTime() >= fim) return 'perguntar'
+  if (agora.getTime() >= inicio) return 'a-decorrer'
+  return 'antes'
 }

@@ -46,27 +46,25 @@ export function WaitingOverlay({ text }: { text: string }) {
 }
 
 /**
- * Logotipo: monograma FP desenhado por nós — a haste e a curva
- * superior formam o P de «Pessoais» e, com o traço lacre coral,
- * o F de «Finanças». O ponto lacre, como um selo/objetivo marcado,
- * liga a marca à faixa ativa do menu. Traços grossos e poucos
- * elementos para continuar reconhecível em tamanho pequeno;
- * usado no login, splash, menu, home e favicon.
+ * Logotipo novo (pedido de Fernandes, 2026-12-21; substitui o
+ * monograma FP, guardado em docs/logotipo-fp-antigo.svg e na
+ * branch logotipo-fp-2026-12-21): três barras a subir — guardar
+ * e crescer — em lilás, branco e violeta sobre beringela, com o
+ * ponto coral do objetivo marcado por cima da barra mais alta.
+ * Desenho próprio, poucos elementos e traços grossos para se
+ * reconhecer no telemóvel; usado no login, splash, menu, home,
+ * perfil e favicon.
  */
 export function BrandMark({ size = 22 }: { size?: number }) {
+  const lado = Math.round(size * 0.94)
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true" focusable="false">
+    <svg width={lado} height={lado} viewBox="0 0 64 64" fill="none" aria-hidden="true" focusable="false">
       <rect width="64" height="64" rx="16" fill="#2a1445" />
       <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" stroke="rgba(244,238,225,.22)" strokeWidth="1.5" />
-      <path
-        d="M20 50V14h17a9.5 9.5 0 0 1 0 19H20"
-        stroke="#ffffff"
-        strokeWidth="7.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path d="M20 40h17" stroke="#cdbcf7" strokeWidth="6.8" strokeLinecap="round" />
-      <circle cx="48" cy="48" r="4.6" fill="#e5486c" />
+      <rect x="13" y="36" width="9" height="15" rx="4.5" fill="#cdbcf7" />
+      <rect x="27.5" y="27" width="9" height="24" rx="4.5" fill="#ffffff" />
+      <rect x="42" y="18" width="9" height="33" rx="4.5" fill="#8b5cf6" />
+      <circle cx="46.5" cy="10.5" r="4.4" fill="#e5486c" />
     </svg>
   )
 }
@@ -80,7 +78,7 @@ export function Wordmark({ className = 'wordmark' }: { className?: string }) {
   )
 }
 
-/** Compatibilidade: a marca antiga foi substituída pelo monograma FP. */
+/** Compatibilidade: a marca antiga foi substituída pelo logótipo atual. */
 export function WalletIcon({ size = 22 }: { size?: number }) {
   return <BrandMark size={size} />
 }
