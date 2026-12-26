@@ -513,3 +513,67 @@ drop trigger if exists account_movements_touch_updated_at on public.account_move
 create trigger account_movements_touch_updated_at
   before update on public.account_movements
   for each row execute function public.account_movements_touch_updated_at();
+
+-- ============================================================
+-- Folha de gestão (aba «Folha de gestão», pedida por Fernandes
+-- em 2026-12-26): um mês normal editável que preenche os 12
+-- meses de 2027. Uma linha por utilizador (id = id do
+-- utilizador), folha inteira em JSON (valores em cêntimos).
+-- Executar uma vez no painel: SQL Editor → colar → Run.
+-- Depois expor a tabela na Data API (Integrations → Data API
+-- → Exposed tables: budget_sheets).
+-- Enquanto não for executado/exposto, a app guarda a folha só
+-- no dispositivo (fallback local honesto) e sincroniza na
+-- entrada seguinte.
+-- ============================================================
+
+create table if not exists public.budget_sheets (
+  id uuid primary key references auth.users (id) on delete cascade,
+  user_id uuid not null unique references auth.users (id) on delete cascade,
+  dados jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.budget_sheets enable row level security;
+
+-- Cada utilizador só vê e altera a sua própria folha.
+drop policy if exists "own budget sheets select" on public.budget_sheets;
+create policy "own budget sheets select"
+  on public.budget_sheets for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+drop policy if exists "own budget sheets insert" on public.budget_sheets;
+create policy "own budget sheets insert"
+  on public.budget_sheets for insert
+  to authenticated
+  with check (auth.uid() = user_id);
+
+drop policy if exists "own budget sheets update" on public.budget_sheets;
+create policy "own budget sheets update"
+  on public.budget_sheets for update
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "own budget sheets delete" on public.budget_sheets;
+create policy "own budget sheets delete"
+  on public.budget_sheets for delete
+  to authenticated
+  using (auth.uid() = user_id);
+
+create or replace function public.budget_sheets_touch_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists budget_sheets_touch_updated_at on public.budget_sheets;
+create trigger budget_sheets_touch_updated_at
+  before update on public.budget_sheets
+  for each row execute function public.budget_sheets_touch_updated_at();

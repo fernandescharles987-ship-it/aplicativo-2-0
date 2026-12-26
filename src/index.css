@@ -3291,3 +3291,137 @@ input,select,textarea{color-scheme:light}
 @media (prefers-reduced-motion:reduce){
   .gcal-months{scroll-behavior:auto}
 }
+
+/* ===== Folha de gestão (pedida por Fernandes, 2026-12-26) =====
+   Mês normal editável + 12 meses de 2027 automáticos, no estilo
+   roxo atual: cartão beringela, cartões brancos, cápsulas violeta.
+   Campos a 16px (regra global) para não fazer zoom no iPhone. */
+.budget-page{
+  min-height:100dvh;background:var(--grad-top);color:var(--ink);
+  display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);
+  overflow-x:hidden;
+}
+.budget-hero{
+  background:var(--grad-deep);color:#fff;border-radius:24.44px;
+  box-shadow:0 16.92px 37.6px rgba(42,20,69,.35);
+  padding:17.3px;display:flex;flex-direction:column;gap:2.59px;
+}
+.budget-hero-label{
+  color:var(--lilac);text-transform:uppercase;letter-spacing:.13em;
+  font-size:.66rem;font-weight:700;
+}
+.budget-hero-value{
+  font-family:var(--font-display);letter-spacing:-.02em;font-weight:700;
+  font-size:2.3rem;line-height:1.12;overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums;
+}
+.budget-hero-sub{color:rgba(255,255,255,.85);font-size:0.865rem}
+.budget-negativo{color:#e5486c}
+.budget-hero .budget-negativo{color:#ff8fab}
+.budget-intro{margin:13.84px 2px 0;color:var(--ink-2);font-size:0.9rem;line-height:1.45}
+.budget-card{
+  margin-top:15.57px;background:#fff;border-radius:20.68px;
+  box-shadow:var(--soft-sm);padding:15.57px;
+}
+.budget-card h2{
+  margin:0 0 10.38px;font-family:var(--font-display);letter-spacing:-.02em;
+  font-weight:700;font-size:1.05rem;color:var(--ink);
+}
+.budget-row,.budget-line{
+  display:flex;align-items:center;gap:10.38px;padding:7.78px 0;min-width:0;
+  border-bottom:1px solid var(--line);
+}
+.budget-row-label{flex:1;min-width:0;font-size:0.94rem;color:var(--ink);overflow-wrap:anywhere}
+.budget-row-label small{display:block;color:var(--muted);font-size:0.8rem;margin-top:1px}
+.budget-money{
+  flex:0 0 auto;display:flex;align-items:center;gap:4px;
+  background:#f6f2fc;border:1.5px solid transparent;border-radius:12.11px;
+  padding:6.92px 10.38px;color:var(--ink-2);font-weight:650;
+}
+.budget-money:focus-within{border-color:var(--violet);background:#fff}
+.budget-money input{
+  width:84px;border:0;background:transparent;color:var(--ink);
+  text-align:right;font-weight:650;font-variant-numeric:tabular-nums;
+  padding:0;min-height:26px;
+}
+.budget-money input:focus{outline:none}
+.budget-days{display:flex;align-items:center;gap:8.65px;flex:0 0 auto}
+.budget-days span{color:var(--muted);font-size:0.82rem}
+.budget-days input{
+  width:58px;border:1.5px solid transparent;background:#f6f2fc;color:var(--ink);
+  border-radius:12.11px;padding:8.65px;text-align:center;font-weight:650;
+  font-variant-numeric:tabular-nums;min-height:26px;
+}
+.budget-days input:focus{outline:none;border-color:var(--violet);background:#fff}
+.budget-line-name{
+  flex:1;min-width:0;border:0;background:transparent;color:var(--ink);
+  padding:6.92px 0;font-size:0.94rem;
+}
+.budget-line-name:focus{outline:none}
+.budget-remove{
+  flex:0 0 auto;width:32px;height:32px;border:0;border-radius:50%;
+  background:var(--lavender);color:var(--violet);font-size:1.05rem;
+  line-height:1;cursor:pointer;
+}
+.budget-add{
+  margin-top:10.38px;border:0;background:transparent;color:var(--violet);
+  font-weight:700;font-size:0.9rem;padding:6.92px 2px;cursor:pointer;
+}
+.budget-total{
+  display:flex;justify-content:space-between;gap:10.38px;
+  padding-top:12.11px;margin-top:4px;color:var(--ink-2);font-size:0.94rem;
+}
+.budget-total strong{color:var(--ink);font-variant-numeric:tabular-nums}
+.budget-save-btn{
+  width:100%;min-height:48px;margin-top:15.57px;cursor:pointer;
+  background:var(--violet);color:#fff;font-weight:700;font-size:0.94rem;
+  border:0;border-radius:939.06px;padding:12.11px 15.57px;
+  box-shadow:0 11.28px 26.32px rgba(124,77,224,.38);
+  transition:transform .14s ease,opacity .14s ease;
+}
+.budget-save-btn:active{transform:scale(.985)}
+.budget-save-btn:disabled{opacity:.55;cursor:default;box-shadow:none}
+.budget-table{display:flex;flex-direction:column}
+.budget-table-head,.budget-table-row{
+  display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8.65px;
+  padding:8.65px 0;border-bottom:1px solid var(--line);
+  font-variant-numeric:tabular-nums;font-size:0.92rem;
+}
+.budget-table-head{
+  color:var(--muted);font-size:0.78rem;font-weight:700;
+  text-transform:uppercase;letter-spacing:.05em;
+}
+.budget-table-head span:not(:first-child),
+.budget-table-row span:not(:first-child){text-align:right}
+.budget-table-total{border-bottom:0;font-weight:750;color:var(--ink)}
+.budget-hint{margin:10.38px 0 0;color:var(--muted);font-size:0.85rem;line-height:1.45}
+.budget-goal{padding:12.11px 0;border-bottom:1px solid var(--line)}
+.budget-goal:last-child{border-bottom:0;padding-bottom:2px}
+.budget-goal-head{display:flex;justify-content:space-between;gap:10.38px;align-items:flex-start}
+.budget-goal-head strong{font-size:0.98rem;color:var(--ink);overflow-wrap:anywhere}
+.budget-goal-head small{display:block;color:var(--muted);font-size:0.8rem;margin-top:1px}
+.budget-goal-percent{flex:0 0 auto;color:var(--violet);font-weight:750}
+.budget-goal-bar{
+  height:9px;border-radius:939.06px;background:var(--lavender);
+  margin-top:9px;overflow:hidden;
+}
+.budget-goal-bar span{
+  display:block;height:100%;border-radius:939.06px;
+  background:linear-gradient(90deg,var(--violet-bright),var(--violet));
+}
+.budget-goal-meta{margin:7.78px 0 2px;color:var(--ink-2);font-size:0.88rem;font-variant-numeric:tabular-nums}
+.budget-goal .budget-row:last-child{border-bottom:0}
+.budget-scenario{
+  display:flex;justify-content:space-between;gap:12.11px;align-items:flex-start;
+  padding:10.38px 0;border-bottom:1px solid var(--line);
+}
+.budget-scenario:last-child{border-bottom:0;padding-bottom:2px}
+.budget-scenario span{color:var(--ink);font-size:0.94rem;overflow-wrap:anywhere}
+.budget-scenario small{display:block;color:var(--muted);font-size:0.8rem;margin-top:1px}
+.budget-scenario strong{
+  flex:0 0 auto;color:var(--plum);font-size:0.9rem;text-align:right;
+  font-variant-numeric:tabular-nums;max-width:46%;
+}
+@media (prefers-reduced-motion:reduce){
+  .budget-save-btn:active{transform:none}
+}

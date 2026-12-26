@@ -91,6 +91,23 @@ npm run preview   # http://localhost:4174
   o SQL não for executado/exposto, guarda só no dispositivo
   (fallback local honesto) e sincroniza na entrada seguinte.
   Sem dados de exemplo na conta dele.
+- **Aba Folha de gestão** (pedida por Fernandes em 2026-12-26,
+  a partir do reel da folha de orçamento): escreve-se um «mês
+  normal» (rendimentos — salário, cartão de refeição por dias
+  trabalhados, outros — despesas fixas e variáveis, linhas
+  editáveis/adicionáveis) e os 12 meses de 2027 preenchem-se
+  automaticamente, com sobra mensal e acumulado. Objetivos da
+  folha (escola, soldador, poupança) editáveis com progresso, e
+  cenários ainda não decididos (crédito do carro em Angola,
+  Renault) mostrados à parte, sem entrar nas contas. Números
+  iniciais dele editáveis; a folha inicial só sobe para o
+  servidor quando ele tocar em «Guardar». Tabela
+  `budget_sheets` no Supabase novo (uma linha por utilizador,
+  folha em JSON, valores em cêntimos, RLS por utilizador; SQL
+  em `supabase/schema.sql` — executar o bloco «Folha de
+  gestão» e expor a tabela na Data API). Enquanto o SQL não
+  for executado/exposto, guarda só no dispositivo (fallback
+  local honesto) e sincroniza na entrada seguinte.
 - **Aba Calendário** estilo referência: vistas Agenda, Dia,
   3 dias, Semana e Mês, criar Evento/Tarefa/Aniversário,
   feriados de Portugal, tabela `calendar_events` no Supabase

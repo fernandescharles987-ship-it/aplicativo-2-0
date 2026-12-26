@@ -5,6 +5,7 @@ import { fetchProfile, initialProfile, type ProfileData } from './lib/profile'
 import { fetchEvents } from './lib/calendar'
 import { fetchGoals } from './lib/goals'
 import { fetchAccounts } from './lib/accounts'
+import { fetchBudget } from './lib/budget'
 import {
   SESSION_EXPIRED_MESSAGE,
   clearActivity,
@@ -33,7 +34,7 @@ type ProfileState =
  * entrada da mesma conta — nunca aparece noutra conta.
  */
 async function tentarConfirmarPendentes(user: User): Promise<void> {
-  const tarefas = Promise.allSettled([fetchProfile(user), fetchEvents(user), fetchGoals(user), fetchAccounts(user)])
+  const tarefas = Promise.allSettled([fetchProfile(user), fetchEvents(user), fetchGoals(user), fetchAccounts(user), fetchBudget(user)])
   const limite = new Promise<void>((resolve) => window.setTimeout(resolve, 8_000))
   await Promise.race([tarefas, limite])
 }

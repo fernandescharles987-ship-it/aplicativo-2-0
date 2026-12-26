@@ -27,6 +27,12 @@ import {
   saldoContaCents, saldoTotalCents, type AccountMovement,
 } from '../src/lib/accounts'
 
+import {
+  ano2027, cartaoRefeicaoCents, despesasCents, faltaObjetivoCents,
+  folhaInicial, ginasioMensalCents, normalizeSheet, percentagemObjetivo,
+  rendimentosCents, sobraMesCents,
+} from '../src/lib/budget'
+
 let passed = 0
 function check(nome: string, fn: () => void) {
   fn(); passed++; console.log(`ok - ${nome}`)
@@ -581,6 +587,47 @@ check('home: duplicado app/Google fica a cópia da app com o local do Google', (
   const semana = semanaAtual([{ ...app, concluida: true }], new Date(2026, 11, 21, 21))
   assert.equal(semana[0].nAfazeres, 0)
   assert.equal(semana[0].nFeitas, 1)
+})
+
+/* Folha de gestão: mês normal → 12 meses de 2027 */
+check('folha inicial: números de Fernandes e sobra antes das variáveis', () => {
+  const folha = folhaInicial()
+  assert.equal(folha.salario_cents, 90000)
+  assert.equal(folha.renda_cents, 39000)
+  assert.equal(ginasioMensalCents(folha), 1729) // 7,98 quinzenal ≈ 17,29/mês
+  assert.equal(cartaoRefeicaoCents(folha), 0) // dias por preencher
+  assert.equal(rendimentosCents(folha), 90000)
+  assert.equal(despesasCents(folha), 39000 + 1729)
+  assert.equal(sobraMesCents(folha), 49271)
+})
+check('folha: cartão de refeição por dias trabalhados', () => {
+  const folha = { ...folhaInicial(), dias_cartao: 20 }
+  assert.equal(cartaoRefeicaoCents(folha), 20 * 950)
+  assert.equal(sobraMesCents(folha), 49271 + 19000)
+})
+check('folha: 2027 repete o mês normal e acumula', () => {
+  const meses = ano2027(folhaInicial())
+  assert.equal(meses.length, 12)
+  assert.equal(meses[0].nome, 'Janeiro')
+  assert.equal(meses[11].nome, 'Dezembro')
+  assert.equal(meses[0].acumulado_cents, 49271)
+  assert.equal(meses[11].acumulado_cents, 49271 * 12)
+  assert.ok(meses.every((m) => m.sobra_cents === 49271))
+})
+check('folha: objetivos escola/soldador/poupança', () => {
+  const [escola, soldador, poupanca] = folhaInicial().objetivos
+  assert.equal(faltaObjetivoCents(escola), 9600)
+  assert.equal(percentagemObjetivo(escola), 79)
+  assert.equal(faltaObjetivoCents(soldador), 80000)
+  assert.equal(faltaObjetivoCents(poupanca), 0)
+  assert.equal(percentagemObjetivo(poupanca), 100)
+})
+check('folha: normalização aguenta dados tortos sem inventar', () => {
+  const folha = normalizeSheet({ salario_cents: 'abc', dias_cartao: 99, variaveis: 'não' })
+  assert.equal(folha.salario_cents, 0)
+  assert.equal(folha.dias_cartao, 31)
+  assert.equal(folha.variaveis.length, 4)
+  assert.equal(normalizeSheet(null).salario_cents, 90000)
 })
 
 console.log(`\n${passed} testes passaram.`)

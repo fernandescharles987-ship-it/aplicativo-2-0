@@ -8,6 +8,7 @@ import CalendarPage from './Calendar'
 import GoalsPage from './Goals'
 import HomePage from './Home'
 import AccountsPage from './Accounts'
+import BudgetPage from './Budget'
 // Aba Mapas (Leaflet) só carrega quando é aberta: o login fica leve.
 const MapsPage = lazy(() => import('./Maps'))
 
@@ -18,7 +19,7 @@ interface Props {
   profileAviso?: string
 }
 
-type View = 'home' | 'profile' | 'calendar' | 'goals' | 'maps' | 'accounts'
+type View = 'home' | 'profile' | 'calendar' | 'goals' | 'maps' | 'accounts' | 'budget'
 
 interface MenuItem {
   label: string
@@ -71,6 +72,7 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
   const [pedidoNovoObjetivo, setPedidoNovoObjetivo] = useState(false)
   const [openingMaps, setOpeningMaps] = useState(false)
   const [openingAccounts, setOpeningAccounts] = useState(false)
+  const [openingBudget, setOpeningBudget] = useState(false)
   const [error, setError] = useState('')
   const closeTimer = useRef<number | null>(null)
 
@@ -145,6 +147,15 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
     setOpeningAccounts(false)
   }
 
+  async function goBudget() {
+    closeMenu()
+    if (view === 'budget') return
+    setOpeningBudget(true)
+    await waitMinimum(Date.now())
+    setView('budget')
+    setOpeningBudget(false)
+  }
+
   useEffect(() => {
     if (!menuMounted) return
     function onKey(e: KeyboardEvent) {
@@ -202,6 +213,10 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
           id: 'accounts', label: 'Contas', icon: <IconWallet />, ring: true,
           active: view === 'accounts', disabled: openingAccounts, onClick: goAccounts,
         },
+        {
+          id: 'budget', label: 'Folha de gestão', icon: <IconSheet />, ring: true,
+          active: view === 'budget', disabled: openingBudget, onClick: goBudget,
+        },
         ...MENU_ITEMS.slice(1).map((item) => ({
           id: `fin-${item.label}`,
           label: item.label,
@@ -243,7 +258,7 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
 
   return (
     <div className="blank-page">
-      {view !== 'calendar' && view !== 'goals' && view !== 'maps' && view !== 'accounts' && (
+      {view !== 'calendar' && view !== 'goals' && view !== 'maps' && view !== 'accounts' && view !== 'budget' && (
       <button
         type="button"
         className="menu-button"
@@ -310,6 +325,10 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
           onOpenCalendar={() => void goCalendar()}
           onOpenGoals={() => void goGoals()}
         />
+      )}
+
+      {view === 'budget' && (
+        <BudgetPage user={user} onOpenMenu={openMenu} />
       )}
 
       {view === 'calendar' && (
@@ -440,6 +459,7 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
       {openingGoals && <WaitingOverlay text="A abrir os objetivos…" />}
       {openingMaps && <WaitingOverlay text="A abrir os mapas…" />}
       {openingAccounts && <WaitingOverlay text="A abrir as contas…" />}
+      {openingBudget && <WaitingOverlay text="A abrir a folha de gestão…" />}
       {signingOut && <WaitingOverlay text="A sair…" />}
     </div>
   )
@@ -553,6 +573,16 @@ function IconMap() {
     <Icon>
       <path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z" />
       <path d="M9 4v14M15 6v14" />
+    </Icon>
+  )
+}
+
+function IconSheet() {
+  return (
+    <Icon>
+      <rect x="4" y="3" width="16" height="18" rx="2.5" />
+      <path d="M4 9h16M4 15h16" />
+      <path d="M12 9v12" />
     </Icon>
   )
 }
