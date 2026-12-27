@@ -542,3 +542,12 @@ conteúdo (sem hambúrguer nem pílula inferior), máximos maiores a
 1440/1920px. Telemóvel intacto. Folha de gestão no desenho meses:
 resumo do ano, grelha dos 12 meses de 2027 tocável, painel de edição
 do mês normal, objetivos e cenários — mesma edição/guardar de antes.
+
+## Menu confortável (2026-12-27)
+
+Fernandes: «o menu ficou comprimido». Causa: em computador o menu
+tinha 272px, mais estreito do que no tablet (320px). Menu alargado
+em todas as dimensões (telemóvel até 324px, painel ~1000px com
+364px, PC fixo 324px, 348px a 1440px, 364px a 1920px), itens de
+52–54px, texto maior sem cortes, perfil com respiro; recolhido
+continua só ícones e o conteúdo acompanha a largura recolhida.

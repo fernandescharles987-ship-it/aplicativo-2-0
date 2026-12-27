@@ -3528,3 +3528,59 @@ input,select,textarea{color-scheme:light}
   .budget-meses-grid{grid-template-columns:repeat(4,1fr)}
 }
 @media (min-width:1024px){.budget-meses-grid{grid-template-columns:repeat(6,1fr)}}
+
+/* ===== Menu confortável, não comprimido (Fernandes, 2026-12-27:
+   «o menu ficou comprimido») =====
+   Causa: em computador o menu tinha 272px, mais estreito do que
+   no tablet (320px), com itens de 45px e texto pequeno; em
+   janela ~1000px o painel tinha 320px mas o mesmo aperto interno.
+   Agora o menu cresce com o ecrã, itens altos e legíveis, perfil
+   com respiro, sem texto cortado. Recolhido continua só ícones. */
+.drawer{width:min(88vw,324px)}
+.drawer-inner{padding:20px 0 16px}
+.drawer-pad{padding-left:22px;padding-right:22px}
+.drawer-dots{margin-bottom:18px}
+.drawer-head{gap:11px;min-height:36px}
+.drawer-wordmark{font-size:1.14rem}
+.drawer-divider{margin:16px 22px 0}
+.drawer-profile{gap:13px;padding:18px 22px 8px}
+.drawer-avatar{width:48px;height:48px}
+.drawer-name{font-size:1.06rem}
+.drawer-email{font-size:.86rem}
+.drawer-nav{margin-top:8px;padding-bottom:10px}
+.drawer-section-label{padding:20px 22px 9px;font-size:11px;letter-spacing:.18em}
+.drawer-item{min-height:52px;font-size:1rem;gap:14px;padding:8px 22px;margin:3px 0;white-space:normal}
+.drawer-item-icon{width:36px;height:36px}
+.drawer-item-label{overflow:visible;text-overflow:clip;line-height:1.25}
+.drawer-toggle{width:40px;height:40px;right:-20px;top:84px}
+.drawer-collapsed{width:88px}
+.drawer-collapsed .drawer-pad{padding-left:14px;padding-right:14px}
+.drawer-collapsed .drawer-item{min-height:52px}
+@media (min-width:700px){
+  /* Tablet e janela ~1000px: painel largo e confortável */
+  .drawer{width:364px}
+  .drawer-item{min-height:54px;font-size:1.02rem;padding-left:24px;padding-right:24px}
+  .drawer-pad,.drawer-profile,.drawer-section-label{padding-left:24px;padding-right:24px}
+  .drawer-divider{margin-left:24px;margin-right:24px}
+}
+@media (min-width:1024px){
+  /* Computador: menu fixo com largura própria, sem esmagar conteúdo */
+  .drawer{width:324px;left:14px}
+  .blank-page{padding-left:362px}
+  .blank-page:has(.drawer-collapsed){padding-left:126px}
+  .blank-error{left:382px}
+  .drawer-item{min-height:54px}
+}
+@media (min-width:1440px){
+  .drawer{width:348px}
+  .blank-page{padding-left:386px}
+  .blank-page:has(.drawer-collapsed){padding-left:126px}
+  .blank-error{left:406px}
+  .drawer-item{font-size:1.04rem}
+}
+@media (min-width:1920px){
+  .drawer{width:364px}
+  .blank-page{padding-left:402px}
+  .blank-page:has(.drawer-collapsed){padding-left:126px}
+  .blank-error{left:422px}
+}
