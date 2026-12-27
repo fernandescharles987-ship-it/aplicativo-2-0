@@ -3425,3 +3425,139 @@ input,select,textarea{color-scheme:light}
 @media (prefers-reduced-motion:reduce){
   .budget-save-btn:active{transform:none}
 }
+
+/* ===== Responsividade: tablet e computador (Fernandes, 2026-12-26:
+   «o site não se adaptar à tela de computador ou às diferentes
+   telas») =====
+   Só visual sobre os ecrãs existentes — nenhum ecrã, aba ou
+   funcionalidade nova. Telemóvel (<700px) fica exatamente como
+   estava (campos a 16px incluídos). Tablet (>=700px): coluna
+   mais larga e grelhas de 2 colunas onde já há cartões/listas.
+   Computador (>=1024px): conteúdo até 1120px centrado, cabeçalhos
+   e menu alinhados com o conteúdo (não encostados ao canto do
+   ecrã), grelhas de 2-3 colunas e folhas de edição centradas
+   como janela, em vez de faixa estreita de telemóvel. */
+@media (min-width:700px){
+  /* Login / primeiros dados / reposição: cartão centrado um pouco maior */
+  .auth-body{max-width:460px}
+  .auth-body--login{max-width:480px}
+  .auth-title{font-size:2.1rem}
+
+  /* Colunas principais deixam de ser faixa de telemóvel */
+  .home{max-width:760px}
+  .goals-main,.accounts-main,.maps-main{max-width:760px;padding-left:20px;padding-right:20px}
+  .profile-shell{max-width:760px}
+  .profile-summary-grid{grid-template-columns:repeat(4,1fr)}
+
+  /* Home: folha em 2 colunas (Timeline larga, resto lado a lado) */
+  .home-sheet{display:grid;grid-template-columns:1fr 1fr;align-items:start;column-gap:22px}
+  .home-sheet>.home-timeline,.home-sheet>.home-note{grid-column:1/-1}
+  .home-hero{padding-left:24px;padding-right:24px}
+  .home-bankcard{margin-left:24px;margin-right:24px}
+  .home-sheet{padding-left:24px;padding-right:24px}
+
+  /* Listas de cartões em 2 colunas */
+  .goals-list{display:grid;grid-template-columns:1fr 1fr;align-items:start}
+  .goals-dashboard{grid-template-columns:repeat(4,1fr)}
+  .goals-stat-main{grid-column:span 2}
+  .goals-kpis{grid-template-columns:repeat(4,1fr)}
+  .accounts-list{display:grid;grid-template-columns:1fr 1fr;align-items:start}
+  .maps-list{display:grid;grid-template-columns:1fr 1fr;align-items:start}
+  .maps-map{height:50dvh}
+  .maps-map-wrap{margin:14px 20px 0}
+
+  /* Calendário: meses e agenda aproveitam a largura */
+  .gcal-months{padding-left:20px;padding-right:20px}
+  .gcal-agenda,.gcal-search-results{padding-left:20px;padding-right:20px}
+  .gcal-month-card .gcal-cell{min-height:84px}
+  .gcal-header,.gcal-search,.gcal-chips,.goals-header,.accounts-header,.maps-header{
+    padding-left:16px;padding-right:16px;
+  }
+
+  /* Folha de gestão: cartões de edição em 2 colunas, tabela larga */
+  .budget-main{display:grid;grid-template-columns:1fr 1fr;align-items:start;column-gap:18px}
+  .budget-main>.budget-hero,.budget-main>.budget-intro,.budget-main>.gcal-local-note,
+  .budget-main>.goals-notice{grid-column:1/-1}
+  .budget-card{margin-top:18px}
+  .budget-main>.budget-card:nth-of-type(5){grid-column:1/-1}
+  .budget-save-btn{grid-column:1/-1}
+
+  /* Folhas de edição (calendário/objetivos/contas): janela centrada */
+  .gcal-sheet-root{align-items:center;justify-content:center;padding:24px}
+  .gcal-sheet{max-width:640px;border-radius:26.32px;max-height:90dvh}
+
+  .home-pillnav{width:min(420px,calc(100vw - 48px))}
+  .drawer{width:320px}
+}
+
+@media (min-width:1024px){
+  /* Conteúdo até 1120px; cabeçalhos alinhados com o conteúdo */
+  .home{max-width:1120px}
+  .goals-main,.accounts-main,.maps-main{max-width:1120px;padding-left:28px;padding-right:28px}
+  .profile-shell{max-width:1120px}
+  .gcal-header,.gcal-search,.gcal-chips,.gcal-google-bar,
+  .goals-header,.accounts-header,.maps-header{
+    padding-left:max(20px,calc(50% - 560px));
+    padding-right:max(20px,calc(50% - 560px));
+  }
+  .gcal-months,.gcal-agenda,.gcal-search-results,.gcal-days,.gcal-month{
+    width:100%;max-width:1120px;margin-left:auto;margin-right:auto;
+    padding-left:28px;padding-right:28px;
+  }
+  .gcal-months{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:20px}
+  .gcal-month-card .gcal-cell{min-height:92px}
+  .gcal-search input{max-width:560px}
+
+  /* Botão do menu e menu lateral junto ao conteúdo, não no canto */
+  .menu-button{left:max(20px,calc(50vw - 560px))}
+  .blank-error{left:max(20px,calc(50vw - 560px))}
+  .drawer{left:max(12px,calc(50vw - 572px));width:340px}
+  .gcal-drawer{left:max(0px,calc(50vw - 560px));width:320px;border-radius:0 26px 26px 0}
+
+  /* Home em computador: hero e folha proporcionais */
+  .home-hero{padding-left:36px;padding-right:36px}
+  .home-bankcard{margin-left:36px;margin-right:36px;max-width:640px}
+  .home-sheet{padding-left:36px;padding-right:36px;column-gap:32px}
+  .home-balance{font-size:2.6rem}
+  .home-greeting{font-size:1.5rem}
+
+  /* Grelhas mais largas */
+  .goals-list{grid-template-columns:repeat(3,1fr)}
+  .accounts-list{grid-template-columns:repeat(3,1fr)}
+  .maps-list{grid-template-columns:repeat(3,1fr)}
+  .maps-map-wrap{max-width:1120px;margin:16px auto 0;width:calc(100% - 56px)}
+  .maps-map{height:56dvh}
+
+  /* Perfil: hero + secções lado a lado */
+  .profile-shell{display:grid;grid-template-columns:380px 1fr;align-items:start;column-gap:20px}
+  .profile-topbar{grid-column:1/-1}
+  .profile-hero{position:sticky;top:20px;grid-row:span 6}
+  .profile-summary-grid{grid-template-columns:1fr 1fr}
+
+  /* Botões flutuantes alinhados com o conteúdo */
+  .gcal-fab{right:max(24px,calc(50vw - 536px))}
+  .gcal-create-menu{right:max(24px,calc(50vw - 536px))}
+  .home-pillnav{width:460px}
+  .goals-notice-floating{max-width:560px}
+
+  /* Login em computador: painel centrado, sem esticar */
+  .auth-body--login{max-width:520px}
+  .auth-body{max-width:520px}
+}
+
+@media (min-width:1600px){
+  /* Ecrãs muito largos: um pouco mais de respiro, sem linhas infinitas */
+  .home,.goals-main,.accounts-main,.maps-main,.profile-shell{max-width:1240px}
+  .gcal-months,.gcal-agenda,.gcal-search-results,.gcal-days,.gcal-month{max-width:1240px}
+  .gcal-header,.gcal-search,.gcal-chips,.gcal-google-bar,
+  .goals-header,.accounts-header,.maps-header{
+    padding-left:max(20px,calc(50% - 620px));
+    padding-right:max(20px,calc(50% - 620px));
+  }
+  .menu-button{left:max(20px,calc(50vw - 620px))}
+  .blank-error{left:max(20px,calc(50vw - 620px))}
+  .drawer{left:max(12px,calc(50vw - 632px))}
+  .gcal-drawer{left:max(0px,calc(50vw - 620px))}
+  .gcal-fab,.gcal-create-menu{right:max(24px,calc(50vw - 596px))}
+  .maps-map-wrap{max-width:1240px}
+}

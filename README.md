@@ -27,6 +27,18 @@ npm run preview   # http://localhost:4174
 
 ## Estado atual
 
+- **Responsividade tablet/computador (2026-12-26)**: Fernandes
+  disse que o site não se adaptava à tela de computador nem às
+  diferentes telas. Só CSS no fim de `src/index.css`, sem ecrãs
+  novos: telemóvel (<700px) igual ao que estava; tablet
+  (>=700px) coluna até 760px e grelhas de 2 colunas (home,
+  objetivos, contas, mapas, folha de gestão); computador
+  (>=1024px) conteúdo até 1120px (1240px em ecrãs muito largos),
+  cabeçalhos/menu/botões flutuantes alinhados com o conteúdo,
+  grelhas de 2-3 colunas, meses do Calendário lado a lado,
+  perfil com hero fixo à esquerda e folhas de edição centradas
+  como janela. Falta Fernandes confirmar no computador dele.
+
 - Página de login igual à publicada no site: ecrã escuro
   verde-azulado, ilustração própria (colinas, sol, pinheiros,
   moedas €, gráfico a subir), logótipo ao centro e botões
