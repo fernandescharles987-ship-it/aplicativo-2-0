@@ -203,7 +203,7 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
   }
 
 
-  // Menu lateral estilo vídeo (vidro escuro, recolhível): itens reais
+  // Gaveta branca larga (Modelo B): itens reais
   // do 2.0 agrupados em secções; os sem aba continuam visíveis e
   // não clicáveis.
   const drawerSections: DrawerSection[] = [
@@ -261,9 +261,64 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
     },
   ]
 
+
+  // Menu superior largo em computador (Modelo B «Claro verde-azulado»,
+  // escolhido por Fernandes em 2026-12-27): marca à esquerda, itens
+  // em cápsula ao centro e perfil/sair à direita. Em telemóvel e
+  // tablet fica escondido e manda a gaveta branca larga.
+  const topNav: { id: View; label: string; onClick: () => void }[] = [
+    { id: 'home', label: 'Início', onClick: goHome },
+    { id: 'calendar', label: 'Calendário', onClick: () => void goCalendar() },
+    { id: 'goals', label: 'Objetivos', onClick: () => void goGoals() },
+    { id: 'maps', label: 'Mapas', onClick: () => void goMaps() },
+    { id: 'accounts', label: 'Contas', onClick: () => void goAccounts() },
+    { id: 'budget', label: 'Folha de gestão', onClick: () => void goBudget() },
+    { id: 'profile', label: 'Perfil', onClick: goProfile },
+  ]
+  const topbar = (
+    <header className="topbar" aria-label="Menu principal">
+      <button type="button" className="topbar-brand" onClick={goHome} aria-label="Finanças Pessoais — ir ao início">
+        <BrandMark size={34} />
+        <Wordmark className="topbar-wordmark" />
+      </button>
+      <nav className="topbar-nav" aria-label="Secções do aplicativo">
+        {topNav.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`topbar-item${view === item.id ? ' topbar-item-active' : ''}`}
+            aria-current={view === item.id ? 'page' : undefined}
+            disabled={signingOut}
+            onClick={item.onClick}
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
+      <div className="topbar-actions">
+        <button type="button" className="topbar-profile" onClick={goProfile} aria-label="Abrir o teu perfil" disabled={signingOut}>
+          {foto ? (
+            <img className="topbar-avatar" src={foto} alt="" />
+          ) : (
+            <span className="topbar-avatar topbar-avatar-initials" aria-hidden="true">{iniciais || '?'}</span>
+          )}
+          <span className="topbar-who">
+            <strong>{nome}</strong>
+            {email && <small>{email}</small>}
+          </span>
+        </button>
+        <button type="button" className="topbar-signout" onClick={() => void handleSignOut()} disabled={signingOut}>
+          {signingOut ? 'A sair…' : 'Sair'}
+        </button>
+      </div>
+    </header>
+  )
+
   if (view === 'profile') {
     return (
-      <ProfileSetupPage
+      <div className="blank-page">
+        {topbar}
+        <ProfileSetupPage
         user={user}
         initial={profile}
         variant="edit"
@@ -272,12 +327,14 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
           onProfileChange(saved, aviso)
           setView('home')
         }}
-      />
+        />
+      </div>
     )
   }
 
   return (
     <div className="blank-page">
+      {topbar}
       {view !== 'calendar' && view !== 'goals' && view !== 'maps' && view !== 'accounts' && view !== 'budget' && (
       <button
         type="button"

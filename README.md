@@ -27,6 +27,19 @@ npm run preview   # http://localhost:4174
 
 ## Estado atual
 
+- **Modelo B «Claro verde-azulado» (2026-12-27)**: Fernandes
+  pediu «refaça o site todo», confirmou «Refaz o visual todo,
+  mantém dados e funções» e escolheu o Modelo B claro. Visual
+  refeito em todos os ecrãs (login, Início, Calendário,
+  Objetivos, Mapas, Contas, Folha de gestão meses do ano,
+  Perfil): branco/claro, acento verde-azulado, menu superior
+  largo em computador (>=1024px), gaveta branca larga no
+  telemóvel/tablet, painel escuro verde-petróleo nos destaques,
+  adaptação telemóvel/tablet/PC/ecrã largo. Dados, funções,
+  sincronização Supabase, sessão de 10 min e login intactos;
+  folha continua só no dispositivo até ao passo manual
+  `budget_sheets`. Favoritos órbita/caderno recuperáveis.
+
 - **Responsividade tablet/computador (2026-12-26)**: Fernandes
   disse que o site não se adaptava à tela de computador nem às
   diferentes telas. Só CSS no fim de `src/index.css`, sem ecrãs
