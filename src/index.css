@@ -3426,138 +3426,105 @@ input,select,textarea{color-scheme:light}
   .budget-save-btn:active{transform:none}
 }
 
-/* ===== Responsividade: tablet e computador (Fernandes, 2026-12-26:
-   «o site não se adaptar à tela de computador ou às diferentes
-   telas») =====
-   Só visual sobre os ecrãs existentes — nenhum ecrã, aba ou
-   funcionalidade nova. Telemóvel (<700px) fica exatamente como
-   estava (campos a 16px incluídos). Tablet (>=700px): coluna
-   mais larga e grelhas de 2 colunas onde já há cartões/listas.
-   Computador (>=1024px): conteúdo até 1120px centrado, cabeçalhos
-   e menu alinhados com o conteúdo (não encostados ao canto do
-   ecrã), grelhas de 2-3 colunas e folhas de edição centradas
-   como janela, em vez de faixa estreita de telemóvel. */
+/* ===== Responsividade a várias dimensões (Fernandes, 2026-12-27:
+   «o site precisa se adaptar a varias dimensões de ecrã») =====
+   Só layout dos ecrãs existentes. Telemóvel (<700px) intacto.
+   A largura do conteúdo é fluida (não salta de faixa estreita para
+   larga só num breakpoint): cresce com o ecrã até um máximo legível.
+   >=1024px: menu lateral fixo visível, sem hambúrguer nem pílula
+   inferior, conteúdo ao lado do menu em grelhas. */
 @media (min-width:700px){
-  /* Login / primeiros dados / reposição: cartão centrado um pouco maior */
   .auth-body{max-width:460px}
   .auth-body--login{max-width:480px}
   .auth-title{font-size:2.1rem}
-
-  /* Colunas principais deixam de ser faixa de telemóvel */
-  .home{max-width:760px}
-  .goals-main,.accounts-main,.maps-main{max-width:760px;padding-left:20px;padding-right:20px}
-  .profile-shell{max-width:760px}
+  .home,.goals-main,.accounts-main,.maps-main,.profile-shell{
+    width:100%;max-width:min(1120px,calc(100% - 40px));
+    margin-left:auto;margin-right:auto;
+  }
+  .goals-main,.accounts-main,.maps-main{padding-left:4px;padding-right:4px}
   .profile-summary-grid{grid-template-columns:repeat(4,1fr)}
-
-  /* Home: folha em 2 colunas (Timeline larga, resto lado a lado) */
-  .home-sheet{display:grid;grid-template-columns:1fr 1fr;align-items:start;column-gap:22px}
+  .home-sheet{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start;column-gap:22px;padding-left:24px;padding-right:24px}
   .home-sheet>.home-timeline,.home-sheet>.home-note{grid-column:1/-1}
   .home-hero{padding-left:24px;padding-right:24px}
-  .home-bankcard{margin-left:24px;margin-right:24px}
-  .home-sheet{padding-left:24px;padding-right:24px}
-
-  /* Listas de cartões em 2 colunas */
-  .goals-list{display:grid;grid-template-columns:1fr 1fr;align-items:start}
-  .goals-dashboard{grid-template-columns:repeat(4,1fr)}
+  .home-bankcard{margin-left:24px;margin-right:24px;max-width:640px}
+  .goals-list,.accounts-list,.maps-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start;gap:14px}
+  .goals-dashboard,.goals-kpis{grid-template-columns:repeat(4,1fr)}
   .goals-stat-main{grid-column:span 2}
-  .goals-kpis{grid-template-columns:repeat(4,1fr)}
-  .accounts-list{display:grid;grid-template-columns:1fr 1fr;align-items:start}
-  .maps-list{display:grid;grid-template-columns:1fr 1fr;align-items:start}
   .maps-map{height:50dvh}
-  .maps-map-wrap{margin:14px 20px 0}
-
-  /* Calendário: meses e agenda aproveitam a largura */
-  .gcal-months{padding-left:20px;padding-right:20px}
-  .gcal-agenda,.gcal-search-results{padding-left:20px;padding-right:20px}
+  .maps-map-wrap{margin:14px auto 0;width:min(1120px,calc(100% - 40px))}
+  .gcal-header,.gcal-search,.gcal-chips,.gcal-google-bar,.goals-header,.accounts-header,.maps-header{padding-left:20px;padding-right:20px}
+  .gcal-months,.gcal-agenda,.gcal-search-results,.gcal-days,.gcal-month{width:100%;max-width:min(1120px,calc(100% - 40px));margin-left:auto;margin-right:auto;padding-left:4px;padding-right:4px}
   .gcal-month-card .gcal-cell{min-height:84px}
-  .gcal-header,.gcal-search,.gcal-chips,.goals-header,.accounts-header,.maps-header{
-    padding-left:16px;padding-right:16px;
-  }
-
-  /* Folha de gestão: cartões de edição em 2 colunas, tabela larga */
-  .budget-main{display:grid;grid-template-columns:1fr 1fr;align-items:start;column-gap:18px}
-  .budget-main>.budget-hero,.budget-main>.budget-intro,.budget-main>.gcal-local-note,
-  .budget-main>.goals-notice{grid-column:1/-1}
+  .gcal-search input{max-width:560px}
+  .budget-main{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));align-items:start;column-gap:18px}
+  .budget-main>.budget-hero,.budget-main>.budget-intro,.budget-main>.gcal-local-note,.budget-main>.goals-notice,.budget-save-btn{grid-column:1/-1}
   .budget-card{margin-top:18px}
-  .budget-main>.budget-card:nth-of-type(5){grid-column:1/-1}
-  .budget-save-btn{grid-column:1/-1}
-
-  /* Folhas de edição (calendário/objetivos/contas): janela centrada */
   .gcal-sheet-root{align-items:center;justify-content:center;padding:24px}
   .gcal-sheet{max-width:640px;border-radius:26.32px;max-height:90dvh}
-
   .home-pillnav{width:min(420px,calc(100vw - 48px))}
   .drawer{width:320px}
 }
-
-@media (min-width:1024px){
-  /* Conteúdo até 1120px; cabeçalhos alinhados com o conteúdo */
-  .home{max-width:1120px}
-  .goals-main,.accounts-main,.maps-main{max-width:1120px;padding-left:28px;padding-right:28px}
-  .profile-shell{max-width:1120px}
-  .gcal-header,.gcal-search,.gcal-chips,.gcal-google-bar,
-  .goals-header,.accounts-header,.maps-header{
-    padding-left:max(20px,calc(50% - 560px));
-    padding-right:max(20px,calc(50% - 560px));
-  }
-  .gcal-months,.gcal-agenda,.gcal-search-results,.gcal-days,.gcal-month{
-    width:100%;max-width:1120px;margin-left:auto;margin-right:auto;
-    padding-left:28px;padding-right:28px;
-  }
+@media (min-width:900px){
   .gcal-months{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:20px}
-  .gcal-month-card .gcal-cell{min-height:92px}
-  .gcal-search input{max-width:560px}
-
-  /* Botão do menu e menu lateral junto ao conteúdo, não no canto */
-  .menu-button{left:max(20px,calc(50vw - 560px))}
-  .blank-error{left:max(20px,calc(50vw - 560px))}
-  .drawer{left:max(12px,calc(50vw - 572px));width:340px}
-  .gcal-drawer{left:max(0px,calc(50vw - 560px));width:320px;border-radius:0 26px 26px 0}
-
-  /* Home em computador: hero e folha proporcionais */
-  .home-hero{padding-left:36px;padding-right:36px}
-  .home-bankcard{margin-left:36px;margin-right:36px;max-width:640px}
-  .home-sheet{padding-left:36px;padding-right:36px;column-gap:32px}
-  .home-balance{font-size:2.6rem}
-  .home-greeting{font-size:1.5rem}
-
-  /* Grelhas mais largas */
-  .goals-list{grid-template-columns:repeat(3,1fr)}
-  .accounts-list{grid-template-columns:repeat(3,1fr)}
-  .maps-list{grid-template-columns:repeat(3,1fr)}
-  .maps-map-wrap{max-width:1120px;margin:16px auto 0;width:calc(100% - 56px)}
-  .maps-map{height:56dvh}
-
-  /* Perfil: hero + secções lado a lado */
-  .profile-shell{display:grid;grid-template-columns:380px 1fr;align-items:start;column-gap:20px}
+  .profile-shell{display:grid;grid-template-columns:360px 1fr;align-items:start;column-gap:20px}
   .profile-topbar{grid-column:1/-1}
   .profile-hero{position:sticky;top:20px;grid-row:span 6}
   .profile-summary-grid{grid-template-columns:1fr 1fr}
-
-  /* Botões flutuantes alinhados com o conteúdo */
-  .gcal-fab{right:max(24px,calc(50vw - 536px))}
-  .gcal-create-menu{right:max(24px,calc(50vw - 536px))}
-  .home-pillnav{width:460px}
+}
+@media (min-width:1024px){
+  /* Menu lateral fixo: o conteúdo vive ao lado dele */
+  .blank-page{padding-left:304px}
+  .drawer-root{pointer-events:none}
+  .drawer-backdrop{display:none}
+  .drawer{pointer-events:auto;left:12px;width:272px;transform:none}
+  .drawer-collapsed{width:82.72px}
+  .menu-button{display:none}
+  .gcal-icon-btn[aria-label="Abrir o menu"]{display:none}
+  .home-pillnav{display:none}
+  .home-hero-id{padding-left:0}
+  .home,.goals-main,.accounts-main,.maps-main,.profile-shell{max-width:min(1180px,calc(100% - 56px))}
+  .gcal-months,.gcal-agenda,.gcal-search-results,.gcal-days,.gcal-month{max-width:min(1180px,calc(100% - 56px))}
+  .maps-map-wrap{width:min(1180px,calc(100% - 56px))}
+  .gcal-header,.gcal-search,.gcal-chips,.gcal-google-bar,.goals-header,.accounts-header,.maps-header{padding-left:28px;padding-right:28px}
+  .gcal-month-card .gcal-cell{min-height:92px}
+  .home-hero{padding-left:36px;padding-right:36px}
+  .home-bankcard{margin-left:36px;margin-right:36px}
+  .home-sheet{padding-left:36px;padding-right:36px;column-gap:32px}
+  .home-balance{font-size:2.6rem}
+  .home-greeting{font-size:1.5rem}
+  .maps-map{height:56dvh}
+  .gcal-fab,.gcal-create-menu{right:28px}
   .goals-notice-floating{max-width:560px}
-
-  /* Login em computador: painel centrado, sem esticar */
-  .auth-body--login{max-width:520px}
-  .auth-body{max-width:520px}
+  .auth-body,.auth-body--login{max-width:520px}
+  .blank-error{left:324px}
+}
+@media (min-width:1440px){
+  .home,.goals-main,.accounts-main,.maps-main,.profile-shell{max-width:1280px}
+  .gcal-months,.gcal-agenda,.gcal-search-results,.gcal-days,.gcal-month{max-width:1280px}
+  .maps-map-wrap{width:min(1280px,calc(100% - 56px))}
+  .goals-list,.accounts-list,.maps-list{grid-template-columns:repeat(3,1fr)}
+  .home-sheet{grid-template-columns:repeat(3,1fr)}
+}
+@media (min-width:1920px){
+  .home,.goals-main,.accounts-main,.maps-main,.profile-shell{max-width:1400px}
+  .gcal-months,.gcal-agenda,.gcal-search-results,.gcal-days,.gcal-month{max-width:1400px}
+  .maps-map-wrap{width:min(1400px,calc(100% - 56px))}
 }
 
-@media (min-width:1600px){
-  /* Ecrãs muito largos: um pouco mais de respiro, sem linhas infinitas */
-  .home,.goals-main,.accounts-main,.maps-main,.profile-shell{max-width:1240px}
-  .gcal-months,.gcal-agenda,.gcal-search-results,.gcal-days,.gcal-month{max-width:1240px}
-  .gcal-header,.gcal-search,.gcal-chips,.gcal-google-bar,
-  .goals-header,.accounts-header,.maps-header{
-    padding-left:max(20px,calc(50% - 620px));
-    padding-right:max(20px,calc(50% - 620px));
-  }
-  .menu-button{left:max(20px,calc(50vw - 620px))}
-  .blank-error{left:max(20px,calc(50vw - 620px))}
-  .drawer{left:max(12px,calc(50vw - 632px))}
-  .gcal-drawer{left:max(0px,calc(50vw - 620px))}
-  .gcal-fab,.gcal-create-menu{right:max(24px,calc(50vw - 596px))}
-  .maps-map-wrap{max-width:1240px}
+/* Folha de gestão «meses do ano» (modelo aprovado por Fernandes, 2026-12-27) */
+.budget-meses-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.budget-mes{position:relative;border:0;border-radius:18px;padding:14px 10px 12px;cursor:pointer;text-align:left;color:var(--ink);display:flex;flex-direction:column;gap:2px;min-height:96px;box-shadow:var(--soft-sm);font:inherit}
+.budget-mes-0{background:#ede7fb}.budget-mes-1{background:#e2f4ef}.budget-mes-2{background:#fdf3d7}
+.budget-mes-3{background:#fde8ee}.budget-mes-4{background:#e3ecfd}.budget-mes-5{background:#f3e8fd}
+.budget-mes-nome{font-weight:750;font-size:.95rem}
+.budget-mes strong{font-size:1.02rem;font-variant-numeric:tabular-nums}
+.budget-mes small{color:var(--muted);font-size:.74rem;font-variant-numeric:tabular-nums}
+.budget-mes-sel{outline:3px solid var(--violet);outline-offset:1px}
+.budget-mes-selo{position:absolute;top:8px;right:8px;background:var(--violet);color:#fff;font-size:.58rem;font-weight:800;letter-spacing:.06em;border-radius:999px;padding:2px 7px}
+.budget-editar-titulo{margin:20px 2px 0;font-size:1.12rem;color:var(--ink)}
+@media (min-width:700px){
+  .budget-meses{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));align-items:start;column-gap:18px}
+  .budget-meses>.budget-hero,.budget-meses>.budget-intro,.budget-meses>.budget-meses-grid,.budget-meses>.budget-editar-titulo,.budget-meses>.gcal-local-note,.budget-meses>.goals-notice,.budget-meses>.budget-save-btn{grid-column:1/-1}
+  .budget-meses-grid{grid-template-columns:repeat(4,1fr)}
 }
+@media (min-width:1024px){.budget-meses-grid{grid-template-columns:repeat(6,1fr)}}

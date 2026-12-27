@@ -42,6 +42,7 @@ export default function BudgetPage({ user, onOpenMenu }: Props) {
   const [draft, setDraft] = useState<BudgetSheet | null>(null)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
+  const [mesSel, setMesSel] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -174,7 +175,7 @@ export default function BudgetPage({ user, onOpenMenu }: Props) {
           <span>A abrir a folha de gestão…</span>
         </div>
       ) : (
-        <main className="accounts-main budget-main">
+        <main className="accounts-main budget-main budget-meses">
           {state.localOnly && (
             <p className="gcal-local-note">
               {state.schemaPending
@@ -188,21 +189,44 @@ export default function BudgetPage({ user, onOpenMenu }: Props) {
             </p>
           )}
 
-          <section className="budget-hero" aria-label="Sobra do mês normal">
-            <span className="budget-hero-label">Sobra do mês normal</span>
-            <strong className={`budget-hero-value${sobra < 0 ? ' budget-negativo' : ''}`}>
-              {formatEur(sobra)}
+          <section className="budget-hero budget-ano" aria-label="Resumo de 2027">
+            <span className="budget-hero-label">Acumulado no fim de 2027</span>
+            <strong className={`budget-hero-value${meses[11] && meses[11].acumulado_cents < 0 ? ' budget-negativo' : ''}`}>
+              {formatEur(meses[11]?.acumulado_cents ?? 0)}
             </strong>
             <span className="budget-hero-sub">
-              {formatEur(rendimentosCents(sheet))} entram · {formatEur(despesasCents(sheet))} saem
+              Entra {formatEur(rendimentosCents(sheet))}/mês · Sai {formatEur(despesasCents(sheet))}/mês ·
+              Sobra {formatEur(sobra)}/mês
             </span>
           </section>
 
           <p className="budget-intro">
-            Escreve um mês normal. Os 12 meses de 2027, mais abaixo, preenchem-se sozinhos a
-            partir dele.
+            Toca num mês para editar. Todos os meses repetem o mês normal que editares abaixo.
           </p>
 
+          <section className="budget-meses-grid" aria-label="Os 12 meses de 2027">
+            {meses.map((mes, i) => (
+              <button
+                key={mes.nome}
+                type="button"
+                className={`budget-mes budget-mes-${i % 6}${i === mesSel ? ' budget-mes-sel' : ''}`}
+                aria-pressed={i === mesSel}
+                aria-label={`Editar ${mes.nome} de 2027`}
+                onClick={() => setMesSel(i)}
+              >
+                <span className="budget-mes-nome">{mes.nome}</span>
+                {i === mesSel && <span className="budget-mes-selo">EDITAR</span>}
+                <strong className={mes.sobra_cents < 0 ? 'budget-negativo' : ''}>
+                  {mes.sobra_cents >= 0 ? '+' : ''}{formatEur(mes.sobra_cents)}
+                </strong>
+                <small>Acumulado {formatEur(mes.acumulado_cents)}</small>
+              </button>
+            ))}
+          </section>
+
+          <h2 className="budget-editar-titulo">
+            {meses[mesSel]?.nome ?? 'Janeiro'} — tocar para editar o mês normal
+          </h2>
           <section className="budget-card" aria-label="Rendimentos do mês normal">
             <h2>Rendimentos</h2>
             <MoneyField
@@ -287,37 +311,6 @@ export default function BudgetPage({ user, onOpenMenu }: Props) {
           >
             {saving ? 'A guardar…' : dirty ? 'Guardar folha' : 'Folha guardada'}
           </button>
-
-          <section className="budget-card" aria-label="Os 12 meses de 2027">
-            <h2>2027, mês a mês</h2>
-            <div className="budget-table" role="table" aria-label="Orçamento de 2027">
-              <div className="budget-table-head" role="row">
-                <span role="columnheader">Mês</span>
-                <span role="columnheader">Sobra</span>
-                <span role="columnheader">Acumulado</span>
-              </div>
-              {meses.map((mes) => (
-                <div key={mes.nome} className="budget-table-row" role="row">
-                  <span role="cell">{mes.nome}</span>
-                  <span role="cell" className={mes.sobra_cents < 0 ? 'budget-negativo' : ''}>
-                    {formatEur(mes.sobra_cents)}
-                  </span>
-                  <span role="cell" className={mes.acumulado_cents < 0 ? 'budget-negativo' : ''}>
-                    {formatEur(mes.acumulado_cents)}
-                  </span>
-                </div>
-              ))}
-              <div className="budget-table-row budget-table-total" role="row">
-                <span role="cell">Total 2027</span>
-                <span role="cell">{formatEur(sobra * 12)}</span>
-                <span role="cell">{formatEur(meses[11]?.acumulado_cents ?? 0)}</span>
-              </div>
-            </div>
-            <p className="budget-hint">
-              Cada mês repete o mês normal: {formatEur(rendimentosCents(sheet))} de rendimentos e{' '}
-              {formatEur(despesasCents(sheet))} de despesas.
-            </p>
-          </section>
 
           <section className="budget-card" aria-label="Objetivos da folha">
             <h2>Objetivos</h2>

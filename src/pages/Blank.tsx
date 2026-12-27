@@ -94,7 +94,27 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
     requestAnimationFrame(() => requestAnimationFrame(() => setMenuOpen(true)))
   }
 
+  // Computador (>=1024px): menu lateral fixo sempre visível ao lado
+  // do conteúdo; telemóvel/tablet mantém o menu deslizante.
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const aplicar = () => {
+      if (mq.matches) {
+        if (closeTimer.current) window.clearTimeout(closeTimer.current)
+        setMenuMounted(true)
+        setMenuOpen(true)
+      } else {
+        setMenuOpen(false)
+        setMenuMounted(false)
+      }
+    }
+    aplicar()
+    mq.addEventListener('change', aplicar)
+    return () => mq.removeEventListener('change', aplicar)
+  }, [])
+
   function closeMenu() {
+    if (window.matchMedia('(min-width: 1024px)').matches) return
     setMenuOpen(false)
     if (closeTimer.current) window.clearTimeout(closeTimer.current)
     closeTimer.current = window.setTimeout(() => setMenuMounted(false), 300)

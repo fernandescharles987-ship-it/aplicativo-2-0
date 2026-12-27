@@ -530,3 +530,15 @@ Redirect URL `https://charlesfernandes.online/**`; Google Cloud
 Login» e «Aplicativo 2.0 Calendar»; upload/extração do zip no
 hPanel com backup prévio do `public_html`; verificar ao vivo e
 ele testar login email/Google, dados e calendário no domínio.
+
+## Responsividade a várias dimensões + Folha «meses do ano» (2026-12-27)
+
+Fernandes: «o site precisa se adaptar a varias dimensões de ecrã» e
+escolheu o modelo «meses do ano» para a Folha de gestão. Largura do
+conteúdo fluida desde 700px (cresce com o ecrã até máximo legível),
+grelhas auto-fit, calendário 2 meses lado a lado desde 900px,
+computador (>=1024px) com menu lateral fixo visível ao lado do
+conteúdo (sem hambúrguer nem pílula inferior), máximos maiores a
+1440/1920px. Telemóvel intacto. Folha de gestão no desenho meses:
+resumo do ano, grelha dos 12 meses de 2027 tocável, painel de edição
+do mês normal, objetivos e cenários — mesma edição/guardar de antes.
