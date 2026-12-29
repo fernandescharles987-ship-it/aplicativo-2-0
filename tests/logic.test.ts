@@ -32,6 +32,7 @@ import {
   folhaInicial, ginasioMensalCents, normalizeSheet, percentagemObjetivo,
   rendimentosCents, sobraMesCents,
 } from '../src/lib/budget'
+import { normalizeSimulatorPrefs, simulateWorkCost, SIMULATOR_DEFAULTS } from '../src/lib/simulator'
 
 let passed = 0
 function check(nome: string, fn: () => void) {
@@ -628,6 +629,23 @@ check('folha: normalização aguenta dados tortos sem inventar', () => {
   assert.equal(folha.dias_cartao, 31)
   assert.equal(folha.variaveis.length, 4)
   assert.equal(normalizeSheet(null).salario_cents, 90000)
+})
+
+/* Simulador custo em horas de trabalho */
+check('simulador horas de trabalho com números de Fernandes', () => {
+  const r = simulateWorkCost(SIMULATOR_DEFAULTS, 49271)
+  assert.equal(Math.round(r.horas_mes), 130)
+  assert.equal(Math.round(r.valor_hora_cents), 692)
+  assert.equal(Math.round(r.horas_necessarias * 10) / 10, 14.4)
+  assert.equal(Math.round(r.dias_necessarios * 10) / 10, 2.4)
+  assert.equal(r.sobra_depois_cents, 39271)
+  assert.equal(r.poupanca_mensal_cents, 1667)
+})
+check('simulador normaliza preferências inválidas', () => {
+  const p = normalizeSimulatorPrefs({ horas_semana: 0, dias_semana: 99, meses_meta: 0 })
+  assert.equal(p.horas_semana, 30)
+  assert.equal(p.dias_semana, 7)
+  assert.equal(p.meses_meta, 6)
 })
 
 console.log(`\n${passed} testes passaram.`)

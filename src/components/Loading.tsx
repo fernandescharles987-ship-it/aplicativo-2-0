@@ -59,12 +59,12 @@ export function BrandMark({ size = 22 }: { size?: number }) {
   const lado = Math.round(size * 0.94)
   return (
     <svg width={lado} height={lado} viewBox="0 0 64 64" fill="none" aria-hidden="true" focusable="false">
-      <rect width="64" height="64" rx="16" fill="#0b2e2c" />
+      <rect width="64" height="64" rx="16" fill="#0a0a0a" />
       <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" stroke="rgba(244,238,225,.22)" strokeWidth="1.5" />
-      <rect x="13" y="36" width="9" height="15" rx="4.5" fill="#bfe3dc" />
+      <rect x="13" y="36" width="9" height="15" rx="4.5" fill="#9ca3af" />
       <rect x="27.5" y="27" width="9" height="24" rx="4.5" fill="#ffffff" />
-      <rect x="42" y="18" width="9" height="33" rx="4.5" fill="#14a39a" />
-      <circle cx="46.5" cy="10.5" r="4.4" fill="#e5486c" />
+      <rect x="42" y="18" width="9" height="33" rx="4.5" fill="#ffffff" />
+      <circle cx="46.5" cy="10.5" r="4.4" fill="#ffffff" />
     </svg>
   )
 }

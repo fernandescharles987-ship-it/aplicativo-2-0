@@ -9,6 +9,7 @@ import GoalsPage from './Goals'
 import HomePage from './Home'
 import AccountsPage from './Accounts'
 import BudgetPage from './Budget'
+import SimulatorPage from './Simulator'
 // Aba Mapas (Leaflet) só carrega quando é aberta: o login fica leve.
 const MapsPage = lazy(() => import('./Maps'))
 
@@ -19,7 +20,7 @@ interface Props {
   profileAviso?: string
 }
 
-type View = 'home' | 'profile' | 'calendar' | 'goals' | 'maps' | 'accounts' | 'budget'
+type View = 'home' | 'profile' | 'calendar' | 'goals' | 'maps' | 'accounts' | 'budget' | 'simulator'
 
 interface MenuItem {
   label: string
@@ -73,6 +74,7 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
   const [openingMaps, setOpeningMaps] = useState(false)
   const [openingAccounts, setOpeningAccounts] = useState(false)
   const [openingBudget, setOpeningBudget] = useState(false)
+  const [openingSimulator, setOpeningSimulator] = useState(false)
   const [error, setError] = useState('')
   const closeTimer = useRef<number | null>(null)
 
@@ -176,6 +178,15 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
     setOpeningBudget(false)
   }
 
+  async function goSimulator() {
+    closeMenu()
+    if (view === 'simulator') return
+    setOpeningSimulator(true)
+    await waitMinimum(Date.now())
+    setView('simulator')
+    setOpeningSimulator(false)
+  }
+
   useEffect(() => {
     if (!menuMounted) return
     function onKey(e: KeyboardEvent) {
@@ -237,6 +248,10 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
           id: 'budget', label: 'Folha de gestão', icon: <IconSheet />, ring: true,
           active: view === 'budget', disabled: openingBudget, onClick: goBudget,
         },
+        {
+          id: 'simulator', label: 'Horas de trabalho', icon: <IconClock />, ring: true,
+          active: view === 'simulator', disabled: openingSimulator, onClick: goSimulator,
+        },
         ...MENU_ITEMS.slice(1).map((item) => ({
           id: `fin-${item.label}`,
           label: item.label,
@@ -273,6 +288,7 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
     { id: 'maps', label: 'Mapas', onClick: () => void goMaps() },
     { id: 'accounts', label: 'Contas', onClick: () => void goAccounts() },
     { id: 'budget', label: 'Folha de gestão', onClick: () => void goBudget() },
+    { id: 'simulator', label: 'Horas de trabalho', onClick: () => void goSimulator() },
     { id: 'profile', label: 'Perfil', onClick: goProfile },
   ]
   const topbar = (
@@ -335,7 +351,7 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
   return (
     <div className="blank-page">
       {topbar}
-      {view !== 'calendar' && view !== 'goals' && view !== 'maps' && view !== 'accounts' && view !== 'budget' && (
+      {view !== 'calendar' && view !== 'goals' && view !== 'maps' && view !== 'accounts' && view !== 'budget' && view !== 'simulator' && (
       <button
         type="button"
         className="menu-button"
@@ -406,6 +422,10 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
 
       {view === 'budget' && (
         <BudgetPage user={user} onOpenMenu={openMenu} />
+      )}
+
+      {view === 'simulator' && (
+        <SimulatorPage user={user} onOpenMenu={openMenu} />
       )}
 
       {view === 'calendar' && (
@@ -537,6 +557,7 @@ export default function BlankPage({ user, profile, onProfileChange, profileAviso
       {openingMaps && <WaitingOverlay text="A abrir os mapas…" />}
       {openingAccounts && <WaitingOverlay text="A abrir as contas…" />}
       {openingBudget && <WaitingOverlay text="A abrir a folha de gestão…" />}
+      {openingSimulator && <WaitingOverlay text="A abrir o simulador…" />}
       {signingOut && <WaitingOverlay text="A sair…" />}
     </div>
   )
@@ -670,6 +691,15 @@ function IconLogout() {
       <path d="M14 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7" />
       <path d="m11 8.5 3.5 3.5-3.5 3.5" />
       <path d="M14.5 12H21" />
+    </Icon>
+  )
+}
+
+function IconClock() {
+  return (
+    <Icon>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3.5 2" />
     </Icon>
   )
 }
